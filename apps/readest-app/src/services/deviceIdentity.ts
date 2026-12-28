@@ -13,8 +13,6 @@ const DEVICE_ANCHOR_KEY = 'readest.device-anchor';
 
 interface DeviceIdentity {
   anchor: string;
-  kosyncDeviceId: string;
-  bookorbitDeviceId: string;
   replicaDeviceId: string;
 }
 
@@ -32,20 +30,16 @@ async function checkDeviceIdentity(settings: SystemSettings): Promise<DeviceIden
     if (!saved.success) throw new Error(saved.error);
   }
   // No anchor in settings.json: a fresh install, or the first launch after
-  // updating to this check. The stored IDs were made on this device.
+  // updating to this check. The stored ID was made on this device.
   if (!settings.deviceAnchor) {
     return {
       anchor,
-      kosyncDeviceId: settings.kosync.deviceId,
-      bookorbitDeviceId: settings.bookorbit.deviceId,
-      replicaDeviceId: settings.replicaDeviceId!,
+      replicaDeviceId: settings.replicaDeviceId ?? uuidv4(),
     };
   }
   // settings.json carries another device's anchor: it was migrated here.
   return {
     anchor,
-    kosyncDeviceId: uuidv4(),
-    bookorbitDeviceId: uuidv4(),
     replicaDeviceId: uuidv4(),
   };
 }
@@ -64,8 +58,6 @@ export async function ensureDeviceIdentity(settings: SystemSettings): Promise<bo
   const identity = await identityCheck;
   if (!identity || settings.deviceAnchor === identity.anchor) return false;
   settings.deviceAnchor = identity.anchor;
-  settings.kosync.deviceId = identity.kosyncDeviceId;
-  settings.bookorbit.deviceId = identity.bookorbitDeviceId;
   settings.replicaDeviceId = identity.replicaDeviceId;
   return true;
 }

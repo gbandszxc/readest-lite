@@ -5,9 +5,6 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEnv } from '@/context/EnvContext';
 import { isTauriAppPlatform } from '@/services/environment';
 import { eventDispatcher } from '@/utils/event';
-import { isGoogleOAuthRedirectUrl } from '@/services/sync/providers/gdrive/auth/reverseDnsRedirect';
-import { isOneDriveOAuthRedirectUrl } from '@/services/sync/providers/onedrive/microsoftOAuthConfig';
-import { isDropboxOAuthRedirectUrl } from '@/services/sync/providers/dropbox/dropboxOAuthConfig';
 import { isAniListOAuthRedirectUrl } from '@/services/anilist/anilistOAuth';
 import { isOPDSAuthCallbackUrl } from '@/app/opds/utils/opdsAuth';
 
@@ -78,17 +75,10 @@ export function useAppUrlIngress() {
     // and native-side listener bookkeeping in lockstep.
 
     const dispatch = (urls: string[], action?: 'VIEW' | 'SEND') => {
-      // Drop Google OAuth redirects at the source: the Drive sign-in runner
-      // captures them via its own single-instance / onOpenUrl listeners, and
-      // they must never reach a consumer (the book-import path would otherwise
-      // mistake the reverse-DNS redirect URL for a file to open).
+      // Drop integration OAuth redirects at the source so the book-import path
+      // never mistakes a callback URL for a file to open.
       const appUrls = urls.filter(
-        (url) =>
-          !isGoogleOAuthRedirectUrl(url) &&
-          !isOneDriveOAuthRedirectUrl(url) &&
-          !isDropboxOAuthRedirectUrl(url) &&
-          !isAniListOAuthRedirectUrl(url) &&
-          !isOPDSAuthCallbackUrl(url),
+        (url) => !isAniListOAuthRedirectUrl(url) && !isOPDSAuthCallbackUrl(url),
       );
       if (!appUrls.length) return;
       console.log('App incoming URL:', appUrls, 'action:', action);

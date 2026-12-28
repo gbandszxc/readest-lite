@@ -26,8 +26,6 @@ export type BookFormat =
   | 'ABS'
   // Streaming audiobook from an OPDS catalog; filePath is opdsaudio://<encoded entry> (#6224)
   | 'OPDSAUDIO'
-  // Streaming audiobook from BookOrbit's audiobook API; filePath is bookorbit://<bookId> (#6224)
-  | 'BOOKORBIT'
   // An audiobook imported from an M4B file and stored on the device (#9153)
   | 'M4B';
 // A `form` note is the answer in one of the book's own form fields (see
@@ -772,13 +770,6 @@ export interface HardcoverBookLink {
   title: string;
 }
 
-/** The Pagebound book this file syncs to; device-local like `hardcover`. */
-export interface PageboundBookLink {
-  bookId: number;
-  uuid: string;
-  title: string;
-}
-
 /** The NeoDB edition this file syncs to; device-local like `hardcover`. */
 export interface NeoDBBookLink {
   /** Catalog items are per server, so a link only holds on the server it came from. */
@@ -809,7 +800,6 @@ export interface BookConfig {
    */
   audiobook?: PairedAudiobook;
   hardcover?: HardcoverBookLink;
-  pagebound?: PageboundBookLink;
   neodb?: NeoDBBookLink;
   /**
    * Downloaded read-aloud packs each sync destination holds, by destination
@@ -896,23 +886,6 @@ export interface PairedAudiobookAbsSource {
   }[];
 }
 
-/**
- * An audiobook streamed from a BookOrbit server. One BookOrbit book owns both
- * the ebook and the audio, so the pairing needs only that book's id; the
- * virtual file is `bookorbit://<bookId>` and the tracks map its global
- * timeline onto the server's assets, exactly as the ABS variant does.
- */
-export interface PairedAudiobookBookOrbitSource {
-  kind: 'bookorbit';
-  bookId: number;
-  tracks: {
-    index: number;
-    startOffset: number; // global seconds
-    duration: number; // seconds
-    contentUrl: string; // server-relative
-  }[];
-}
-
 export interface PairedAudiobook {
   version: 1;
   title?: string;
@@ -921,7 +894,7 @@ export interface PairedAudiobook {
   chapters: AudiobookChapter[];
   mappings: AudiobookChapterMapping[];
   createdAt: number;
-  source?: PairedAudiobookAbsSource | PairedAudiobookBookOrbitSource;
+  source?: PairedAudiobookAbsSource;
 }
 
 export interface BookDataRecord {

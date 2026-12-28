@@ -4,18 +4,7 @@ import type { ABSServer } from '@/types/audiobookshelf';
 import type { Book } from '@/types/book';
 import { parseAbsFilePath } from '@/utils/audiobook';
 import { useSettingsStore } from './settingsStore';
-import { getReplicaPersistEnv } from '@/services/sync/replicaPersist';
-import { publishReplicaDelete, publishReplicaUpsert } from '@/services/sync/replicaPublish';
-import { computeAbsServerContentId, ABS_SERVER_KIND } from '@/services/sync/adapters/absServer';
-
-const publishAbsUpsert = (server: ABSServer): void => {
-  if (!server.contentId) return;
-  void publishReplicaUpsert(ABS_SERVER_KIND, server, server.contentId, server.reincarnation);
-};
-
-const publishAbsDelete = (contentId: string): void => {
-  void publishReplicaDelete(ABS_SERVER_KIND, contentId);
-};
+import { computeAbsServerContentId } from '@/services/audiobookshelf/contentId';
 
 /**
  * Backfill `contentId` (and `addedAt`) on legacy servers that predate
@@ -133,7 +122,6 @@ export const useABSServerStore = create<ABSServerStoreState>((set, get) => ({
           : [...state.servers, server];
       return { servers };
     });
-    publishAbsUpsert(server);
     return server;
   },
 
@@ -154,7 +142,6 @@ export const useABSServerStore = create<ABSServerStoreState>((set, get) => ({
         servers: state.servers.map((s, i) => (i === idx ? updated! : s)),
       };
     });
-    if (updated) publishAbsUpsert(updated);
     return updated;
   },
 
@@ -164,7 +151,6 @@ export const useABSServerStore = create<ABSServerStoreState>((set, get) => ({
     set((state) => ({
       servers: state.servers.map((s) => (s.id === id ? { ...s, deletedAt: Date.now() } : s)),
     }));
-    if (server.contentId) publishAbsDelete(server.contentId);
     return true;
   },
 
@@ -207,8 +193,6 @@ export const useABSServerStore = create<ABSServerStoreState>((set, get) => ({
       }
       return { servers: [...state.servers, server] };
     });
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveABSServers(env);
   },
 
   softDeleteByContentId: (contentId) => {
@@ -217,8 +201,6 @@ export const useABSServerStore = create<ABSServerStoreState>((set, get) => ({
     set((state) => ({
       servers: state.servers.map((s) => (s.id === target.id ? { ...s, deletedAt: Date.now() } : s)),
     }));
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveABSServers(env);
   },
 
   loadABSServers: async (_envConfig) => {
@@ -227,13 +209,9 @@ export const useABSServerStore = create<ABSServerStoreState>((set, get) => ({
       const persisted = settings?.absServers ?? [];
       const backfilled = backfillSyncFields(persisted);
       set({ servers: backfilled });
-      // If backfill mutated anything, persist + publish the fresh
-      // contentIds so existing servers start syncing on next push.
+      // If backfill mutated anything, persist the fresh contentIds.
       if (backfilled !== persisted) {
         await get().saveABSServers(_envConfig);
-        for (const s of backfilled) {
-          if (s.contentId && !s.deletedAt) publishAbsUpsert(s);
-        }
       }
     } catch (error) {
       console.error('Failed to load ABS servers:', error);

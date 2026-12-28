@@ -21,10 +21,6 @@ import {
   HardcoverSettings,
   AniListSettings,
   NeoDBSettings,
-  PageboundSettings,
-  BookOrbitSettings,
-  GrimmorySettings,
-  KOSyncSettings,
   LibraryGroupByType,
   LibrarySortByType,
   NotionSettings,
@@ -33,11 +29,6 @@ import {
   ReadwiseSettings,
   SystemSettings,
   WebDAVSettings,
-  GoogleDriveSettings,
-  S3Settings,
-  OneDriveSettings,
-  DropboxSettings,
-  ICloudSettings,
 } from '@/types/settings';
 import {
   UserQuota,
@@ -59,8 +50,6 @@ import { DEFAULT_PARAGRAPH_GAP_SEC, DEFAULT_SENTENCE_GAP_SEC } from './tts/gap';
 
 export const DATA_SUBDIR = 'Readest';
 export const LOCAL_BOOKS_SUBDIR = `${DATA_SUBDIR}/Books`;
-export const CLOUD_BOOKS_SUBDIR = `${DATA_SUBDIR}/Books`;
-export const CLOUD_REPLICAS_SUBDIR = `${DATA_SUBDIR}/Replicas`;
 export const LOCAL_FONTS_SUBDIR = `${DATA_SUBDIR}/Fonts`;
 export const LOCAL_IMAGES_SUBDIR = `${DATA_SUBDIR}/Images`;
 export const LOCAL_DICTIONARIES_SUBDIR = `${DATA_SUBDIR}/Dictionaries`;
@@ -100,45 +89,6 @@ export const BOOK_UNGROUPED_ID = '';
 export const SUPPORTED_IMAGE_EXTS = ['png', 'jpg', 'jpeg'];
 export const IMAGE_ACCEPT_FORMATS = SUPPORTED_IMAGE_EXTS.map((ext) => `.${ext}`).join(', ');
 
-export const DEFAULT_KOSYNC_SETTINGS = {
-  serverUrl: 'https://sync.koreader.rocks/', // https://kosync.ak-team.com:3042/
-  username: '',
-  userkey: '',
-  deviceId: '',
-  deviceName: '',
-  checksumMethod: 'binary',
-  strategy: 'prompt',
-  sendMetadata: false,
-  enabled: false,
-} as KOSyncSettings;
-
-export const DEFAULT_BOOKORBIT_SETTINGS = {
-  enabled: false,
-  serverUrl: '',
-  username: '',
-  userkey: '',
-  deviceId: '',
-  deviceName: '',
-  strategy: 'prompt',
-  syncProgress: true,
-  syncNotes: true,
-  syncStats: true,
-  syncBookStates: true,
-  autoSync: true,
-} as BookOrbitSettings;
-
-export const DEFAULT_GRIMMORY_SETTINGS: GrimmorySettings = {
-  enabled: false,
-  serverUrl: '',
-  username: '',
-  password: '',
-  strategy: 'prompt',
-  syncProgress: true,
-  syncNotes: true,
-  syncStats: true,
-  syncBookStates: true,
-};
-
 export const READWISE_API_BASE_URL = 'https://readwise.io/api/v2';
 
 export const DEFAULT_READWISE_SETTINGS = {
@@ -154,15 +104,6 @@ export const DEFAULT_HARDCOVER_SETTINGS = {
   lastSyncedAt: 0,
   autoSync: false,
 } as HardcoverSettings;
-
-export const DEFAULT_PAGEBOUND_SETTINGS = {
-  enabled: false,
-  email: '',
-  refreshToken: '',
-  apiToken: '',
-  lastSyncedAt: 0,
-  autoSync: false,
-} as PageboundSettings;
 
 export const NEODB_DEFAULT_SERVER = 'https://neodb.social';
 
@@ -213,66 +154,6 @@ export const DEFAULT_WEBDAV_SETTINGS = {
   deviceId: '',
   lastSyncedAt: 0,
 } as WebDAVSettings;
-
-export const DEFAULT_GOOGLE_DRIVE_SETTINGS = {
-  enabled: false,
-  syncProgress: true,
-  syncNotes: true,
-  syncBooks: false,
-  syncFonts: true,
-  strategy: 'silent',
-  deviceId: '',
-  lastSyncedAt: 0,
-} as GoogleDriveSettings;
-
-export const DEFAULT_S3_SETTINGS = {
-  enabled: false,
-  endpoint: '',
-  region: 'auto',
-  bucket: '',
-  accessKeyId: '',
-  secretAccessKey: '',
-  syncProgress: true,
-  syncNotes: true,
-  syncBooks: false,
-  syncFonts: true,
-  strategy: 'silent',
-  deviceId: '',
-  lastSyncedAt: 0,
-} as S3Settings;
-
-export const DEFAULT_ONEDRIVE_SETTINGS = {
-  enabled: false,
-  syncProgress: true,
-  syncNotes: true,
-  syncBooks: false,
-  syncFonts: true,
-  strategy: 'silent',
-  deviceId: '',
-  lastSyncedAt: 0,
-} as OneDriveSettings;
-
-export const DEFAULT_ICLOUD_SETTINGS = {
-  enabled: false,
-  syncProgress: true,
-  syncNotes: true,
-  syncBooks: false,
-  syncFonts: true,
-  strategy: 'silent',
-  deviceId: '',
-  lastSyncedAt: 0,
-} as ICloudSettings;
-
-export const DEFAULT_DROPBOX_SETTINGS = {
-  enabled: false,
-  syncProgress: true,
-  syncNotes: true,
-  syncBooks: false,
-  syncFonts: true,
-  strategy: 'silent',
-  deviceId: '',
-  lastSyncedAt: 0,
-} as DropboxSettings;
 
 export const DEFAULT_SYSTEM_SETTINGS: Partial<SystemSettings> = {
   keepLogin: false,
@@ -338,41 +219,14 @@ export const DEFAULT_SYSTEM_SETTINGS: Partial<SystemSettings> = {
     },
   },
 
-  kosync: DEFAULT_KOSYNC_SETTINGS,
-  bookorbit: DEFAULT_BOOKORBIT_SETTINGS,
-  grimmory: DEFAULT_GRIMMORY_SETTINGS,
   readwise: DEFAULT_READWISE_SETTINGS,
   hardcover: DEFAULT_HARDCOVER_SETTINGS,
-  pagebound: DEFAULT_PAGEBOUND_SETTINGS,
   neodb: DEFAULT_NEODB_SETTINGS,
   anilist: DEFAULT_ANILIST_SETTINGS,
   notion: DEFAULT_NOTION_SETTINGS,
   obsidian: DEFAULT_OBSIDIAN_SETTINGS,
   webdav: DEFAULT_WEBDAV_SETTINGS,
-  googleDrive: DEFAULT_GOOGLE_DRIVE_SETTINGS,
-  s3: DEFAULT_S3_SETTINGS,
-  onedrive: DEFAULT_ONEDRIVE_SETTINGS,
-  icloud: DEFAULT_ICLOUD_SETTINGS,
-  dropbox: DEFAULT_DROPBOX_SETTINGS,
   aiSettings: DEFAULT_AI_SETTINGS,
-
-  lastSyncedAtBooks: 0,
-  lastSyncedAtConfigs: 0,
-  lastSyncedAtNotes: 0,
-  lastSyncedAtReplicas: {},
-  syncCategories: {
-    book: true,
-    progress: true,
-    note: true,
-    dictionary: true,
-    font: true,
-    texture: true,
-    opds_catalog: true,
-    abs_server: true,
-    custom_translator: true,
-    custom_tts: true,
-    settings: true,
-  },
 };
 
 export const DEFAULT_MOBILE_SYSTEM_SETTINGS: Partial<SystemSettings> = {

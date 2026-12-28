@@ -117,14 +117,6 @@ export type BookMetadata = {
   // The partial MD5 of an ABS ebook's file, which KOReader uses as the
   // book's id; the hash comes from the abs:// path instead (#7088).
   absFileHash?: string;
-  // The file name KOSync's File Name checksum hashes for this book, set in
-  // Sync Info to match the other reader's file. Overrides the File Name
-  // Format, and syncs here so every Readest device sends the same name (#7864).
-  kosyncFilename?: string;
-  // BookOrbit bookshelf sync identity (`bookorbit:ebook:<bookId>:<fileId>`).
-  bookOrbitSource?: string;
-  bookOrbitFileHash?: string;
-  bookOrbitHasAudiobook?: boolean;
   // What the OPDS catalog said about the book when it was downloaded. Its
   // values are merged into the fields above; Refresh Metadata reads the file
   // again and merges these over it.
@@ -218,7 +210,6 @@ export const EXTS: Record<BookFormat, string> = {
   ABS: 'abs',
   // Same for OPDS audio: the tracks are fetched from the catalog, never stored.
   OPDSAUDIO: 'opdsaudio',
-  BOOKORBIT: 'bookorbit',
   M4B: 'm4b',
 };
 
@@ -241,7 +232,6 @@ export const MIMETYPES: Record<BookFormat, string[]> = {
   // OPDS audio is identified from the acquisition link (services/opds/formats),
   // never by looking a BookFormat up here.
   OPDSAUDIO: [],
-  BOOKORBIT: [],
   // Imported by its extension only: an OPDS audio/mp4 link streams instead.
   M4B: [],
 };

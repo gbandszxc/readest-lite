@@ -74,9 +74,8 @@ export type LibraryGroupByType =
   | (typeof LibraryGroupByType)[keyof typeof LibraryGroupByType]
   | CalibreGroupByType;
 
-export type KOSyncChecksumMethod = 'binary' | 'filename';
-export type KOSyncFilenameFormat = 'original' | 'author-title' | 'title-author';
-export type KOSyncStrategy = 'prompt' | 'silent' | 'send' | 'receive';
+/** Conflict policy for file sync: 'prompt' falls back to 'silent'. */
+export type SyncStrategy = 'prompt' | 'silent' | 'send' | 'receive';
 
 /** How far along the room it has a bar lies: from 0 at the left or top to 1. */
 export interface BarPlace {
@@ -121,98 +120,6 @@ export interface ReadSettings {
   handwritingToolsPlaces?: DrawingToolsPlaces;
 }
 
-export interface KOSyncSettings {
-  enabled: boolean;
-  serverUrl: string;
-  username: string;
-  userkey: string;
-  password?: string;
-  deviceId: string;
-  deviceName: string;
-  checksumMethod: KOSyncChecksumMethod;
-  /**
-   * The name the File Name checksum hashes for a book without a name of its
-   * own (`BookMetadata.kosyncFilename`). Unset means 'original'.
-   */
-  filenameFormat?: KOSyncFilenameFormat;
-  strategy: KOSyncStrategy;
-  customHeaders?: Record<string, string>;
-  /**
-   * Include the book's filename, title and authors in progress uploads, in the
-   * optional `metadata` field KOReader 2026.05+ sends when "Send document
-   * metadata" is enabled. The official sync server ignores it; custom
-   * KOSync-compatible servers may use it to identify what is being read.
-   * Off by default, matching KOReader.
-   */
-  sendMetadata?: boolean;
-  /**
-   * Accept a self-signed or mismatched TLS certificate from this server on
-   * native requests. Unset on settings saved before the option existed, which
-   * keep accepting them; see `allowsSelfSignedCert`.
-   */
-  allowSelfSignedCert?: boolean;
-}
-
-export interface BookOrbitSettings {
-  enabled: boolean;
-  /** Base server origin, e.g. https://books.example.com (no /api/v1/koreader suffix). */
-  serverUrl: string;
-  username: string;
-  userkey: string;
-  password?: string;
-  /**
-   * BookOrbit 3.8+ API key for the audiobook API. When set, it is sent as the
-   * bearer instead of signing in with `password`; KOReader sync still uses
-   * `username` and `userkey`, which BookOrbit's KOReader routes require.
-   */
-  apiKey?: string;
-  deviceId: string;
-  deviceName: string;
-  strategy: KOSyncStrategy;
-  syncProgress: boolean;
-  /** Annotations and bookmarks. */
-  syncNotes: boolean;
-  syncStats: boolean;
-  syncBookStates: boolean;
-  syncLibrary?: boolean;
-  libraryIds?: number[];
-  lastLibrarySyncAt?: number;
-  customHeaders?: Record<string, string>;
-  /**
-   * Manual-sync opt-out (#6029). BookOrbit records a reading log entry per
-   * push, so a few hours of reading buries the real sessions under
-   * debounce-sized updates. With this off nothing is pushed until the user
-   * asks; pulls stay automatic (they add nothing server-side and are what
-   * keeps a second device in step). Default ON — settings written before this
-   * option existed keep the automatic pushes they already had.
-   */
-  autoSync?: boolean;
-  /**
-   * Accept a self-signed or mismatched TLS certificate from this server on
-   * native requests. Unset on settings saved before the option existed, which
-   * keep accepting them; see `allowsSelfSignedCert`.
-   */
-  allowSelfSignedCert?: boolean;
-}
-
-export interface GrimmorySettings {
-  enabled: boolean;
-  /** Base server origin, e.g. https://books.example.com (no /api path). */
-  serverUrl: string;
-  username: string;
-  /** Kept to sign in again once the server's refresh token runs out. */
-  password: string;
-  strategy: KOSyncStrategy;
-  syncProgress: boolean;
-  /** Highlights, notes and bookmarks. */
-  syncNotes: boolean;
-  syncStats: boolean;
-  syncBookStates: boolean;
-  customHeaders?: Record<string, string>;
-  /** Unset means accepted, as for the other servers; see `allowsSelfSignedCert`. */
-  allowSelfSignedCert?: boolean;
-}
-
 export interface ReadwiseSettings {
   enabled: boolean;
   accessToken: string;
@@ -240,18 +147,6 @@ export interface HardcoverSettings {
   // When true, progress + notes are pushed to Hardcover automatically as the
   // user reads (debounced) instead of only via the reader menu. Default OFF;
   // existing connected users (undefined) stay manual until they opt in.
-  autoSync?: boolean;
-}
-
-export interface PageboundSettings {
-  enabled: boolean;
-  /** Display only: the account the session belongs to. */
-  email: string;
-  /** Firebase refresh token; Pagebound has no API tokens or OAuth. */
-  refreshToken: string;
-  /** Pagebound's own API token, exchanged from a Firebase id token. */
-  apiToken: string;
-  lastSyncedAt: number;
   autoSync?: boolean;
 }
 
@@ -348,8 +243,8 @@ export interface WebDAVSettings {
   // local copy differs from the shared library.json index (the default
   // incremental walk). An escape hatch for drift or a first full sync.
   fullSync?: boolean;
-  // Conflict policy — same vocabulary as KOSync so users only learn one.
-  strategy?: KOSyncStrategy;
+  // Conflict policy shared by file-sync settings.
+  strategy?: SyncStrategy;
   // Stable per-device id (uuidv4); written into library.json so we can tell
   // which device last touched a given book.
   deviceId?: string;
@@ -362,195 +257,6 @@ export interface WebDAVSettings {
   // another device is still writing the gated channels.
   providerSelectedAt?: number;
 }
-
-/**
- * Google Drive file-sync settings. A second file-sync backend alongside
- * {@link WebDAVSettings}, sharing the same engine, sub-toggles, and strategy
- * vocabulary. Drive has no URL / credentials / root path (it is OAuth + a
- * fixed `/Readest` namespace under the `drive.file` scope), and no BYO client.
- * The OAuth token is NOT stored here — it lives in the OS keychain. `deviceId`
- * and `lastSyncedAt` are device-local (excluded from cross-device restore).
- */
-export interface GoogleDriveSettings {
-  enabled: boolean;
-  /** Connected account's email (or display name), shown in the settings UI. */
-  accountLabel?: string;
-  syncProgress?: boolean;
-  syncNotes?: boolean;
-  syncBooks?: boolean;
-  syncFonts?: boolean;
-  fullSync?: boolean;
-  strategy?: KOSyncStrategy;
-  deviceId?: string;
-  lastSyncedAt?: number;
-  /** See {@link WebDAVSettings.providerSelectedAt}. */
-  providerSelectedAt?: number;
-}
-
-/**
- * S3-compatible object-store file-sync settings — the third file-sync
- * backend alongside {@link WebDAVSettings} and {@link GoogleDriveSettings},
- * sharing the same engine, sub-toggles, and strategy vocabulary. Covers any
- * SigV4 endpoint: Cloudflare R2, AWS S3, MinIO, Backblaze B2. Addressing is
- * path-style (`<endpoint>/<bucket>/<key>`). Credentials live here like
- * WebDAV's (same encrypted cross-device credential-sync semantics).
- */
-export interface S3Settings {
-  enabled: boolean;
-  /** Service endpoint origin, e.g. `https://<account-id>.r2.cloudflarestorage.com`. */
-  endpoint: string;
-  /** SigV4 region; 'auto' works for R2/MinIO, AWS wants the bucket region. */
-  region?: string;
-  bucket: string;
-  accessKeyId: string;
-  secretAccessKey: string;
-  syncProgress?: boolean;
-  syncNotes?: boolean;
-  syncBooks?: boolean;
-  syncFonts?: boolean;
-  fullSync?: boolean;
-  strategy?: KOSyncStrategy;
-  deviceId?: string;
-  lastSyncedAt?: number;
-  /** See {@link WebDAVSettings.providerSelectedAt}. */
-  providerSelectedAt?: number;
-}
-
-/**
- * Microsoft OneDrive file-sync settings. An OAuth-based file-sync backend
- * alongside {@link GoogleDriveSettings}, storing data in the Graph App Folder
- * (approot). No URL / credentials / root path and no BYO client; the OAuth
- * token lives in the OS keychain (native) or sessionStorage (web), never here.
- * `deviceId`/`lastSyncedAt`/`providerSelectedAt` are device-local.
- */
-export interface OneDriveSettings {
-  enabled: boolean;
-  /** Connected account's userPrincipalName/email, shown in the settings UI. */
-  accountLabel?: string;
-  syncProgress?: boolean;
-  syncNotes?: boolean;
-  syncBooks?: boolean;
-  syncFonts?: boolean;
-  fullSync?: boolean;
-  strategy?: KOSyncStrategy;
-  deviceId?: string;
-  lastSyncedAt?: number;
-  /** See {@link WebDAVSettings.providerSelectedAt}. */
-  providerSelectedAt?: number;
-}
-
-/**
- * Dropbox file-sync settings: an OAuth backend like {@link OneDriveSettings},
- * storing data in the app's App Folder. The token lives in the OS keychain
- * (native) or sessionStorage (web), never here.
- * `deviceId`/`lastSyncedAt`/`providerSelectedAt` are device-local.
- */
-export interface DropboxSettings {
-  enabled: boolean;
-  /** Connected account's email, shown in the settings UI. */
-  accountLabel?: string;
-  syncProgress?: boolean;
-  syncNotes?: boolean;
-  syncBooks?: boolean;
-  syncFonts?: boolean;
-  fullSync?: boolean;
-  strategy?: KOSyncStrategy;
-  deviceId?: string;
-  lastSyncedAt?: number;
-  /** See {@link WebDAVSettings.providerSelectedAt}. */
-  providerSelectedAt?: number;
-}
-
-/**
- * iCloud Drive file-sync settings. Available only in the iOS/macOS Tauri
- * apps: the backend is the app's ubiquity container, synced by the OS. No
- * credentials and no OAuth — the device's iCloud session is the account.
- * `deviceId`/`lastSyncedAt`/`providerSelectedAt` are device-local.
- */
-export interface ICloudSettings {
-  enabled: boolean;
-  syncProgress?: boolean;
-  syncNotes?: boolean;
-  syncBooks?: boolean;
-  syncFonts?: boolean;
-  fullSync?: boolean;
-  strategy?: KOSyncStrategy;
-  deviceId?: string;
-  lastSyncedAt?: number;
-  /** See {@link WebDAVSettings.providerSelectedAt}. */
-  providerSelectedAt?: number;
-}
-
-/**
- * Readest Cloud's own library-sync switch. Readest Cloud used to be the
- * derived fallback — "on" whenever no third-party provider was enabled —
- * because exactly one provider could own the library channels. Providers are
- * now independently selectable (#5062), so Readest Cloud needs a flag of its
- * own.
- *
- * `enabled` is DELIBERATELY optional with no default (this slice must never
- * enter `DEFAULT_SYSTEM_SETTINGS`): an absent value falls back to the old
- * derivation, so upgrading users keep exactly the behaviour they had and no
- * migration has to rewrite anyone's settings. It is written only once the user
- * touches a Cloud Sync checkbox.
- *
- * Device-local, like the other providers' `enabled` flags.
- */
-export interface ReadestCloudSettings {
-  enabled?: boolean;
-  /**
-   * Device-local wall-clock millis of when this device turned Readest Cloud
-   * off. Anchors the mixed-fleet probe: a native /api/sync row newer than this
-   * means another device is still writing the channels this one stopped
-   * writing. Excluded from cross-device restore.
-   */
-  disabledAt?: number;
-}
-
-/**
- * User-facing sync categories. 'progress' gates the existing book-config
- * (reading progress) sync, 'note' gates annotations, 'book' gates book
- * binaries + metadata, 'dictionary' gates the imported-dictionary replica
- * sync. 'book_data' gates a book's synced data files (downloaded read-aloud
- * audio, later translations). 'credentials' is a meta-toggle that gates the encrypted-credential
- * fields (OPDS username/password, KOSync credentials, Readwise / Hardcover
- * tokens) across whichever replica kinds carry them. Adding a new replica
- * kind extends this union.
- */
-export type SyncCategory =
-  | 'book'
-  | 'progress'
-  | 'note'
-  | 'book_data'
-  | 'dictionary'
-  | 'font'
-  | 'texture'
-  | 'opds_catalog'
-  | 'abs_server'
-  | 'custom_translator'
-  | 'custom_tts'
-  | 'settings'
-  | 'credentials'
-  | 'stats'
-  | 'vocabulary';
-
-export const SYNC_CATEGORIES: readonly SyncCategory[] = [
-  'book',
-  'progress',
-  'note',
-  'book_data',
-  'dictionary',
-  'font',
-  'texture',
-  'opds_catalog',
-  'abs_server',
-  'custom_translator',
-  'custom_tts',
-  'settings',
-  'stats',
-  'vocabulary',
-  'credentials',
-] as const;
 
 export interface KeyBinding {
   /**
@@ -761,11 +467,6 @@ export interface SystemSettings {
   metadataOthersCollapsed: boolean;
   metadataDescriptionCollapsed: boolean;
   metadataStatsCollapsed: boolean;
-  lastSyncedAtBooks: number;
-  /** Books pulled up to lastSyncedAtBooks may not all be in the library yet. */
-  booksPullUnfinished?: boolean;
-  lastSyncedAtConfigs: number;
-  lastSyncedAtNotes: number;
 
   /**
    * App-lock PIN. When `pinCodeEnabled` is true, the user must enter
@@ -786,31 +487,18 @@ export interface SystemSettings {
    */
   biometricUnlockEnabled?: boolean;
 
-  kosync: KOSyncSettings;
-  bookorbit: BookOrbitSettings;
-  grimmory: GrimmorySettings;
   readwise: ReadwiseSettings;
   hardcover: HardcoverSettings;
-  pagebound: PageboundSettings;
   neodb: NeoDBSettings;
   anilist: AniListSettings;
   notion: NotionSettings;
   obsidian: ObsidianSettings;
-  /** Optional by design — see {@link ReadestCloudSettings}. Never defaulted. */
-  readestCloud?: ReadestCloudSettings;
   webdav: WebDAVSettings;
-  googleDrive: GoogleDriveSettings;
-  s3: S3Settings;
-  onedrive: OneDriveSettings;
-  icloud: ICloudSettings;
-  dropbox: DropboxSettings;
 
   aiSettings: AISettings;
   /**
-   * Per-device id used as the deviceId portion of every HLC this device
-   * mints. Lazy-generated on first sync init via uuidv4 (mirrors
-   * kosync.deviceId). Independent from kosync — the two services have
-   * distinct identifier semantics and rotation policies.
+   * Legacy per-device id retained for local identity/bookshelf history; cloud
+   * replica sync no longer uses it.
    */
   replicaDeviceId?: string;
   /**
@@ -819,19 +507,6 @@ export interface SystemSettings {
    * IDs above are replaced (#7558).
    */
   deviceAnchor?: string;
-  /**
-   * Per-kind cursor for replica sync. Stores the HLC string of the last
-   * pulled row per kind. Absent kinds pull from the beginning.
-   */
-  lastSyncedAtReplicas?: Record<string, string>;
-  /**
-   * Per-category sync toggles. Missing keys default to ON. The
-   * 'progress' category gates the existing book-config (reading
-   * progress) sync; 'note' gates annotation sync; 'book' gates book
-   * binary + metadata sync; 'dictionary' gates the imported-dictionary
-   * replica sync. Future replica kinds add new SyncCategory members.
-   */
-  syncCategories?: Partial<Record<SyncCategory, boolean>>;
 
   // Global read settings that apply to the reader page
   globalReadSettings: ReadSettings;

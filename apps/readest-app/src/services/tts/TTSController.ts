@@ -1,11 +1,6 @@
 import { FoliateView, ViewTTS } from '@/types/view';
 import { AppService } from '@/types/system';
-import type {
-  PageInfo,
-  PairedAudiobook,
-  PairedAudiobookAbsSource,
-  PairedAudiobookBookOrbitSource,
-} from '@/types/book';
+import type { PageInfo, PairedAudiobook, PairedAudiobookAbsSource } from '@/types/book';
 import { getDirection, SectionItem } from '@/libs/document';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { transformTTSSectionDocument } from './transformDoc';
@@ -192,8 +187,6 @@ const SERVER_PROBLEMS: (OverlayProblem | null)[] = [
   'abs-removed',
   'abs-sign-in',
   'abs-unreachable',
-  'bookorbit-sign-in',
-  'bookorbit-unreachable',
   'not-loaded',
 ];
 
@@ -948,14 +941,6 @@ export class TTSController extends EventTarget {
         });
         return;
       }
-      if (source?.kind === 'bookorbit') {
-        this.ttsMediaOverlayClient.attachSource({
-          ...(narrator ? { narrator } : {}),
-          textHighlight: false,
-          ...this.#bookOrbitStream(source),
-        });
-        return;
-      }
       this.ttsMediaOverlayClient.attachSource({
         ...(narrator ? { narrator } : {}),
         textHighlight: false,
@@ -969,13 +954,6 @@ export class TTSController extends EventTarget {
         this.ttsMediaOverlayClient.attachSource({
           ...(narrator ? { narrator } : {}),
           ...this.#absStream(source),
-        });
-        return;
-      }
-      if (source?.kind === 'bookorbit') {
-        this.ttsMediaOverlayClient.attachSource({
-          ...(narrator ? { narrator } : {}),
-          ...this.#bookOrbitStream(source),
         });
         return;
       }
@@ -1004,23 +982,6 @@ export class TTSController extends EventTarget {
       },
       loadBlob: async () => {
         throw new Error('Audiobookshelf server not found');
-      },
-    };
-  }
-
-  // Streamed like ABS through the media proxy, or on iOS by the native
-  // player. A media element cannot be handed BookOrbit's own URLs at all
-  // (`Cross-Origin-Resource-Policy: same-origin`), so on the web `loadTrack`
-  // fetches each track natively and the composite plays it from a blob.
-  #bookOrbitStream(source: PairedAudiobookBookOrbitSource) {
-    return {
-      streaming: true,
-      resolveTracks: async () =>
-        (await import('@/services/bookorbit/narration')).bookOrbitNarrationTracks(source),
-      loadTrack: async (path: string) =>
-        (await import('@/services/bookorbit/narration')).loadBookOrbitTrack(path),
-      loadBlob: async () => {
-        throw new Error('BookOrbit server not found');
       },
     };
   }

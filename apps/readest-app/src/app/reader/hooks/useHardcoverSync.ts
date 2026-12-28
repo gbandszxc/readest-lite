@@ -20,7 +20,7 @@ import { recordFlow } from '@/services/sync/dataFlow/log';
 import type { FlowKind } from '@/services/sync/dataFlow/types';
 import { BookNote, BookProgress, HardcoverBookLink } from '@/types/book';
 import { getLocationMiddleFraction } from '@/utils/book';
-import { formatProgressPercentage, getLocalProgressPreview } from './kosyncPreview';
+import { formatProgressPercentage, getLocalProgressPreview } from '@/utils/progressPreview';
 
 // The "currently reading" status + reading-session progress Hardcover tracks
 // doesn't need second-by-second accuracy, so the auto-sync debounce is coarse.

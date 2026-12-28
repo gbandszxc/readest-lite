@@ -7,22 +7,7 @@ import type {
 } from '@/services/dictionaries/types';
 import { BUILTIN_PROVIDER_IDS, BUILTIN_WEB_SEARCH_IDS } from '@/services/dictionaries/types';
 import { useSettingsStore } from './settingsStore';
-import { publishReplicaDelete, publishReplicaUpsert } from '@/services/sync/replicaPublish';
-import { queueReplicaBinaryDelete } from '@/services/sync/replicaBinaryUpload';
-import { DICTIONARY_KIND } from '@/services/sync/adapters/dictionary';
-import { markExplicitProviderOrderPublish } from '@/services/sync/replicaSettingsSync';
 import type { DictionaryPluginControlStore } from '@/services/dictionaries/plugins/controlStore';
-
-const publishDictUpsert = (dict: ImportedDictionary): void => {
-  if (!dict.contentId) return;
-  void publishReplicaUpsert(DICTIONARY_KIND, dict, dict.contentId, dict.reincarnation);
-};
-
-const publishDictDelete = (dict: ImportedDictionary): void => {
-  if (!dict.contentId) return;
-  void publishReplicaDelete(DICTIONARY_KIND, dict.contentId);
-  void queueReplicaBinaryDelete(DICTIONARY_KIND, dict);
-};
 
 /**
  * Built-in web-search ids are seeded into `providerOrder` but disabled by
@@ -191,15 +176,6 @@ function toSettingsDict(dict: ImportedDictionary): ImportedDictionary {
   return rest;
 }
 
-// Replica-side mutators (applyRemoteDictionary, softDeleteByContentId,
-// markAvailableByContentId) fire from boot-time pull / download-complete
-// handlers, NOT the settings UI. The shared `replicaPersist` registry
-// holds the envConfig (registered once by EnvProvider); each mutator
-// fire-and-forget saves through it so the next loadCustomDictionaries
-// reads up-to-date settings.customDictionaries instead of wiping the
-// in-memory rows.
-import { getReplicaPersistEnv } from '@/services/sync/replicaPersist';
-
 /**
  * Look up a dict by its cross-device contentId, falling back to the
  * persisted `settings.customDictionaries` when the in-memory store is
@@ -251,7 +227,6 @@ export const useCustomDictionaryStore = create<DictionaryStoreState>((set, get) 
         settings: { ...state.settings, providerOrder: order, providerEnabled: enabled },
       };
     });
-    publishDictUpsert(dict);
   },
 
   applyRemoteDictionary: (dict) => {
@@ -275,8 +250,6 @@ export const useCustomDictionaryStore = create<DictionaryStoreState>((set, get) 
         settings: { ...state.settings, providerOrder: order, providerEnabled: enabled },
       };
     });
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveCustomDictionaries(env);
   },
 
   findByContentId: (contentId) =>
@@ -288,8 +261,6 @@ export const useCustomDictionaryStore = create<DictionaryStoreState>((set, get) 
         d.contentId === contentId ? { ...d, unavailable: undefined } : d,
       ),
     }));
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveCustomDictionaries(env);
   },
 
   softDeleteByContentId: (contentId) => {
@@ -326,8 +297,6 @@ export const useCustomDictionaryStore = create<DictionaryStoreState>((set, get) 
         ),
       },
     }));
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveCustomDictionaries(env);
   },
 
   updateDictionary: (id, patch) => {
@@ -345,7 +314,6 @@ export const useCustomDictionaryStore = create<DictionaryStoreState>((set, get) 
       const dictionaries = state.dictionaries.map((d, i) => (i === idx ? updated! : d));
       return { dictionaries };
     });
-    if (updated) publishDictUpsert(updated);
   },
 
   replaceDictionaries: (oldIds, newDict) => {
@@ -354,10 +322,6 @@ export const useCustomDictionaryStore = create<DictionaryStoreState>((set, get) 
       return;
     }
     const oldIdSet = new Set(oldIds);
-    // Capture the replaced dicts so we can tombstone them on the server. Only
-    // contentId-bearing entries actually existed cross-device; legacy
-    // bundleDir-only ids never published, so nothing to tombstone.
-    const oldDicts = get().dictionaries.filter((d) => oldIdSet.has(d.id));
     set((state) => {
       // Drop all old entries (hard-remove since the disk bundles are gone)
       // and append the new one. Soft-delete isn't needed: the previously
@@ -398,19 +362,6 @@ export const useCustomDictionaryStore = create<DictionaryStoreState>((set, get) 
         settings: { ...state.settings, providerOrder, providerEnabled },
       };
     });
-    // When reincarnating (re-import after delete), the server-side row is
-    // already tombstoned — re-publishing the tombstone is redundant. The
-    // upsert below carries a reincarnation token so clients see the row
-    // as alive again. For non-reincarnation replacements (re-import of a
-    // still-live entry, importer collapsing duplicate names), we skip
-    // tombstoning if the contentId is preserved across the swap (same
-    // content → same row → no need to delete then immediately recreate).
-    const isContentSurvivingSwap =
-      Boolean(newDict.contentId) && oldDicts.some((d) => d.contentId === newDict.contentId);
-    if (!isContentSurvivingSwap) {
-      oldDicts.forEach(publishDictDelete);
-    }
-    publishDictUpsert(newDict);
   },
 
   removeDictionary: (id) => {
@@ -428,7 +379,6 @@ export const useCustomDictionaryStore = create<DictionaryStoreState>((set, get) 
         ),
       },
     }));
-    publishDictDelete(dict);
     return true;
   },
 
@@ -738,14 +688,7 @@ export const useCustomDictionaryStore = create<DictionaryStoreState>((set, get) 
         customDictionaries: dictionaries.map(toSettingsDict),
         dictionarySettings: dictSettings,
       };
-      // Open the auto-mutation gate for providerOrder when this save
-      // originates from a user action that intentionally changed the
-      // order (drag-drop, dict import, dict delete, web-search add).
-      // Auto-saves from replica pull / download-complete leave it
-      // closed so automatic local order changes never publish.
-      if (opts?.publishOrderChange) {
-        markExplicitProviderOrderPublish();
-      }
+      void opts?.publishOrderChange;
       setSettings(next);
       await saveSettings(envConfig, next);
     } catch (error) {

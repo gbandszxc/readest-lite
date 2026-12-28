@@ -20,7 +20,7 @@ import { SchemaType } from '@/services/database/migrate';
 import { Book, BookConfig, BookContent, ImportBookOptions, ViewSettings } from '@/types/book';
 import type { BookNav } from '@/services/nav';
 import { getLibraryFilename, getLibraryBackupFilename } from '@/utils/book';
-import { getDirPath, getFilename } from '@/utils/path';
+import { getFilename } from '@/utils/path';
 
 import { getOSPlatform } from '@/utils/misc';
 import { broadcastGlobalSettings } from '@/utils/settingsSync';
@@ -34,7 +34,7 @@ import type { ImportedDictionary } from './dictionaries/types';
 import type { SelectedFile } from '@/hooks/useFileSelector';
 
 import * as BookSvc from './bookService';
-import * as CloudSvc from './cloudService';
+import { deleteLocalBook } from './bookDeletion';
 import { recordPurge } from './deletedDownload';
 import * as DictSvc from './dictionaries/dictionaryService';
 import * as FontSvc from './fontService';
@@ -435,9 +435,9 @@ export abstract class BaseAppService implements AppService {
   async deleteBook(book: Book, deleteAction: DeleteAction): Promise<void> {
     // Purge removes the cache directory itself. Other local actions keep
     // their queued audio if deleting the book file fails.
+    if (deleteAction === 'cloud') return;
     if (deleteAction !== 'purge') {
-      await CloudSvc.deleteBook(this.fs, book, deleteAction);
-      if (deleteAction === 'cloud') return;
+      await deleteLocalBook(this.fs, book, deleteAction);
     }
     const [{ ttsDownloadManager }, { clearBookTTSDownloads }, { ttsSessionManager }] =
       await Promise.all([
@@ -457,7 +457,7 @@ export abstract class BaseAppService implements AppService {
       recordPurge(book.hash);
       await ttsDownloadManager.purgeBook(book.hash, async () => {
         await ttsSessionManager.stopBook(book.hash, 'deleted');
-        await CloudSvc.deleteBook(this.fs, book, deleteAction);
+        await deleteLocalBook(this.fs, book, deleteAction);
         if (this.hasWindow) {
           const { broadcastBookPurge } = await import('@/store/bookDataStore');
           void broadcastBookPurge(book.hash).catch((err) =>
@@ -509,117 +509,32 @@ export abstract class BaseAppService implements AppService {
     }
   }
 
-  async uploadFileToCloud(
-    lfp: string,
-    cfp: string,
-    base: BaseDir,
-    handleProgress: ProgressHandler,
-    hash: string,
-    temp: boolean = false,
-    media?: string,
-  ) {
-    return CloudSvc.uploadFileToCloud(
-      this.fs,
-      this.resolveFilePath.bind(this),
-      lfp,
-      cfp,
-      base,
-      handleProgress,
-      hash,
-      temp,
-      media,
-    );
-  }
-
-  async uploadReplicaFile(
-    kind: string,
-    replicaId: string,
-    filename: string,
-    lfp: string,
-    base: BaseDir,
-    onProgress: ProgressHandler,
-  ) {
-    return CloudSvc.uploadReplicaFileToCloud(this.fs, this.resolveFilePath.bind(this), {
-      kind,
-      replicaId,
-      filename,
-      lfp,
-      base,
-      onProgress,
-    });
-  }
-
-  async downloadReplicaFile(
-    kind: string,
-    replicaId: string,
-    filename: string,
-    lfp: string,
-    base: BaseDir,
-    onProgress?: ProgressHandler,
-  ) {
-    // The native downloader writes with `File::create`, which does not create
-    // parent directories, so a missing bundle dir fails as an opaque
-    // "No such file or directory (os error 2)" (issue #5675). The pull path
-    // only mkdirs when it MINTS a bundle dir for a record it has never seen —
-    // a record whose directory was lost afterwards (custom root dir changed,
-    // external storage cleared), a transfer replayed from the persisted queue,
-    // and Retry All all arrive here with nothing on disk. Book downloads have
-    // always guarded this (see cloudService.downloadBook); do the same here.
-    // `createDir` is recursive, so this is a no-op when the dir exists.
-    const bundleDir = getDirPath(lfp);
-    if (bundleDir) {
-      await this.fs.createDir(bundleDir, base, true);
-    }
-    // Resolve the relative `<bundleDir>/<filename>` lfp against the
-    // replica's base dir before downloading. Mirrors how upload uses
-    // `resolveFilePath(opts.lfp, opts.base)`. Without this, the writer
-    // lands the bytes at the literal lfp (no base prefix) so subsequent
-    // openFile(lfp, base) calls fail with "File not found".
-    const dst = await this.resolveFilePath(lfp, base);
-    return CloudSvc.downloadReplicaFileFromCloud(this, {
-      kind,
-      replicaId,
-      filename,
-      dst,
-      onProgress,
-    });
-  }
-
-  async deleteReplicaBundle(kind: string, replicaId: string, filenames: string[]) {
-    return CloudSvc.deleteReplicaBundleFromCloud(kind, replicaId, filenames);
-  }
-
-  async uploadBook(book: Book, onProgress?: ProgressHandler): Promise<void> {
-    return CloudSvc.uploadBook(this.fs, this.resolveFilePath.bind(this), book, onProgress);
-  }
-
-  async uploadBookCover(book: Book, onProgress?: ProgressHandler): Promise<void> {
-    return CloudSvc.uploadBookCover(this.fs, this.resolveFilePath.bind(this), book, onProgress);
-  }
-
-  async downloadCloudFile(lfp: string, cfp: string, onProgress: ProgressHandler) {
-    return CloudSvc.downloadCloudFile(this, this.localBooksDir, lfp, cfp, onProgress);
-  }
-
-  async downloadBookCovers(books: Book[]): Promise<void> {
-    return CloudSvc.downloadBookCovers(this, this.fs, this.localBooksDir, books);
-  }
-
   async downloadBook(
     book: Book,
     onlyCover = false,
     redownload = false,
     onProgress?: ProgressHandler,
   ): Promise<void> {
-    return CloudSvc.downloadBook(
-      this,
-      this.fs,
-      this.localBooksDir,
+    const available = await BookSvc.isBookAvailable(this.fs, book);
+    if (available && !redownload) {
+      if (!book.downloadedAt) book.downloadedAt = Date.now();
+      if (!book.coverDownloadedAt) book.coverDownloadedAt = Date.now();
+      return;
+    }
+    if (onlyCover) return;
+    // Dynamic import avoids a module cycle: runLibrarySync reaches the app
+    // service through envConfig.
+    const { runFileBookDownload } = await import('./sync/file/runLibrarySync');
+    const downloaded = await runFileBookDownload(
+      { getAppService: async () => this },
       book,
-      onlyCover,
-      redownload,
       onProgress,
     );
+    if (!downloaded) {
+      throw new Error('Failed to download book: no WebDAV sync provider available');
+    }
+    book.downloadedAt ??= Date.now();
+    if (!book.coverDownloadedAt) book.coverDownloadedAt = Date.now();
   }
 
   async exportBook(book: Book): Promise<boolean> {

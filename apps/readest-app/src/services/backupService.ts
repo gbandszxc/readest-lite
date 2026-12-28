@@ -76,48 +76,16 @@ export const BACKUP_SETTINGS_BLACKLIST = [
   'keepOffline',
   // Per-device identity — restoring causes sync identity / HLC collisions.
   'replicaDeviceId',
-  'kosync.deviceId',
-  'bookorbit.deviceId',
   'deviceAnchor',
   // Sync cursors — stale values make sync skip pulls or re-push everything.
-  'lastSyncedAtBooks',
-  'booksPullUnfinished',
-  'lastSyncedAtConfigs',
-  'lastSyncedAtNotes',
-  'lastSyncedAtReplicas',
   'readwise.lastSyncedAt',
   'hardcover.lastSyncedAt',
-  'pagebound.lastSyncedAt',
   'neodb.lastSyncedAt',
   'anilist.lastSyncedAt',
   'notion.lastSyncedAt',
-  'googleDrive.deviceId',
-  'googleDrive.lastSyncedAt',
   'webdav.deviceId',
   'webdav.lastSyncedAt',
   'webdav.providerSelectedAt',
-  'googleDrive.providerSelectedAt',
-  'onedrive.deviceId',
-  'onedrive.lastSyncedAt',
-  'onedrive.providerSelectedAt',
-  's3.deviceId',
-  's3.lastSyncedAt',
-  's3.providerSelectedAt',
-  'icloud.deviceId',
-  'icloud.lastSyncedAt',
-  'icloud.providerSelectedAt',
-  'dropbox.deviceId',
-  'dropbox.lastSyncedAt',
-  'dropbox.providerSelectedAt',
-  // Sign-ins kept in this device's keychain (or the web tab), never in a
-  // backup: restored on, the provider reads as connected and can't sync.
-  'googleDrive.enabled',
-  'googleDrive.accountLabel',
-  'onedrive.enabled',
-  'onedrive.accountLabel',
-  'dropbox.enabled',
-  'dropbox.accountLabel',
-  'readestCloud.disabledAt',
   // Transient runtime state — book keys may not exist post-restore; screen
   // brightness is live device state.
   'lastOpenBooks',
@@ -140,23 +108,6 @@ export const BACKUP_SETTINGS_BLACKLIST = [
  */
 const BACKUP_SETTINGS_SERVER_CREDENTIALS = [
   {
-    connection: ['kosync.enabled', 'kosync.serverUrl', 'kosync.customHeaders'],
-    credentials: ['kosync.username', 'kosync.userkey', 'kosync.password'],
-  },
-  {
-    connection: ['bookorbit.enabled', 'bookorbit.serverUrl', 'bookorbit.customHeaders'],
-    credentials: [
-      'bookorbit.username',
-      'bookorbit.userkey',
-      'bookorbit.password',
-      'bookorbit.apiKey',
-    ],
-  },
-  {
-    connection: ['grimmory.enabled', 'grimmory.serverUrl', 'grimmory.customHeaders'],
-    credentials: ['grimmory.username', 'grimmory.password'],
-  },
-  {
     connection: ['readwise.enabled', 'readwise.baseUrl'],
     credentials: ['readwise.accessToken'],
   },
@@ -165,21 +116,11 @@ const BACKUP_SETTINGS_SERVER_CREDENTIALS = [
     credentials: ['hardcover.accessToken', 'hardcover.oauth'],
   },
   {
-    connection: ['pagebound.enabled', 'pagebound.email'],
-    credentials: ['pagebound.refreshToken', 'pagebound.apiToken'],
-  },
-  {
     connection: ['notion.enabled', 'notion.databaseId'],
     credentials: ['notion.accessToken'],
   },
-  // S3 access keys are strong, long-lived cloud credentials — strip them from
-  // unencrypted backup zips unless the user opts into including credentials.
-  {
-    connection: ['s3.enabled', 's3.endpoint', 's3.region', 's3.bucket'],
-    credentials: ['s3.accessKeyId', 's3.secretAccessKey'],
-  },
-  // Switched on without its sign-in, WebDAV would take over the library sync
-  // from Readest Cloud and sync nothing, so `enabled` goes with them.
+  // Switched on without its sign-in, WebDAV would sync nothing, so `enabled`
+  // goes with the credentials.
   {
     connection: ['webdav.enabled', 'webdav.serverUrl', 'webdav.rootPath'],
     credentials: ['webdav.username', 'webdav.password'],

@@ -1,7 +1,7 @@
 import type { Book } from '@/types/book';
 import type { AppService } from '@/types/system';
 import type { OPDSCatalog } from '@/types/opds';
-import { downloadFile } from '@/libs/storage';
+import { downloadFile } from '@/utils/download';
 import { getFileExtFromMimeType } from '@/libs/document';
 import { needsProxy, getProxiedURL, probeAuth, probeFilename } from '@/app/opds/utils/opdsReq';
 import { resolveURL, parseMediaType, getFileExtFromPath } from '@/app/opds/utils/opdsUtils';
@@ -9,8 +9,6 @@ import { getOPDSCatalogAuth } from '@/app/opds/utils/opdsAuth';
 import { allowsSelfSignedCertAt } from '@/utils/tls';
 import { recordFlow } from '@/services/sync/dataFlow/log';
 import { READEST_OPDS_USER_AGENT } from '@/services/constants';
-import { autoPairBookOrbitFromOPDS } from '@/services/bookorbit/autoPair';
-import { useSettingsStore } from '@/store/settingsStore';
 import { applyOPDSCover } from './cover';
 import { applyOPDSMetadata } from './metadata';
 import { checkFeedForNewItems } from './feedChecker';
@@ -200,15 +198,6 @@ async function downloadAndImport(
     } catch (error) {
       console.warn(`[OPDS] failed to apply the feed cover for "${item.title}":`, error);
     }
-  }
-  // Same pairing as the catalog's download button (#8684).
-  if (item.audioHrefs) {
-    await autoPairBookOrbitFromOPDS(
-      book,
-      item.audioHrefs,
-      appService,
-      useSettingsStore.getState().settings,
-    );
   }
   try {
     await upsertOPDSSourceMapping(appService, {

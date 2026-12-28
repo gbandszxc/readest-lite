@@ -1,245 +1,104 @@
 // @vitest-environment happy-dom
-import { describe, expect, test, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SystemSettings } from '@/types/settings';
-import type { FileSystem } from '@/types/system';
 
 vi.mock('@tauri-apps/api/event', () => ({
   emit: vi.fn().mockResolvedValue(undefined),
   listen: vi.fn(),
 }));
-
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: vi.fn(() => ({ label: 'main' })),
 }));
-
 vi.mock('@/services/environment', () => ({
   isTauriAppPlatform: vi.fn(() => true),
+  isWebAppPlatform: vi.fn(() => false),
 }));
 
 import { emit } from '@tauri-apps/api/event';
-import { getDefaultViewSettings } from '@/services/settingsService';
-import {
-  DEFAULT_SYSTEM_SETTINGS,
-  DEFAULT_READSETTINGS,
-  DEFAULT_WEBDAV_SETTINGS,
-} from '@/services/constants';
+import { DEFAULT_SYSTEM_SETTINGS, DEFAULT_WEBDAV_SETTINGS } from '@/services/constants';
 import {
   broadcastGlobalSettings,
   mergeSyncedGlobalSettings,
   type SettingsSyncPayload,
 } from '@/utils/settingsSync';
 
-const local = {
-  ...DEFAULT_SYSTEM_SETTINGS,
-  webdav: { ...DEFAULT_WEBDAV_SETTINGS, enabled: false, password: 'secret' },
-  readestCloud: { enabled: true },
-  globalViewSettings: {},
-  globalReadSettings: {},
-} as unknown as SystemSettings;
+const base = (over: Partial<SystemSettings> = {}): SystemSettings =>
+  ({
+    ...DEFAULT_SYSTEM_SETTINGS,
+    // The merge only needs the two scalar fields for this assertion.
+    webdav: {
+      ...DEFAULT_WEBDAV_SETTINGS,
+      enabled: false,
+      serverUrl: 'https://dav.example',
+      username: 'alice',
+      password: 'secret',
+      lastSyncedAt: 42,
+    },
+    lastOpenBooks: ['book-local'],
+    screenBrightness: 0.42,
+    alwaysOnTop: false,
+    globalViewSettings: { defaultFontSize: 16 },
+    ...over,
+  }) as unknown as SystemSettings;
 
-describe('mergeSyncedGlobalSettings: readestCloud', () => {
-  test('adopts a broadcast Readest Cloud switch-off', () => {
-    const merged = mergeSyncedGlobalSettings(local, local, {
-      cloudSyncProviders: {
-        webdav: { enabled: true },
-        googleDrive: { enabled: false },
-        readestCloud: { enabled: false, disabledAt: 1234 },
+describe('mergeSyncedGlobalSettings', () => {
+  test('adopts top-level and global settings from disk', () => {
+    const local = base({ libraryColumns: 3, globalViewSettings: { defaultFontSize: 16 } as never });
+    const disk = base({ libraryColumns: 5, globalViewSettings: { defaultFontSize: 20 } as never });
+    const merged = mergeSyncedGlobalSettings(local, disk, {});
+    expect(merged.libraryColumns).toBe(5);
+    expect(merged.globalViewSettings).toEqual({ defaultFontSize: 20 });
+  });
+
+  test('keeps per-window fields from the local copy', () => {
+    const local = base({ lastOpenBooks: ['local'], alwaysOnTop: false, screenBrightness: 0.2 });
+    const disk = base({ lastOpenBooks: ['other'], alwaysOnTop: true, screenBrightness: 0.9 });
+    const merged = mergeSyncedGlobalSettings(local, disk, {});
+    expect(merged.lastOpenBooks).toEqual(['local']);
+    expect(merged.alwaysOnTop).toBe(false);
+    expect(merged.screenBrightness).toBe(0.2);
+  });
+
+  test('adopts the WebDAV connection from disk but keeps the local selection', () => {
+    const local = base();
+    const disk = base({
+      webdav: {
+        ...local.webdav,
+        enabled: true,
+        serverUrl: 'https://new.example',
+        password: 'remote-secret',
+        lastSyncedAt: 99,
       },
     });
-    expect(merged.readestCloud?.enabled).toBe(false);
-    expect(merged.readestCloud?.disabledAt).toBe(1234);
-    // Credentials never ride the wire, and the local copy is preserved.
+    const merged = mergeSyncedGlobalSettings(local, disk, {});
+    expect(merged.webdav.serverUrl).toBe('https://new.example');
+    expect(merged.webdav.password).toBe('remote-secret');
+    expect(merged.webdav.enabled).toBe(false);
+    expect(merged.webdav.lastSyncedAt).toBe(42);
+  });
+
+  test('applies WebDAV selection only when the payload says it changed', () => {
+    const merged = mergeSyncedGlobalSettings(base(), base(), {
+      cloudSyncProviders: { webdav: { enabled: true, providerSelectedAt: 99 } },
+    });
+    expect(merged.webdav.enabled).toBe(true);
+    expect(merged.webdav.providerSelectedAt).toBe(99);
     expect(merged.webdav.password).toBe('secret');
   });
 
-  test('a payload without readestCloud leaves the local value untouched', () => {
-    const merged = mergeSyncedGlobalSettings(local, local, {
-      cloudSyncProviders: {
-        webdav: { enabled: true },
-        googleDrive: { enabled: false },
-      },
-    });
-    expect(merged.readestCloud?.enabled).toBe(true);
-  });
-
-  test('a routine save never changes Readest Cloud', () => {
-    const fromDisk = { ...local, readestCloud: { enabled: false, disabledAt: 1 } };
-    const merged = mergeSyncedGlobalSettings(local, fromDisk, {});
-    expect(merged.readestCloud).toEqual({ enabled: true });
-  });
-});
-
-describe('mergeSyncedGlobalSettings: icloud', () => {
-  test('applies broadcast icloud provider flags', () => {
-    const merged = mergeSyncedGlobalSettings(local, local, {
-      cloudSyncProviders: {
-        webdav: { enabled: false },
-        googleDrive: { enabled: false },
-        icloud: { enabled: true, providerSelectedAt: 123 },
-      },
-    });
-    expect(merged.icloud?.enabled).toBe(true);
-    expect(merged.icloud?.providerSelectedAt).toBe(123);
-  });
-
-  test('a payload without icloud leaves the local value untouched', () => {
-    const withICloud = { ...local, icloud: { enabled: true } } as SystemSettings;
-    const merged = mergeSyncedGlobalSettings(withICloud, withICloud, {
-      cloudSyncProviders: {
-        webdav: { enabled: false },
-        googleDrive: { enabled: false },
-      },
-    });
-    expect(merged.icloud?.enabled).toBe(true);
-  });
-});
-
-describe('mergeSyncedGlobalSettings: dropbox', () => {
-  test('applies broadcast dropbox provider flags', () => {
-    const merged = mergeSyncedGlobalSettings(local, local, {
-      cloudSyncProviders: {
-        webdav: { enabled: false },
-        googleDrive: { enabled: false },
-        dropbox: { enabled: true, providerSelectedAt: 123 },
-      },
-    });
-    expect(merged.dropbox?.enabled).toBe(true);
-    expect(merged.dropbox?.providerSelectedAt).toBe(123);
-  });
-
-  test('a routine save keeps the local dropbox flags', () => {
-    const withDropbox = { ...local, dropbox: { enabled: true } } as SystemSettings;
-    const fromDisk = { ...local, dropbox: { enabled: false } } as SystemSettings;
-    const merged = mergeSyncedGlobalSettings(withDropbox, fromDisk, {});
-    expect(merged.dropbox?.enabled).toBe(true);
-  });
-});
-
-// Real SystemSettings fixture built from the app's own default-settings
-// factories (the same ones `loadSettings` uses), so this exercises the real
-// `broadcastGlobalSettings` end to end instead of mocking the whole module.
-const defaultGlobalViewSettings = getDefaultViewSettings({
-  fs: {} as FileSystem,
-  isMobile: false,
-  isEink: false,
-  isAppDataSandbox: false,
-});
-
-function makeFullSettings(overrides: Partial<SystemSettings> = {}): SystemSettings {
-  return {
-    ...DEFAULT_SYSTEM_SETTINGS,
-    version: 1,
-    localBooksDir: '/books',
-    customFonts: [],
-    customTextures: [],
-    opdsCatalogs: [],
-    savedBookCoverForLockScreen: '',
-    savedBookCoverForLockScreenPath: '',
-    globalReadSettings: DEFAULT_READSETTINGS,
-    globalViewSettings: defaultGlobalViewSettings,
-    ...overrides,
-  } as SystemSettings;
-}
-
-describe('broadcastGlobalSettings: readestCloud in the emitted payload', () => {
-  beforeEach(() => {
-    vi.mocked(emit).mockClear();
-  });
-
-  const capturePayload = (): SettingsSyncPayload => {
-    const call = vi.mocked(emit).mock.calls[0];
-    return call![1] as SettingsSyncPayload;
-  };
-
-  test('omits the readestCloud key entirely when settings has no readestCloud slice', async () => {
-    const settings = makeFullSettings();
-    expect(settings.readestCloud).toBeUndefined();
-
-    await broadcastGlobalSettings(settings, { includeCloudSyncProviders: true });
-
-    const payload = capturePayload();
-    expect(payload.cloudSyncProviders).toBeDefined();
-    // A key present with value `undefined` is NOT the same as an absent key:
-    // the receiving window's merge only touches `readestCloud` `if
-    // (payload.cloudSyncProviders.readestCloud)`, so an explicit `{ enabled:
-    // undefined }` would still be truthy and would clobber the receiver.
-    expect('readestCloud' in payload.cloudSyncProviders!).toBe(false);
-  });
-
-  test('carries enabled:false and disabledAt faithfully', async () => {
-    const settings = makeFullSettings({
-      readestCloud: { enabled: false, disabledAt: 1234 },
-    });
-
-    await broadcastGlobalSettings(settings, { includeCloudSyncProviders: true });
-
-    const payload = capturePayload();
-    expect(payload.cloudSyncProviders?.readestCloud).toEqual({ enabled: false, disabledAt: 1234 });
-  });
-
-  test('carries enabled:true', async () => {
-    const settings = makeFullSettings({
-      readestCloud: { enabled: true },
-    });
-
-    await broadcastGlobalSettings(settings, { includeCloudSyncProviders: true });
-
-    const payload = capturePayload();
-    expect(payload.cloudSyncProviders?.readestCloud?.enabled).toBe(true);
-  });
-
-  test('never carries credentials or lastSyncedAt', async () => {
-    const settings = makeFullSettings({
+  test('resets a forgotten WebDAV connection but keeps per-device fields', () => {
+    const local = base({
       webdav: {
         ...DEFAULT_WEBDAV_SETTINGS,
-        enabled: true,
-        password: 'hunter2',
-        lastSyncedAt: 999,
-      },
-      readestCloud: { enabled: true },
-    });
-
-    await broadcastGlobalSettings(settings, { includeCloudSyncProviders: true });
-
-    const payload = capturePayload();
-    const serialized = JSON.stringify(payload);
-    expect(serialized).not.toContain('hunter2');
-    expect(serialized).not.toContain('lastSyncedAt');
-  });
-
-  test('carries the dropbox switch to other windows', async () => {
-    const settings = makeFullSettings({
-      dropbox: { enabled: true, providerSelectedAt: 42, lastSyncedAt: 999 },
-    });
-
-    await broadcastGlobalSettings(settings, { includeCloudSyncProviders: true });
-
-    expect(capturePayload().cloudSyncProviders?.dropbox).toEqual({
-      enabled: true,
-      providerSelectedAt: 42,
-    });
-  });
-});
-
-describe('a forgotten WebDAV / S3 connection reaches other windows (#7799)', () => {
-  test('the receiving window resets the forgotten connection and keeps per-device fields', () => {
-    const receiver = {
-      ...local,
-      webdav: {
-        ...DEFAULT_WEBDAV_SETTINGS,
-        serverUrl: 'https://dav.example.com',
+        serverUrl: 'https://dav.example',
         username: 'alice',
-        password: 'hunter2',
+        password: 'secret',
         rootPath: '/Books',
         deviceId: 'dev-1',
         lastSyncedAt: 42,
       },
-    } as SystemSettings;
-
-    const merged = mergeSyncedGlobalSettings(receiver, receiver, {
-      forgottenConnection: 'webdav',
     });
-
+    const merged = mergeSyncedGlobalSettings(local, local, { forgottenConnection: 'webdav' });
     expect(merged.webdav).toMatchObject({
       serverUrl: '',
       username: '',
@@ -250,12 +109,42 @@ describe('a forgotten WebDAV / S3 connection reaches other windows (#7799)', () 
     });
   });
 
-  test('the broadcast names the forgotten connection', async () => {
-    vi.mocked(emit).mockClear();
+  test('does not mutate inputs', () => {
+    const local = base();
+    const disk = base({ libraryColumns: 5 });
+    const merged = mergeSyncedGlobalSettings(local, disk, {});
+    expect(merged).not.toBe(local);
+    expect(merged).not.toBe(disk);
+    expect(local.libraryColumns).not.toBe(5);
+  });
+});
 
-    await broadcastGlobalSettings(makeFullSettings(), { forgottenConnection: 's3' });
+describe('broadcastGlobalSettings', () => {
+  beforeEach(() => vi.mocked(emit).mockClear());
 
+  test('carries no settings content, only WebDAV flags and forget events', async () => {
+    await broadcastGlobalSettings(
+      base({
+        webdav: {
+          ...DEFAULT_WEBDAV_SETTINGS,
+          enabled: true,
+          password: 'hunter2',
+          lastSyncedAt: 999,
+        },
+      }),
+      { includeCloudSyncProviders: true },
+    );
     const payload = vi.mocked(emit).mock.calls[0]![1] as SettingsSyncPayload;
-    expect(payload.forgottenConnection).toBe('s3');
+    expect(payload.cloudSyncProviders).toEqual({
+      webdav: { enabled: true, providerSelectedAt: undefined },
+    });
+    expect(JSON.stringify(payload)).not.toContain('hunter2');
+    expect(JSON.stringify(payload)).not.toContain('lastSyncedAt');
+  });
+
+  test('names a forgotten WebDAV connection', async () => {
+    await broadcastGlobalSettings(base(), { forgottenConnection: 'webdav' });
+    const payload = vi.mocked(emit).mock.calls[0]![1] as SettingsSyncPayload;
+    expect(payload.forgottenConnection).toBe('webdav');
   });
 });

@@ -1654,12 +1654,11 @@ export async function refreshBookMetadata(fs: FileSystem, book: Book): Promise<b
       bookDoc.metadata.title = getBaseFilename(filename);
     }
     const previous = book.metadata;
-    const { kosyncFilename, opds } = previous ?? {};
+    const { opds } = previous ?? {};
     // Book Details saves the metadata alone, without the new metaHash.
     const stableHash = getStableMetadataHash(bookDoc.metadata);
     book.metadata = {
       ...bookDoc.metadata,
-      ...(kosyncFilename && { kosyncFilename }),
       ...(stableHash && { stableHash }),
     };
     normalizeMetadataIsbn(book.metadata);

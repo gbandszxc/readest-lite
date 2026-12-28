@@ -3,21 +3,7 @@ import type { EnvConfigType } from '@/services/environment';
 import type { OPDSCatalog } from '@/types/opds';
 import { isSameOrigin } from '@/app/opds/utils/opdsAuth';
 import { useSettingsStore } from './settingsStore';
-import { getReplicaPersistEnv } from '@/services/sync/replicaPersist';
-import { publishReplicaDelete, publishReplicaUpsert } from '@/services/sync/replicaPublish';
-import {
-  computeOpdsCatalogContentId,
-  OPDS_CATALOG_KIND,
-} from '@/services/sync/adapters/opdsCatalog';
-
-const publishOpdsUpsert = (catalog: OPDSCatalog): void => {
-  if (!catalog.contentId) return;
-  void publishReplicaUpsert(OPDS_CATALOG_KIND, catalog, catalog.contentId, catalog.reincarnation);
-};
-
-const publishOpdsDelete = (contentId: string): void => {
-  void publishReplicaDelete(OPDS_CATALOG_KIND, contentId);
-};
+import { computeOpdsCatalogContentId } from '@/services/opds/contentId';
 
 /**
  * Backfill `contentId` (and `addedAt`) on legacy catalogs that predate
@@ -174,7 +160,6 @@ export const useCustomOPDSStore = create<OPDSStoreState>((set, get) => ({
           : [...state.catalogs, catalog];
       return { catalogs };
     });
-    publishOpdsUpsert(catalog);
     return catalog;
   },
 
@@ -197,7 +182,6 @@ export const useCustomOPDSStore = create<OPDSStoreState>((set, get) => ({
         catalogs: state.catalogs.map((c, i) => (i === idx ? updated! : c)),
       };
     });
-    if (updated) publishOpdsUpsert(updated);
     return updated;
   },
 
@@ -207,7 +191,6 @@ export const useCustomOPDSStore = create<OPDSStoreState>((set, get) => ({
     set((state) => ({
       catalogs: state.catalogs.map((c) => (c.id === id ? { ...c, deletedAt: Date.now() } : c)),
     }));
-    if (catalog.contentId) publishOpdsDelete(catalog.contentId);
     return true;
   },
 
@@ -229,7 +212,6 @@ export const useCustomOPDSStore = create<OPDSStoreState>((set, get) => ({
     });
     if (!updated.length) return;
     set({ catalogs });
-    updated.forEach(publishOpdsUpsert);
   },
 
   applyRemoteCatalog: (catalog) => {
@@ -262,8 +244,6 @@ export const useCustomOPDSStore = create<OPDSStoreState>((set, get) => ({
       }
       return { catalogs: [...state.catalogs, catalog] };
     });
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveCustomOPDSCatalogs(env);
   },
 
   softDeleteByContentId: (contentId) => {
@@ -274,8 +254,6 @@ export const useCustomOPDSStore = create<OPDSStoreState>((set, get) => ({
         c.id === target.id ? { ...c, deletedAt: Date.now() } : c,
       ),
     }));
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveCustomOPDSCatalogs(env);
   },
 
   loadCustomOPDSCatalogs: async (_envConfig) => {
@@ -284,13 +262,9 @@ export const useCustomOPDSStore = create<OPDSStoreState>((set, get) => ({
       const persisted = settings?.opdsCatalogs ?? [];
       const backfilled = backfillSyncFields(persisted);
       set({ catalogs: backfilled });
-      // If backfill mutated anything, persist + publish the fresh
-      // contentIds so existing catalogs start syncing on next push.
+      // If backfill mutated anything, persist the fresh contentIds.
       if (backfilled !== persisted) {
         await get().saveCustomOPDSCatalogs(_envConfig);
-        for (const c of backfilled) {
-          if (c.contentId && !c.deletedAt) publishOpdsUpsert(c);
-        }
       }
     } catch (error) {
       console.error('Failed to load OPDS catalogs:', error);

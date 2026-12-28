@@ -5,8 +5,6 @@
 
 import type { BookDoc } from '@/libs/document';
 import { buildAbsPairingSource } from '@/services/audiobook/absPairing';
-import { BookOrbitAuthError, UnsupportedManifestError } from '@/services/bookorbit/client';
-import { createBookOrbitClient } from '@/services/bookorbit/createClient';
 import {
   audioType,
   hasMediaOverlays,
@@ -94,26 +92,12 @@ const findStreamProblem = async (
   source: NonNullable<PairedAudiobook['source']>,
   askServer: boolean,
 ): Promise<OverlayProblem | null> => {
-  if (source.kind === 'audiobookshelf') {
-    const server = findABSServerById(source.serverId);
-    if (!server || server.deletedAt) return 'abs-removed';
-    if (!askServer) return null;
-    return createAbsClient(appService, server)
-      .getItemExpanded(source.itemId)
-      .then(() => null, absProblem);
-  }
-  const client = createBookOrbitClient();
-  if (!client) return 'bookorbit-sign-in';
+  const server = findABSServerById(source.serverId);
+  if (!server || server.deletedAt) return 'abs-removed';
   if (!askServer) return null;
-  try {
-    await client.getManifest(source.bookId);
-  } catch (error) {
-    // The server answered, and the pairing has the tracks.
-    if (error instanceof UnsupportedManifestError) return null;
-    console.warn('No BookOrbit recording for this ebook', error);
-    return error instanceof BookOrbitAuthError ? 'bookorbit-sign-in' : 'bookorbit-unreachable';
-  }
-  return null;
+  return createAbsClient(appService, server)
+    .getItemExpanded(source.itemId)
+    .then(() => null, absProblem);
 };
 
 /**

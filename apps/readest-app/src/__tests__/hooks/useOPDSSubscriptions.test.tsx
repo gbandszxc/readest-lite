@@ -11,16 +11,9 @@ const appService = { saveLibraryBooks, isIOSApp: false };
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService }),
 }));
-let currentUser: { id: string } | null = null;
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ user: currentUser }),
-}));
 const translate = (key: string) => key;
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => translate,
-}));
-vi.mock('@/services/transferManager', () => ({
-  transferManager: { queueUpload: vi.fn(), waitUntilReady: vi.fn(async () => {}) },
 }));
 vi.mock('@/hooks/useTransferQueue', () => ({ useTransferManager: vi.fn() }));
 vi.mock('@/services/opds', () => ({
@@ -28,13 +21,11 @@ vi.mock('@/services/opds', () => ({
 }));
 
 import { syncSubscribedCatalogs } from '@/services/opds';
-import { transferManager } from '@/services/transferManager';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useOPDSBackgroundRefresh, useOPDSSubscriptions } from '@/hooks/useOPDSSubscriptions';
 
 const mockedSync = vi.mocked(syncSubscribedCatalogs);
-const mockedQueueUpload = vi.mocked(transferManager.queueUpload);
 
 const makeBook = (hash: string, overrides: Partial<Book> = {}): Book =>
   ({
@@ -74,7 +65,6 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
-  currentUser = null;
   useLibraryStore.setState({ library: [], libraryLoaded: false, visibleLibrary: [] });
 });
 
@@ -211,54 +201,6 @@ describe('useOPDSSubscriptions', () => {
 
     expect(mockedSync).toHaveBeenCalledTimes(times);
   });
-
-  test('queues a cloud upload for a new book when Books sync is on', async () => {
-    vi.useFakeTimers();
-    try {
-      currentUser = { id: 'user-1' };
-      useLibraryStore.getState().setLibrary([]);
-      const book = makeBook('sub-book');
-      mockedSync.mockResolvedValue({ newBooks: [], totalNewBooks: 0, errors: [] });
-      mockedSync.mockImplementationOnce(async (_c, _a, _b, onBooksImported) => {
-        await onBooksImported?.([book]);
-        return { newBooks: [book], totalNewBooks: 1, errors: [] };
-      });
-
-      renderHook(() => useOPDSSubscriptions());
-      await settle();
-
-      expect(mockedQueueUpload).toHaveBeenCalledWith(book);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  test('does NOT queue a cloud upload when the Books sync category is off', async () => {
-    vi.useFakeTimers();
-    try {
-      currentUser = { id: 'user-1' };
-      useSettingsStore.setState({
-        settings: {
-          opdsCatalogs: [catalog],
-          syncCategories: { book: false },
-        } as unknown as SystemSettings,
-      });
-      useLibraryStore.getState().setLibrary([]);
-      const book = makeBook('sub-book');
-      mockedSync.mockResolvedValue({ newBooks: [], totalNewBooks: 0, errors: [] });
-      mockedSync.mockImplementationOnce(async (_c, _a, _b, onBooksImported) => {
-        await onBooksImported?.([book]);
-        return { newBooks: [book], totalNewBooks: 1, errors: [] };
-      });
-
-      renderHook(() => useOPDSSubscriptions());
-      await settle();
-
-      expect(mockedQueueUpload).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
 });
 
 // iOS wakes the app and calls these from BackgroundRefresh.swift (#9378).
@@ -352,31 +294,5 @@ describe('useOPDSBackgroundRefresh', () => {
     window.__readestBackgroundRefresh!.stop();
 
     await act(() => run);
-  });
-
-  test.each([
-    'its own check',
-    'a check that has just ended',
-  ])('is not done before the new books of %s are queued for cloud upload', async (whose) => {
-    currentUser = { id: 'user-1' };
-    useLibraryStore.getState().setLibrary([]);
-    let ready = () => {};
-    vi.mocked(transferManager.waitUntilReady).mockReturnValueOnce(
-      new Promise((resolve) => (ready = resolve)),
-    );
-    const book = makeBook('night-book');
-    mockedSync.mockResolvedValueOnce({ newBooks: [book], totalNewBooks: 1, errors: [] });
-    if (whose !== 'its own check') renderHook(() => useOPDSSubscriptions());
-    renderHook(() => useOPDSBackgroundRefresh());
-    await settle();
-
-    let done = false;
-    const run = window.__readestBackgroundRefresh!.run().then(() => (done = true));
-    await settle();
-    expect(done).toBe(false);
-
-    ready();
-    await act(() => run);
-    expect(mockedQueueUpload).toHaveBeenCalledWith(book);
   });
 });

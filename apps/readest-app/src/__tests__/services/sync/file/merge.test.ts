@@ -803,3 +803,62 @@ describe('cover identity on its own coverUpdatedAt clock (issue #8757)', () => {
     expect(resolvePublishedBook(remote, local)).toBe(remote);
   });
 });
+
+describe('mergeBookConfig field-level sync switches', () => {
+  const localNote = { ...note('local', 10), note: 'local' };
+  const remoteNote = { ...note('remote', 20), note: 'remote' };
+  const localConfig = {
+    updatedAt: 1,
+    progress: [1, 10],
+    location: 'local-loc',
+    xpointer: 'local-xp',
+    booknotes: [localNote],
+  } as BookConfig;
+  const remote = envelope({
+    updatedAt: 100,
+    config: {
+      updatedAt: 100,
+      progress: [9, 10],
+      location: 'remote-loc',
+      xpointer: 'remote-xp',
+    },
+    booknotes: [remoteNote],
+  });
+
+  test('defaults keep both progress and notes merging', () => {
+    const { config } = mergeBookConfig(localConfig, remote);
+    expect(config.location).toBe('remote-loc');
+    expect(config.progress).toEqual([9, 10]);
+    expect(config.booknotes?.map((n) => n.id).sort()).toEqual(['local', 'remote']);
+  });
+
+  test('syncProgress:false keeps local position/clock while notes still merge', () => {
+    const { config } = mergeBookConfig(localConfig, remote, { syncProgress: false });
+    expect(config.location).toBe('local-loc');
+    expect(config.progress).toEqual([1, 10]);
+    expect(config.xpointer).toBe('local-xp');
+    expect(config.updatedAt).toBe(1);
+    expect(config.booknotes?.map((n) => n.id).sort()).toEqual(['local', 'remote']);
+  });
+
+  test('syncNotes:false keeps local notes (including tombstones) while progress still merges', () => {
+    const deleted = { ...localNote, updatedAt: 15, deletedAt: 15 };
+    const local = { ...localConfig, booknotes: [deleted] };
+    const { config, notes } = mergeBookConfig(local, remote, { syncNotes: false });
+    expect(config.location).toBe('remote-loc');
+    expect(config.progress).toEqual([9, 10]);
+    expect(config.booknotes).toEqual([deleted]);
+    expect(notes).toEqual([deleted]);
+  });
+
+  test('both switches false keeps both local fields', () => {
+    const { config } = mergeBookConfig(localConfig, remote, {
+      syncProgress: false,
+      syncNotes: false,
+    });
+    expect(config.location).toBe('local-loc');
+    expect(config.progress).toEqual([1, 10]);
+    expect(config.booknotes).toEqual([localNote]);
+    expect(config.updatedAt).toBe(1);
+  });
+});

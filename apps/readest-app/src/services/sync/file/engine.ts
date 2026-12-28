@@ -2,7 +2,6 @@ import { Book, BookConfig, BookNote } from '@/types/book';
 import type { ProgressHandler } from '@/utils/transfer';
 import { isAudiobook } from '@/utils/audiobook';
 import { isFirstOpenPage } from '@/utils/positionTime';
-import { isBookOrbitSyncedBook } from '@/services/bookorbit/librarySync';
 import { FileHead, FileSyncError, FileSyncProvider } from './provider';
 import { LocalStore } from './localStore';
 import {
@@ -30,6 +29,7 @@ import {
   isRemoteBookMissingLocally,
   configChanged,
   mergeBookConfig,
+  type ConfigSyncOptions,
   mergeBookMetadata,
   isRemoteCoverNewer,
   resolvePublishedBook,
@@ -108,6 +108,10 @@ export interface SyncLibraryResult {
 
 export interface SyncLibraryOptions {
   syncBooks: boolean;
+  /** Sync reading position fields in config.json (default true). */
+  syncProgress?: boolean;
+  /** Sync annotations / bookmarks in config.json (default true). */
+  syncNotes?: boolean;
   strategy?: SyncStrategy;
   /** Stable per-device id; written into every config envelope. */
   deviceId: string;
@@ -310,10 +314,17 @@ export class FileSyncEngine {
    * the merged config back (so the engine stays free of store-write side
    * effects here). `applied: false` when the remote file is absent/malformed.
    */
-  async pullBookConfig(book: Book, localConfig: BookConfig): Promise<PullResult> {
+  async pullBookConfig(
+    book: Book,
+    localConfig: BookConfig,
+    options: ConfigSyncOptions = {},
+  ): Promise<PullResult> {
+    if (options.syncProgress === false && options.syncNotes === false) {
+      return { applied: false };
+    }
     const remote = await this.readBookConfig(book);
     if (!remote) return { applied: false };
-    const { config, notes } = mergeBookConfig(localConfig, remote);
+    const { config, notes } = mergeBookConfig(localConfig, remote, options);
     return {
       applied: true,
       changed: configChanged(localConfig, config),
@@ -328,13 +339,40 @@ export class FileSyncEngine {
    * A 409 (parent vanished between MKCOL and PUT) triggers one re-ensure +
    * retry. Deciding *whether* to push is the caller's job; this is the dumb
    * mechanism.
+   *
+   * When only one of progress/notes is enabled, the other field is carried
+   * over from the remote file (or omitted when absent) so a partial update
+   * never overwrites the field the user turned off.
    */
-  async pushBookConfig(book: Book, config: BookConfig, deviceId: string): Promise<void> {
+  async pushBookConfig(
+    book: Book,
+    config: BookConfig,
+    deviceId: string,
+    options: ConfigSyncOptions = {},
+  ): Promise<void> {
+    const syncProgress = options.syncProgress ?? true;
+    const syncNotes = options.syncNotes ?? true;
+    if (!syncProgress && !syncNotes) return;
+    let payloadConfig = config;
+    if (!syncProgress || !syncNotes) {
+      const remote = await this.readBookConfig(book);
+      const next: BookConfig = { ...config };
+      if (!syncProgress) {
+        next.progress = remote?.config.progress;
+        next.location = remote?.config.location;
+        next.xpointer = remote?.config.xpointer;
+        next.updatedAt = remote?.config.updatedAt ?? remote?.updatedAt ?? config.updatedAt;
+      }
+      if (!syncNotes) {
+        next.booknotes = remote?.booknotes ?? [];
+      }
+      payloadConfig = next;
+    }
     const dirPath = buildBookDirPath(this.provider.rootPath, book.hash);
     const path = buildBookConfigPath(this.provider.rootPath, book.hash);
     const dirs = [...ancestorsOf(`${dirPath}/.placeholder`), dirPath];
     await this.ensureDirs(dirs);
-    const body = JSON.stringify(buildRemotePayload(book, config, deviceId));
+    const body = JSON.stringify(buildRemotePayload(book, payloadConfig, deviceId));
     try {
       await this.provider.writeText(path, body);
     } catch (e) {
@@ -362,8 +400,7 @@ export class FileSyncEngine {
     // ABS books stream from the server and never have a local file to push —
     // guard here too, not just in syncLibrary's needsFilePush, since this is
     // also called directly by the explicit per-book Upload action.
-    if (isAudiobook(book) || isBookOrbitSyncedBook(book))
-      return { uploaded: false, reason: 'no-source' };
+    if (isAudiobook(book)) return { uploaded: false, reason: 'no-source' };
     const dirPath = buildBookDirPath(this.provider.rootPath, book.hash);
     const path = buildBookFilePath(this.provider.rootPath, book);
     const dirs = [...ancestorsOf(`${dirPath}/.placeholder`), dirPath];
@@ -481,7 +518,11 @@ export class FileSyncEngine {
    * metadata-only shelf rows; it deliberately leaves this binary transfer to
    * the explicit action.
    */
-  async downloadBookFile(book: Book, onProgress?: ProgressHandler): Promise<boolean> {
+  async downloadBookFile(
+    book: Book,
+    onProgress?: ProgressHandler,
+    options: ConfigSyncOptions = {},
+  ): Promise<boolean> {
     const dirPath = buildBookDirPath(this.provider.rootPath, book.hash);
     const entries = await this.provider.list(dirPath);
     const fileEntry = entries.find(
@@ -510,7 +551,7 @@ export class FileSyncEngine {
     }
     try {
       const localConfig = (await this.store.loadConfig(book)) ?? { updatedAt: 0, booknotes: [] };
-      const pull = await this.pullBookConfig(book, localConfig);
+      const pull = await this.pullBookConfig(book, localConfig, options);
       if (pull.applied && pull.mergedConfig) {
         await this.store.saveBookConfig(book, pull.mergedConfig);
       }
@@ -580,6 +621,10 @@ export class FileSyncEngine {
     const canPush = strategy !== 'receive';
     const fullSync = options.fullSync ?? false;
     const concurrency = Math.max(1, options.concurrency ?? 4);
+    const syncProgress = options.syncProgress ?? true;
+    const syncNotes = options.syncNotes ?? true;
+    const configSyncEnabled = syncProgress || syncNotes;
+    const configOptions: ConfigSyncOptions = { syncProgress, syncNotes };
 
     let remoteIndex: RemoteLibraryIndex | null = null;
     // True when the remote index provably matches what this provider saw on
@@ -722,7 +767,6 @@ export class FileSyncEngine {
     const needsFilePush = (book: Book): boolean =>
       options.syncBooks &&
       !isAudiobook(book) &&
-      !isBookOrbitSyncedBook(book) &&
       (fullSync ||
         (!uploadedHashes.has(book.hash) &&
           hasLocalFile(book) &&
@@ -824,13 +868,13 @@ export class FileSyncEngine {
           // notes wouldn't propagate without re-walking every book. In full-sync
           // mode the push loop pulls each config, so we skip this to avoid a
           // duplicate GET.
-          if (!fullSync && bytesMayHaveMoved) {
+          if (!fullSync && bytesMayHaveMoved && configSyncEnabled) {
             try {
               const localConfig = (await this.store.loadConfig(merged)) ?? {
                 updatedAt: 0,
                 booknotes: [],
               };
-              const pull = await this.pullBookConfig(merged, localConfig);
+              const pull = await this.pullBookConfig(merged, localConfig, configOptions);
               if (pull.applied && pull.mergedConfig) {
                 await this.store.saveBookConfig(merged, pull.mergedConfig);
                 if (pull.changed) result.configsDownloaded += 1;
@@ -1131,15 +1175,17 @@ export class FileSyncEngine {
             // Pull the remote config so progress, bookmarks and annotations
             // are ready before the placeholder appears. Best-effort: a missing
             // config or cover must not hide an otherwise downloadable book.
-            try {
-              const emptyLocal: BookConfig = { updatedAt: 0, booknotes: [] };
-              const pullResult = await this.pullBookConfig(rb, emptyLocal);
-              if (pullResult.applied && pullResult.mergedConfig) {
-                await this.store.saveBookConfig(rb, pullResult.mergedConfig);
-                if (pullResult.changed) result.configsDownloaded += 1;
+            if (configSyncEnabled) {
+              try {
+                const emptyLocal: BookConfig = { updatedAt: 0, booknotes: [] };
+                const pullResult = await this.pullBookConfig(rb, emptyLocal, configOptions);
+                if (pullResult.applied && pullResult.mergedConfig) {
+                  await this.store.saveBookConfig(rb, pullResult.mergedConfig);
+                  if (pullResult.changed) result.configsDownloaded += 1;
+                }
+              } catch (e) {
+                console.warn('file sync: config download failed', rb.hash, e);
               }
-            } catch (e) {
-              console.warn('file sync: config download failed', rb.hash, e);
             }
 
             rb.uploadedAt = rb.uploadedAt ?? Date.now();
@@ -1185,7 +1231,7 @@ export class FileSyncEngine {
       (b) =>
         !isEffectivelyDeleted(b) &&
         !addedHashes.has(b.hash) &&
-        (configChanged(b) || needsFilePush(b)),
+        ((configSyncEnabled && configChanged(b)) || needsFilePush(b)),
     );
     result.totalBooks = booksToPush.length;
     // Covers whose upload failed this run. The index keeps naming the cover the
@@ -1208,7 +1254,7 @@ export class FileSyncEngine {
           pushStarted += 1;
           let phase: SyncFailureEntry['phase'] = 'upload-config';
           try {
-            if (configChanged(book)) {
+            if (configSyncEnabled && configChanged(book)) {
               const config = await this.store.loadConfig(book);
               if (config) {
                 // Mirror the reader hook's pull-merge-push discipline so a manual
@@ -1218,7 +1264,7 @@ export class FileSyncEngine {
                 let configToPush = config;
                 if (canPull) {
                   try {
-                    const pull = await this.pullBookConfig(book, config);
+                    const pull = await this.pullBookConfig(book, config, configOptions);
                     if (pull.applied && pull.mergedConfig) {
                       configToPush = pull.mergedConfig;
                       // Persist the merged superset locally so this device
@@ -1231,7 +1277,7 @@ export class FileSyncEngine {
                     console.warn('file sync: config pull-merge failed', book.hash, e);
                   }
                 }
-                await this.pushBookConfig(book, configToPush, options.deviceId);
+                await this.pushBookConfig(book, configToPush, options.deviceId, configOptions);
                 result.configsUploaded += 1;
                 syncedHashes.add(book.hash);
               }

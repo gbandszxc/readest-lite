@@ -9,23 +9,6 @@ import {
 } from '@/styles/textures';
 import { readAndClose } from '@/utils/file';
 import { useSettingsStore } from './settingsStore';
-import { getReplicaPersistEnv } from '@/services/sync/replicaPersist';
-import { publishReplicaDelete, publishReplicaUpsert } from '@/services/sync/replicaPublish';
-import { queueReplicaBinaryDelete } from '@/services/sync/replicaBinaryUpload';
-import { TEXTURE_KIND } from '@/services/sync/adapters/texture';
-import { computeTextureContentId } from '@/services/imageService';
-import { migrateLegacyReplicas } from '@/services/sync/migrateLegacy';
-
-const publishTextureUpsert = (texture: CustomTexture): void => {
-  if (!texture.contentId) return;
-  void publishReplicaUpsert(TEXTURE_KIND, texture, texture.contentId, texture.reincarnation);
-};
-
-const publishTextureDelete = (texture: CustomTexture): void => {
-  if (!texture.contentId) return;
-  void publishReplicaDelete(TEXTURE_KIND, texture.contentId);
-  void queueReplicaBinaryDelete(TEXTURE_KIND, texture);
-};
 
 interface TextureStoreState {
   textures: CustomTexture[];
@@ -135,7 +118,6 @@ export const useCustomTextureStore = create<TextureStoreState>((set, get) => ({
         textures: [...state.textures],
       }));
       const refreshed = get().getTexture(existingTexture.id) ?? existingTexture;
-      publishTextureUpsert(refreshed);
       return refreshed;
     }
 
@@ -148,7 +130,6 @@ export const useCustomTextureStore = create<TextureStoreState>((set, get) => ({
       textures: [...state.textures, newTexture],
     }));
 
-    publishTextureUpsert(newTexture);
     return newTexture;
   },
 
@@ -169,7 +150,6 @@ export const useCustomTextureStore = create<TextureStoreState>((set, get) => ({
     set((state) => ({
       textures: [...state.textures],
     }));
-    publishTextureDelete(texture);
     return result;
   },
 
@@ -202,8 +182,6 @@ export const useCustomTextureStore = create<TextureStoreState>((set, get) => ({
           : [...state.textures, texture];
       return { textures };
     });
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveCustomTextures(env);
   },
 
   softDeleteByContentId: (contentId) => {
@@ -215,8 +193,6 @@ export const useCustomTextureStore = create<TextureStoreState>((set, get) => ({
       ),
     }));
     if (target.blobUrl) URL.revokeObjectURL(target.blobUrl);
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveCustomTextures(env);
   },
 
   markAvailableByContentId: (contentId) => {
@@ -225,8 +201,6 @@ export const useCustomTextureStore = create<TextureStoreState>((set, get) => ({
         t.contentId === contentId ? { ...t, unavailable: undefined } : t,
       ),
     }));
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveCustomTextures(env);
   },
 
   activateTextureByContentId: async (envConfig, contentId) => {
@@ -235,8 +209,7 @@ export const useCustomTextureStore = create<TextureStoreState>((set, get) => ({
     if (!target) return;
     try {
       await get().loadTexture(envConfig, target.id);
-      const env = getReplicaPersistEnv();
-      if (env) await get().saveCustomTextures(env);
+      await get().saveCustomTextures(envConfig);
     } catch (err) {
       console.warn('activateTextureByContentId failed', contentId, err);
     }
@@ -462,29 +435,6 @@ export const findTextureByContentId = (contentId: string): CustomTexture | undef
   const persisted = useSettingsStore.getState().settings?.customTextures ?? [];
   return persisted.find((t) => t.contentId === contentId && !t.deletedAt);
 };
-
-/**
- * One-time migration: rehash legacy flat-path textures (imported before
- * replica sync shipped) into the per-bundle layout so they sync
- * across devices without forcing the user to re-import. Idempotent;
- * skips textures that already carry `contentId`. Implementation lives
- * in `migrateLegacyReplicas` — shared with custom fonts.
- */
-export const migrateLegacyTextures = (envConfig: EnvConfigType): Promise<void> =>
-  migrateLegacyReplicas<CustomTexture>(envConfig, {
-    kind: TEXTURE_KIND,
-    baseDir: 'Images',
-    getCandidates: () =>
-      useCustomTextureStore
-        .getState()
-        .textures.filter(
-          (t) => !t.contentId && !t.bundleDir && !t.deletedAt && !t.path.includes('/'),
-        ),
-    computeContentId: computeTextureContentId,
-    updateRecord: (id, next) => useCustomTextureStore.getState().updateTexture(id, next),
-    saveStore: (env) => useCustomTextureStore.getState().saveCustomTextures(env),
-    publishUpsert: publishTextureUpsert,
-  });
 
 // Cleanup blob URLs before page unload
 if (typeof window !== 'undefined') {

@@ -124,6 +124,36 @@ export function migrateLibraryThenSort(settings: SystemSettings): void {
   delete legacy.librarySortBy2;
 }
 
+export function stripRemovedSyncSettings(settings: SystemSettings): boolean {
+  let changed = false;
+  const record = settings as unknown as Record<string, unknown>;
+  const legacyKeys = [
+    'kosync',
+    'bookorbit',
+    'grimmory',
+    'pagebound',
+    'googleDrive',
+    's3',
+    'onedrive',
+    'icloud',
+    'dropbox',
+    'readestCloud',
+    'syncCategories',
+    'lastSyncedAtReplicas',
+    'lastSyncedAtBooks',
+    'booksPullUnfinished',
+    'lastSyncedAtConfigs',
+    'lastSyncedAtNotes',
+  ];
+  for (const key of legacyKeys) {
+    if (Object.prototype.hasOwnProperty.call(record, key)) {
+      delete record[key];
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 export async function loadSettings(ctx: Context): Promise<SystemSettings> {
   const defaultSettings: SystemSettings = {
     ...DEFAULT_SYSTEM_SETTINGS,
@@ -163,6 +193,10 @@ export async function loadSettings(ctx: Context): Promise<SystemSettings> {
     ...(ctx.isMobile ? DEFAULT_MOBILE_SYSTEM_SETTINGS : {}),
     ...settings,
   };
+  // Older settings files can carry slices for removed cloud/third-party sync
+  // providers. Drop them on load instead of carrying unknown sync state onward.
+  const removedLegacySync = stripRemovedSyncSettings(settings);
+  settings.webdav = { ...DEFAULT_SYSTEM_SETTINGS.webdav!, ...settings.webdav };
   settings.globalReadSettings = {
     ...DEFAULT_READSETTINGS,
     ...(ctx.isMobile ? DEFAULT_MOBILE_READSETTINGS : {}),
@@ -202,16 +236,9 @@ export async function loadSettings(ctx: Context): Promise<SystemSettings> {
 
   if (settings.bookshelves) settings.bookshelves = mergeBookshelfStates(settings.bookshelves);
 
-  let needsSave =
-    !settings.kosync.deviceId || !settings.bookorbit.deviceId || !settings.replicaDeviceId;
-  if (needsSave) {
-    // A fresh install still shares the nested defaults.
-    settings.kosync = { ...settings.kosync, deviceId: settings.kosync.deviceId || uuidv4() };
-    settings.bookorbit = {
-      ...settings.bookorbit,
-      deviceId: settings.bookorbit.deviceId || uuidv4(),
-    };
-    settings.replicaDeviceId ||= uuidv4();
+  let needsSave = removedLegacySync || !settings.replicaDeviceId;
+  if (!settings.replicaDeviceId) {
+    settings.replicaDeviceId = uuidv4();
   }
 
   // Persist fresh IDs before the iOS keychain check can yield to another load.

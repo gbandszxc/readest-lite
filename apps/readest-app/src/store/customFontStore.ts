@@ -22,23 +22,7 @@ import {
 import { readAndClose } from '@/utils/file';
 import { joinScannedPath } from '@/utils/path';
 import { useSettingsStore } from './settingsStore';
-import { getReplicaPersistEnv } from '@/services/sync/replicaPersist';
-import { publishReplicaDelete, publishReplicaUpsert } from '@/services/sync/replicaPublish';
-import { queueReplicaBinaryDelete } from '@/services/sync/replicaBinaryUpload';
-import { FONT_KIND } from '@/services/sync/adapters/font';
-import { computeFontContentId, scanFontFolder } from '@/services/fontService';
-import { migrateLegacyReplicas } from '@/services/sync/migrateLegacy';
-
-const publishFontUpsert = (font: CustomFont): void => {
-  if (!font.contentId) return;
-  void publishReplicaUpsert(FONT_KIND, font, font.contentId, font.reincarnation);
-};
-
-const publishFontDelete = (font: CustomFont): void => {
-  if (!font.contentId) return;
-  void publishReplicaDelete(FONT_KIND, font.contentId);
-  void queueReplicaBinaryDelete(FONT_KIND, font);
-};
+import { scanFontFolder } from '@/services/fontService';
 
 interface FontStoreState {
   fonts: CustomFont[];
@@ -224,7 +208,6 @@ export const useCustomFontStore = create<FontStoreState>((set, get) => ({
         fonts: [...state.fonts],
       }));
       const refreshed = get().getFont(existingFont.id) ?? existingFont;
-      publishFontUpsert(refreshed);
       return refreshed;
     }
 
@@ -237,7 +220,6 @@ export const useCustomFontStore = create<FontStoreState>((set, get) => ({
       fonts: [...state.fonts, newFont],
     }));
 
-    publishFontUpsert(newFont);
     return newFont;
   },
 
@@ -258,7 +240,6 @@ export const useCustomFontStore = create<FontStoreState>((set, get) => ({
     set((state) => ({
       fonts: [...state.fonts],
     }));
-    publishFontDelete(font);
     return result;
   },
 
@@ -289,8 +270,6 @@ export const useCustomFontStore = create<FontStoreState>((set, get) => ({
           : [...state.fonts, font];
       return { fonts };
     });
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveCustomFonts(env);
   },
 
   softDeleteByContentId: (contentId, deletedAt = Date.now()) => {
@@ -302,8 +281,6 @@ export const useCustomFontStore = create<FontStoreState>((set, get) => ({
       ),
     }));
     if (target.blobUrl) URL.revokeObjectURL(target.blobUrl);
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveCustomFonts(env);
   },
 
   markAvailableByContentId: (contentId) => {
@@ -312,8 +289,6 @@ export const useCustomFontStore = create<FontStoreState>((set, get) => ({
         f.contentId === contentId ? { ...f, unavailable: undefined } : f,
       ),
     }));
-    const env = getReplicaPersistEnv();
-    if (env) void get().saveCustomFonts(env);
   },
 
   activateFontByContentId: async (envConfig, contentId) => {
@@ -325,8 +300,7 @@ export const useCustomFontStore = create<FontStoreState>((set, get) => ({
       if (typeof document !== 'undefined') {
         mountCustomFont(document, loaded);
       }
-      const env = getReplicaPersistEnv();
-      if (env) await get().saveCustomFonts(env);
+      await get().saveCustomFonts(envConfig);
     } catch (err) {
       console.warn('activateFontByContentId failed', contentId, err);
     }
@@ -677,27 +651,6 @@ export const findFontByContentId = (contentId: string): CustomFont | undefined =
   const persisted = useSettingsStore.getState().settings?.customFonts ?? [];
   return persisted.find((f) => f.contentId === contentId && !f.deletedAt);
 };
-
-/**
- * One-time migration: rehash legacy flat-path fonts (imported before
- * replica sync shipped) into the per-bundle layout so they sync
- * across devices without forcing the user to re-import. Idempotent;
- * skips fonts that already carry `contentId`. Implementation lives in
- * `migrateLegacyReplicas` — shared with custom textures.
- */
-export const migrateLegacyFonts = (envConfig: EnvConfigType): Promise<void> =>
-  migrateLegacyReplicas<CustomFont>(envConfig, {
-    kind: FONT_KIND,
-    baseDir: 'Fonts',
-    getCandidates: () =>
-      useCustomFontStore
-        .getState()
-        .fonts.filter((f) => !f.contentId && !f.bundleDir && !f.deletedAt && !f.path.includes('/')),
-    computeContentId: computeFontContentId,
-    updateRecord: (id, next) => useCustomFontStore.getState().updateFont(id, next),
-    saveStore: (env) => useCustomFontStore.getState().saveCustomFonts(env),
-    publishUpsert: publishFontUpsert,
-  });
 
 if (typeof window !== 'undefined') {
   window.addEventListener('beforeunload', () => {

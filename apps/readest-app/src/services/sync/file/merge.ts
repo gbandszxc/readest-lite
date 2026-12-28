@@ -9,6 +9,12 @@ import { isFirstOpenPage } from '@/utils/positionTime';
 import { mergeInkNotes } from '@/services/handwriting/inkMerge';
 import { RemoteBookConfig } from './wire';
 
+/** Per-field gates for the shared config.json file (progress and notes). */
+export interface ConfigSyncOptions {
+  syncProgress?: boolean;
+  syncNotes?: boolean;
+}
+
 /**
  * Declarative merge policies for the file-sync engine. Each function is
  * pure (no I/O) and independently unit-tested with algebraic laws so the
@@ -82,7 +88,10 @@ export const configChanged = (local: BookConfig, merged: BookConfig) => {
 export const mergeBookConfig = (
   local: BookConfig,
   remote: RemoteBookConfig,
+  options: ConfigSyncOptions = {},
 ): { config: BookConfig; notes: BookNote[] } => {
+  const syncProgress = options.syncProgress ?? true;
+  const syncNotes = options.syncNotes ?? true;
   const remoteConfigUpdated = remote.config.updatedAt ?? remote.updatedAt;
   // The page a book only opened at here gives way to any place read to.
   const isUnread = !!remote.config.location && isFirstOpenPage(local);
@@ -94,8 +103,22 @@ export const mergeBookConfig = (
     isUnread || remoteConfigUpdated >= localConfigUpdated
       ? ({ ...local, ...filteredRemote } as BookConfig)
       : ({ ...filteredRemote, ...local } as BookConfig);
-  const notes = mergeNotes(local.booknotes ?? [], remote.booknotes ?? []);
+  const notes = syncNotes
+    ? mergeNotes(local.booknotes ?? [], remote.booknotes ?? [])
+    : (local.booknotes ?? []);
   merged.booknotes = notes;
+  // Field-level opt-outs: the shared config.json carries both progress and
+  // notes, so a disabled field must neither receive the remote value nor
+  // later push the local one over it. Preserve the local side untouched.
+  if (!syncProgress) {
+    merged.progress = local.progress;
+    merged.location = local.location;
+    merged.xpointer = local.xpointer;
+    merged.updatedAt = local.updatedAt;
+  }
+  if (!syncNotes) {
+    merged.booknotes = local.booknotes ?? [];
+  }
   // A union, whichever side won the scalars: recording audio never bumps
   // updatedAt, so the winner may lack the other side's packs.
   const ttsPacks = mergeTTSPacks(local.ttsPacks, remote.ttsPacks);

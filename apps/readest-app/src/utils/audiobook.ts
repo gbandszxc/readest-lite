@@ -23,7 +23,6 @@ export const isAudiobook = (book: {
   metadata?: Book['metadata'];
 }): boolean =>
   book.format === 'OPDSAUDIO' ||
-  book.format === 'BOOKORBIT' ||
   book.format === 'M4B' ||
   (book.format === 'ABS' && book.metadata?.absMediaType !== 'ebook');
 

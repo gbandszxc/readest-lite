@@ -3,12 +3,6 @@ import type { EnvConfigType } from '@/services/environment';
 import type { CustomTranslator, TranslationPrompt } from '@/types/translation';
 import { useSettingsStore } from './settingsStore';
 import { isOnDeviceLLMSupported } from '@/services/translators/custom/onDevice';
-import { getReplicaPersistEnv } from '@/services/sync/replicaPersist';
-import { publishReplicaDelete, publishReplicaUpsert } from '@/services/sync/replicaPublish';
-import {
-  CUSTOM_TRANSLATOR_KIND,
-  TRANSLATION_PROMPT_KIND,
-} from '@/services/sync/adapters/customTranslator';
 import {
   DEFAULT_PROMPT_ID,
   DEFAULT_TRANSLATION_PROMPT,
@@ -30,11 +24,6 @@ const replace = <T extends SyncedEntry>(list: T[], entry: T): T[] =>
 
 const markDeleted = <T extends SyncedEntry>(list: T[], id: string): T[] =>
   list.map((e) => (e.id === id ? { ...e, deletedAt: Date.now() } : e));
-
-const persist = () => {
-  const env = getReplicaPersistEnv();
-  if (env) void useCustomTranslatorStore.getState().saveCustomTranslators(env);
-};
 
 type TranslatorInput = Omit<CustomTranslator, 'id' | 'addedAt' | 'updatedAt'>;
 type PromptInput = Pick<TranslationPrompt, 'name' | 'systemPrompt'>;
@@ -82,12 +71,6 @@ export const useCustomTranslatorStore = create<CustomTranslatorState>((set, get)
       reincarnation: newReincarnation(),
     };
     set((state) => ({ translators: [...state.translators, translator] }));
-    void publishReplicaUpsert(
-      CUSTOM_TRANSLATOR_KIND,
-      translator,
-      translator.id,
-      translator.reincarnation,
-    );
     return translator;
   },
 
@@ -96,12 +79,10 @@ export const useCustomTranslatorStore = create<CustomTranslatorState>((set, get)
     if (!old) return;
     const translator = { ...old, ...patch, updatedAt: Date.now() };
     set((state) => ({ translators: replace(state.translators, translator) }));
-    void publishReplicaUpsert(CUSTOM_TRANSLATOR_KIND, translator, id, translator.reincarnation);
   },
 
   removeTranslator: (id) => {
     set((state) => ({ translators: markDeleted(state.translators, id) }));
-    void publishReplicaDelete(CUSTOM_TRANSLATOR_KIND, id);
   },
 
   addPrompt: (input) => {
@@ -114,7 +95,6 @@ export const useCustomTranslatorStore = create<CustomTranslatorState>((set, get)
       reincarnation: newReincarnation(),
     };
     set((state) => ({ prompts: [...state.prompts, prompt] }));
-    void publishReplicaUpsert(TRANSLATION_PROMPT_KIND, prompt, prompt.id, prompt.reincarnation);
     return prompt;
   },
 
@@ -123,12 +103,10 @@ export const useCustomTranslatorStore = create<CustomTranslatorState>((set, get)
     if (!old) return;
     const prompt = { ...old, ...patch, updatedAt: Date.now() };
     set((state) => ({ prompts: replace(state.prompts, prompt) }));
-    void publishReplicaUpsert(TRANSLATION_PROMPT_KIND, prompt, id, prompt.reincarnation);
   },
 
   removePrompt: (id) => {
     set((state) => ({ prompts: markDeleted(state.prompts, id) }));
-    void publishReplicaDelete(TRANSLATION_PROMPT_KIND, id);
   },
 
   applyRemoteTranslator: (remote) => {
@@ -142,24 +120,20 @@ export const useCustomTranslatorStore = create<CustomTranslatorState>((set, get)
       deletedAt: undefined,
     };
     set((state) => ({ translators: replace(state.translators, translator) }));
-    persist();
   },
 
   applyRemotePrompt: (remote) => {
     set((state) => ({ prompts: replace(state.prompts, { ...remote, deletedAt: undefined }) }));
-    persist();
   },
 
   softDeleteTranslator: (id) => {
     if (!get().translators.some((t) => t.id === id && !t.deletedAt)) return;
     set((state) => ({ translators: markDeleted(state.translators, id) }));
-    persist();
   },
 
   softDeletePrompt: (id) => {
     if (!get().prompts.some((p) => p.id === id && !p.deletedAt)) return;
     set((state) => ({ prompts: markDeleted(state.prompts, id) }));
-    persist();
   },
 
   loadCustomTranslators: async () => {

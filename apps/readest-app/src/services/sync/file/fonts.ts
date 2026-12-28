@@ -1,7 +1,7 @@
 import type { EnvConfigType } from '@/services/environment';
 import type { AppService } from '@/types/system';
 import { type CustomFont, getFontFormat, getMimeType } from '@/styles/fonts';
-import { migrateLegacyFonts, useCustomFontStore } from '@/store/customFontStore';
+import { useCustomFontStore } from '@/store/customFontStore';
 import { getFilename } from '@/utils/path';
 import { uniqueId } from '@/utils/misc';
 import type { FileSyncProvider } from './provider';
@@ -105,10 +105,8 @@ export const syncFonts = async (
   strategy: SyncStrategy,
 ): Promise<void> => {
   const appService = await envConfig.getAppService();
-  // Hydrate first, as the Readest Cloud pull does: applying a remote font saves
-  // the store over settings.customFonts.
+  // Hydrate first: applying a remote font saves the store over settings.customFonts.
   await useCustomFontStore.getState().loadCustomFonts(envConfig);
-  await migrateLegacyFonts(envConfig);
 
   const indexPath = buildFontsIndexPath(provider.rootPath);
   const entries = new Map(

@@ -6,7 +6,7 @@ import {
   readLocalLastPlayedAt,
 } from '@/services/audiobookshelf/progressSync';
 import type { EnvConfigType } from '@/services/environment';
-import { downloadFile } from '@/libs/storage';
+import { downloadFile } from '@/utils/download';
 import type { BookMetadata } from '@/libs/document';
 import type { ABSLibraryItem, ABSMediaProgress, ABSServer } from '@/types/audiobookshelf';
 import type { AppService } from '@/types/system';

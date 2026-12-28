@@ -10,7 +10,6 @@ import { AppShellVisibleContext } from '@/context/AppShellContext';
 import { useEnv } from '@/context/EnvContext';
 import WindowResizeHandles from '@/components/WindowResizeHandles';
 import WindowOutline from '@/components/WindowOutline';
-import { SyncProvider } from '@/context/SyncContext';
 import { initSystemThemeListener, loadDataTheme } from '@/store/themeStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useCustomTextureStore } from '@/store/customTextureStore';
@@ -32,11 +31,7 @@ import AtmosphereOverlay from '@/components/AtmosphereOverlay';
 import AppLockScreen from '@/components/AppLockScreen';
 import CarMediaLibraryBridge from '@/components/CarMediaLibraryBridge';
 import AppLockDialog from '@/components/settings/AppLockDialog';
-import PassphrasePrompt from '@/components/PassphrasePrompt';
-import { upgradeToKeychainIfAvailable } from '@/libs/crypto/passphrase';
-import { cryptoSession } from '@/libs/crypto/session';
 import { useAppLockStore } from '@/store/appLockStore';
-import { initSettingsSync } from '@/services/sync/replicaSettingsSync';
 
 const OnScreenKeyboard = dynamic(() => import('@/components/OnScreenKeyboard'), { ssr: false });
 const OPDSBackgroundRefresh = dynamic(() => import('@/components/OPDSBackgroundRefresh'), {
@@ -127,16 +122,6 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
           salt: settings.pinCodeSalt,
           biometricUnlockEnabled: !!settings.biometricUnlockEnabled,
         });
-        // Subscribe the bundled-settings publisher to settingsStore
-        // changes, AFTER priming the publish snapshot from the just-
-        // loaded disk settings. Without this priming, the very first
-        // setSettings(disk_default) at boot (typically from library
-        // page's initLibrary) would diff every whitelisted field
-        // against `undefined`, treat them all as "new", and push the
-        // local defaults to the server with a fresh HLC — overwriting
-        // the cross-device authoritative values another device set.
-        // Idempotent — safe to call on remount.
-        initSettingsSync(settings);
       });
     }
   }, [
@@ -147,18 +132,6 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
     applyEinkMode,
     initializeAppLock,
   ]);
-
-  // Sync-passphrase boot path: upgrade the passphrase store from
-  // ephemeral to OS keychain on Tauri (probe is async — must run after
-  // the platform check resolves), then attempt a silent unlock from
-  // the saved passphrase. Failures are silent — the gate prompts on
-  // first encrypted-field operation if we couldn't restore.
-  useEffect(() => {
-    void (async () => {
-      await upgradeToKeychainIfAvailable();
-      await cryptoSession.tryRestoreFromStore();
-    })();
-  }, []);
 
   useEffect(() => {
     const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
@@ -191,29 +164,26 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
       <CarMediaLibraryBridge />
       <AuthProvider>
         <IconContext.Provider value={{ size: `${iconSize}px` }}>
-          <SyncProvider>
-            <DropdownProvider>
-              <CommandPaletteProvider>
-                <div
-                  aria-hidden={appShellHidden}
-                  style={appShellHidden ? { display: 'none' } : undefined}
-                >
-                  <AppShellVisibleContext.Provider value={!appShellHidden}>
-                    {children}
-                    <CommandPalette />
-                    <AtmosphereOverlay />
-                    <PassphrasePrompt />
-                    <WindowResizeHandles />
-                  </AppShellVisibleContext.Provider>
-                </div>
-                <AppLockDialog />
-                {showAppLockScreen && <AppLockScreen />}
-                <WindowOutline />
-                {!appService.hasKeyboard && <OnScreenKeyboard />}
-                {appService.isIOSApp && <OPDSBackgroundRefresh />}
-              </CommandPaletteProvider>
-            </DropdownProvider>
-          </SyncProvider>
+          <DropdownProvider>
+            <CommandPaletteProvider>
+              <div
+                aria-hidden={appShellHidden}
+                style={appShellHidden ? { display: 'none' } : undefined}
+              >
+                <AppShellVisibleContext.Provider value={!appShellHidden}>
+                  {children}
+                  <CommandPalette />
+                  <AtmosphereOverlay />
+                  <WindowResizeHandles />
+                </AppShellVisibleContext.Provider>
+              </div>
+              <AppLockDialog />
+              {showAppLockScreen && <AppLockScreen />}
+              <WindowOutline />
+              {!appService.hasKeyboard && <OnScreenKeyboard />}
+              {appService.isIOSApp && <OPDSBackgroundRefresh />}
+            </CommandPaletteProvider>
+          </DropdownProvider>
         </IconContext.Provider>
       </AuthProvider>
     </>

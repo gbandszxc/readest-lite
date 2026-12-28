@@ -23,7 +23,7 @@ interface BookRow extends DatabaseRow {
   pages: number;
 }
 
-type CursorKey = 'push' | 'old-speed-push' | 'pull' | 'bookorbit-push' | `grimmory-push:${string}`;
+type CursorKey = 'push' | 'old-speed-push' | 'pull';
 
 // Readest caps one page visit at this, so a longer event spans several pages
 // (a CrossPoint session recorded in whole percents) and says nothing about pace.

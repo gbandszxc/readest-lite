@@ -1208,3 +1208,139 @@ describe('FileSyncEngine — ensureDir session cache', () => {
     });
   });
 });
+
+describe('FileSyncEngine config field switches', () => {
+  const remoteEnvelope = (config: Partial<BookConfig>, booknotes: BookConfig['booknotes'] = []) =>
+    JSON.stringify({
+      schemaVersion: 1,
+      bookHash: 'h1',
+      metaHash: 'm1',
+      updatedAt: 100,
+      writerDeviceId: 'other',
+      writerVersion: 'readest-webdav-1',
+      config: {
+        progress: [8, 10],
+        location: 'remote-loc',
+        xpointer: 'remote-xp',
+        updatedAt: 100,
+        ...config,
+      },
+      booknotes,
+    });
+  const localNote = { id: 'local', type: 'annotation', cfi: 'l', updatedAt: 10 } as never;
+  const remoteNote = { id: 'remote', type: 'annotation', cfi: 'r', updatedAt: 20 } as never;
+  const local = {
+    updatedAt: 1,
+    progress: [1, 10],
+    location: 'local-loc',
+    xpointer: 'local-xp',
+    booknotes: [localNote],
+  } as BookConfig;
+
+  test('pullBookConfig skips the remote entirely when both switches are off', async () => {
+    const readText = vi.fn(async () => remoteEnvelope({}, [remoteNote]));
+    const engine = new FileSyncEngine(fakeProvider({ readText }), fakeStore());
+    const result = await engine.pullBookConfig(makeBook('h1'), local, {
+      syncProgress: false,
+      syncNotes: false,
+    });
+    expect(result).toEqual({ applied: false });
+    expect(readText).not.toHaveBeenCalled();
+  });
+
+  test('pullBookConfig honours syncProgress:false but merges notes', async () => {
+    const engine = new FileSyncEngine(
+      fakeProvider({ readText: async () => remoteEnvelope({}, [remoteNote]) }),
+      fakeStore(),
+    );
+    const result = await engine.pullBookConfig(makeBook('h1'), local, { syncProgress: false });
+    expect(result.applied).toBe(true);
+    expect(result.mergedConfig).toMatchObject({
+      location: 'local-loc',
+      progress: [1, 10],
+      xpointer: 'local-xp',
+      updatedAt: 1,
+    });
+    expect(result.mergedConfig?.booknotes?.map((n) => n.id).sort()).toEqual(['local', 'remote']);
+  });
+
+  test('pullBookConfig honours syncNotes:false but merges progress', async () => {
+    const engine = new FileSyncEngine(
+      fakeProvider({ readText: async () => remoteEnvelope({}, [remoteNote]) }),
+      fakeStore(),
+    );
+    const result = await engine.pullBookConfig(makeBook('h1'), local, { syncNotes: false });
+    expect(result.mergedConfig).toMatchObject({
+      location: 'remote-loc',
+      progress: [8, 10],
+      booknotes: [localNote],
+    });
+  });
+
+  test('pushBookConfig writes nothing when both switches are off', async () => {
+    const writeText = vi.fn(async () => {});
+    const engine = new FileSyncEngine(
+      fakeProvider({ writeText, readText: async () => remoteEnvelope({}, [remoteNote]) }),
+      fakeStore(),
+    );
+    await engine.pushBookConfig(makeBook('h1'), local, 'dev', {
+      syncProgress: false,
+      syncNotes: false,
+    });
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  test('pushBookConfig with syncProgress:false carries progress from the remote', async () => {
+    const writes: string[] = [];
+    const engine = new FileSyncEngine(
+      fakeProvider({
+        readText: async () => remoteEnvelope({}, [remoteNote]),
+        writeText: async (_path, body) => {
+          writes.push(body);
+        },
+      }),
+      fakeStore(),
+    );
+    await engine.pushBookConfig(
+      makeBook('h1'),
+      { ...local, booknotes: [localNote, remoteNote] },
+      'dev',
+      { syncProgress: false, syncNotes: true },
+    );
+    const sent = JSON.parse(writes[0]!);
+    expect(sent.writerVersion).toBe('readest-webdav-1');
+    expect(sent.config).toMatchObject({
+      progress: [8, 10],
+      location: 'remote-loc',
+      xpointer: 'remote-xp',
+      updatedAt: 100,
+    });
+    expect(sent.booknotes.map((n: { id: string }) => n.id).sort()).toEqual(['local', 'remote']);
+  });
+
+  test('pushBookConfig with syncNotes:false carries notes from the remote', async () => {
+    const writes: string[] = [];
+    const engine = new FileSyncEngine(
+      fakeProvider({
+        readText: async () => remoteEnvelope({}, [remoteNote]),
+        writeText: async (_path, body) => {
+          writes.push(body);
+        },
+      }),
+      fakeStore(),
+    );
+    await engine.pushBookConfig(
+      makeBook('h1'),
+      { ...local, progress: [5, 10], location: 'new-local', updatedAt: 200 },
+      'dev',
+      { syncProgress: true, syncNotes: false },
+    );
+    const sent = JSON.parse(writes[0]!);
+    expect(sent.config).toMatchObject({
+      progress: [5, 10],
+      location: 'new-local',
+      updatedAt: 200,
+    });
+    expect(sent.booknotes).toEqual([remoteNote]);
+  });
+});

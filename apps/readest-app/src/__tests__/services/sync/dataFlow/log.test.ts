@@ -116,7 +116,7 @@ describe('data flow log', () => {
   });
 
   it('says idle for a connector that has not synced yet', () => {
-    expect(getConnectorSyncStatus(readFlowState(), 's3').status).toBe('idle');
+    expect(getConnectorSyncStatus(readFlowState(), 'webdav').status).toBe('idle');
   });
 
   it('caps the history, newest first, without losing the totals', () => {

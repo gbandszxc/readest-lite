@@ -1,5 +1,4 @@
 import { getAPIBaseUrl } from '@/services/environment';
-import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
 import { useVocabularyStore } from '@/store/vocabularyStore';
 import { getAccessToken, getUserID } from '@/utils/access';
 import { fetchWithTimeout } from '@/utils/fetch';
@@ -147,7 +146,6 @@ let rerun = false;
 
 const syncOnce = async (makeDeps: () => Promise<VocabularySyncDeps | null>) => {
   try {
-    if (!isSyncCategoryEnabled('vocabulary')) return;
     const deps = await makeDeps();
     if (!deps) return;
     // A failed push must not stop this device from receiving other devices' words.

@@ -11,7 +11,7 @@
 import { rename } from '@tauri-apps/plugin-fs';
 import type { ABSClient } from '@/services/audiobookshelf/client';
 import { createAbsClient } from '@/services/audiobookshelf/createClient';
-import { downloadFile } from '@/libs/storage';
+import { downloadFile } from '@/utils/download';
 import { findABSServerById } from '@/store/absServerStore';
 import { getAbsOfflineDir, isAbsEbook, parseAbsFilePath } from '@/utils/audiobook';
 import { getLocalBookFilename } from '@/utils/book';

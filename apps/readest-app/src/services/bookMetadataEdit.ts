@@ -2,7 +2,6 @@ import { Book } from '@/types/book';
 import { BookMetadata } from '@/libs/document';
 import { EnvConfigType, isWebAppPlatform } from '@/services/environment';
 import { isFeedBook } from '@/services/rss/feedBookUrl';
-import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { getBookWithUpdatedMetadata } from '@/utils/book';
@@ -49,16 +48,12 @@ export const saveBookMetadataEdit = async (
   // object (which React holds as the previous snapshot) makes the comparator
   // see no change and the library cover only refreshes after a full reload.
   const updatedBook = getBookWithUpdatedMetadata(current, metadata, tags);
-  // Feeds have no book upload. Older clients could publish the hash alone,
-  // or mark the cover as stored, so picking the same image uploads it again.
+  void isLoggedIn;
+  // The cover identity rides the row so WebDAV peers pull the new image. The
+  // next library/file-sync pass pushes cover.png along with the config.
   const feed = isFeedBook(current);
   const coverChanged = !!coverHash && (feed || coverHash !== current.coverHash);
-  const uploadCover =
-    coverChanged && isLoggedIn && (feed ? isSyncCategoryEnabled('book') : !!current.uploadedAt);
-  // An uploaded book advertises a cover only after the upload succeeds. Feed
-  // thumbnails need the local hash even offline; the books push leaves out
-  // this cover until storage has a copy.
-  if (coverChanged && (feed || !uploadCover)) {
+  if (coverChanged) {
     updatedBook.coverHash = coverHash;
     updatedBook.coverUpdatedAt = Date.now();
     if (feed) updatedBook.coverDownloadedAt = null;
@@ -88,52 +83,4 @@ export const saveBookMetadataEdit = async (
     });
   };
   await save(updatedBook);
-  if (!uploadCover) return;
-
-  try {
-    await appService.uploadBookCover(updatedBook);
-  } catch (error) {
-    console.warn('Failed to upload cover image:', error);
-    return;
-  }
-  // Only the cover fields: the upload can take minutes, and the reader saves
-  // progress meanwhile (#9130). Stamped now, as a pull moves the push cursor.
-  const coverUpdatedAt = Date.now();
-  await save({
-    coverHash,
-    coverUpdatedAt,
-    ...(feed && { coverDownloadedAt: coverUpdatedAt }),
-  });
-};
-
-/**
- * Saves the file name KOSync's File Name checksum hashes for a book, or clears
- * it (undefined) so the book follows the File Name Format again (#7864). Like a
- * metadata edit, it applies to the library's entry and to an open reader, and
- * rides the synced metadata on its own clock.
- */
-export const saveKOSyncFilename = async (
-  envConfig: EnvConfigType,
-  book: Book,
-  kosyncFilename: string | undefined,
-) => {
-  const { library, hashIndex, updateBook } = useLibraryStore.getState();
-  const idx = hashIndex.get(book.hash);
-  const current = idx !== undefined ? library[idx]! : book;
-  const { kosyncFilename: _previous, ...rest } = (current.metadata ?? book.metadata)!;
-  const metadata: BookMetadata = { ...rest, ...(kosyncFilename && { kosyncFilename }) };
-  const metadataUpdatedAt = Date.now();
-  // The open reader takes the name before the write is awaited, so of two
-  // overlapping saves it keeps the later one, whichever write ends last.
-  useBookDataStore.setState((state) => {
-    const bookData = state.booksData[book.hash];
-    if (!bookData?.book) return state;
-    return {
-      booksData: {
-        ...state.booksData,
-        [book.hash]: { ...bookData, book: { ...bookData.book, metadata, metadataUpdatedAt } },
-      },
-    };
-  });
-  await updateBook(envConfig, { ...current, metadata, metadataUpdatedAt });
 };

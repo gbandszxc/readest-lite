@@ -1,5 +1,5 @@
 import { isWebAppPlatform } from '@/services/environment';
-import { downloadFile } from '@/libs/storage';
+import { downloadFile } from '@/utils/download';
 import type { AppService } from '@/types/system';
 import type { ProgressHandler } from '@/utils/transfer';
 import { webDownload } from '@/utils/transfer';
