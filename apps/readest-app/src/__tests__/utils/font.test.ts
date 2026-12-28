@@ -6,8 +6,9 @@ vi.mock('@/utils/misc', () => ({
   getUserLang: vi.fn(() => 'en'),
 }));
 
+import type { ViewSettings } from '@/types/book';
 import { getUserLang } from '@/utils/misc';
-import { parseFontInfo, readFontInfo, isFontType } from '@/utils/font';
+import { migrateRemovedFonts, parseFontInfo, readFontInfo, isFontType } from '@/utils/font';
 
 // ---------------------------------------------------------------------------
 // helpers: build minimal valid TrueType font binary data
@@ -540,5 +541,54 @@ describe('readFontInfo', () => {
     const { info, whole } = await read('public/fonts/InterVariable.woff2', 'Inter.woff2');
     expect(info).toEqual(whole);
     expect(info.family).toBe('Inter');
+  });
+});
+
+describe('migrateRemovedFonts', () => {
+  const settings = (overrides: Partial<ViewSettings>) =>
+    ({
+      defaultCJKFont: 'MiSans',
+      serifFont: 'Bitter',
+      sansSerifFont: 'Roboto',
+      monospaceFont: 'Consolas',
+      fallbackFonts: [],
+      userStylesheet: '',
+      ...overrides,
+    }) as ViewSettings;
+
+  it('maps removed built-in fonts to MiSans in every font setting', () => {
+    const migrated = migrateRemovedFonts(
+      settings({
+        defaultCJKFont: 'LXGW WenKai GB Screen',
+        serifFont: 'LXGW WenKai TC',
+        sansSerifFont: 'Noto Sans SC',
+        fallbackFonts: ['MiSans L3', 'Noto Sans TC'],
+      }),
+    );
+    expect(migrated.defaultCJKFont).toBe('MiSans');
+    expect(migrated.serifFont).toBe('MiSans');
+    expect(migrated.sansSerifFont).toBe('MiSans');
+    expect(migrated.fallbackFonts).toEqual(['MiSans']);
+  });
+
+  it('deduplicates fallback fonts while keeping custom, system and stylesheet names', () => {
+    const original = settings({
+      serifFont: 'My Serif',
+      sansSerifFont: 'PingFang SC',
+      defaultCJKFont: 'Source Han Serif CN',
+      fallbackFonts: ['MiSans L3', 'My Font', 'PingFang SC', 'LXGW WenKai TC', 'MiSans'],
+      userStylesheet: 'p { font-family: "LXGW WenKai TC"; }',
+    });
+    const migrated = migrateRemovedFonts(original);
+    expect(migrated.serifFont).toBe('My Serif');
+    expect(migrated.sansSerifFont).toBe('PingFang SC');
+    expect(migrated.defaultCJKFont).toBe('Source Han Serif CN');
+    expect(migrated.fallbackFonts).toEqual(['MiSans', 'My Font', 'PingFang SC']);
+    expect(migrated.userStylesheet).toBe(original.userStylesheet);
+  });
+
+  it('returns settings with no removed fonts unchanged', () => {
+    const original = settings({ fallbackFonts: ['My Font'] });
+    expect(migrateRemovedFonts(original)).toBe(original);
   });
 });

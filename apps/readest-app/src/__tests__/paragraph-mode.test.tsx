@@ -860,7 +860,7 @@ describe('paragraph mode display settings (#5246)', () => {
     serifFont: 'Bitter',
     sansSerifFont: 'Roboto',
     monospaceFont: 'Fira Code',
-    defaultCJKFont: 'LXGW WenKai',
+    defaultCJKFont: 'MiSans',
     defaultFontSize: 20,
     lineHeight: 1.6,
     fontWeight: 400,
@@ -902,7 +902,7 @@ describe('paragraph mode display settings (#5246)', () => {
     // CJK text fell back to the system font (#5246). The overlay must resolve
     // the same chain as the RSVP overlay (getBaseFontFamily).
     expect(paragraphContent.style.fontFamily).toContain('Bitter');
-    expect(paragraphContent.style.fontFamily).toContain('LXGW WenKai');
+    expect(paragraphContent.style.fontFamily).toContain('MiSans');
   });
 
   it('scales the paragraph text and its frame by the font scale', async () => {

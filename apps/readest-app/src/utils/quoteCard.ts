@@ -38,7 +38,7 @@ export const QUOTE_CARD_SIZES: Record<
 export const QUOTE_CARD_FONTS: Record<QuoteCardFont, string> = {
   serif:
     'Literata, "PT Serif", Georgia, "Noto Serif", "Songti SC", "Noto Serif SC", "Noto Serif CJK SC", serif',
-  sans: '"Noto Sans", Inter, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif',
+  sans: '"Noto Sans", Inter, "PingFang SC", "MiSans", "Microsoft YaHei", system-ui, sans-serif',
 };
 
 export interface QuoteCardInput {

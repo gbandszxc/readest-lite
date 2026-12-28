@@ -23,7 +23,7 @@ const basicGoogleFonts = [
   { family: 'PT Mono', weights: '' },
 ];
 
-const cjkGoogleFonts = ['LXGW WenKai TC', 'Noto Sans SC', 'Noto Sans TC', 'Noto Serif JP'];
+const cjkGoogleFonts = ['Noto Serif JP'];
 
 const getBasicFontUrl = () =>
   `https://fonts.googleapis.com/css2?${basicGoogleFonts
@@ -48,16 +48,13 @@ const DEFAULT_FONT_BASE_URL = 'https://storage.readest.com/public/font/dist';
 const getFontBaseUrl = () =>
   (getRuntimeConfig()?.fontBaseUrl || DEFAULT_FONT_BASE_URL).replace(/\/+$/, '');
 
-// The default CJK font. It has every common character.
-const COMPLETE_CJK_FONT = 'LXGW WenKai GB Screen';
+// The default CJK font. It is bundled locally and has every common character.
+const COMPLETE_CJK_FONT = 'MiSans';
 
 const getCJKFontUrls = (): Record<string, string> => {
   const fontBaseUrl = getFontBaseUrl();
   return {
-    'MiSans L3':
-      'https://cdn.jsdelivr.net/npm/misans-webfont@1.0.4/misans-l3/misans-l3/result.min.css',
-    [COMPLETE_CJK_FONT]:
-      'https://cdnjs.cloudflare.com/ajax/libs/lxgw-wenkai-screen-web/1.520.0/lxgwwenkaigbscreen/result.css',
+    [COMPLETE_CJK_FONT]: '/fonts/misans/result.min.css',
     ...Object.fromEntries(
       hostedCJKFonts.map((family) => [
         family,
@@ -138,7 +135,7 @@ const getAdditionalCJKFontFaces = () => `
   @font-face {
     font-family: "Kaiti";
     font-display: swap;
-    src: local("Kai"), local("KaiTi"), local("AR PL UKai"), local("LXGW WenKai GB Screen"), url("https://db.onlinewebfonts.com/t/1ee9941f1b8c128110ca4307dda59917.eot");
+    src: local("Kai"), local("KaiTi"), local("AR PL UKai"), url("https://db.onlinewebfonts.com/t/1ee9941f1b8c128110ca4307dda59917.eot");
     src: url("https://db.onlinewebfonts.com/t/1ee9941f1b8c128110ca4307dda59917.eot?#iefix")format("embedded-opentype"),
     url("https://db.onlinewebfonts.com/t/1ee9941f1b8c128110ca4307dda59917.woff2")format("woff2"),
     url("https://db.onlinewebfonts.com/t/1ee9941f1b8c128110ca4307dda59917.woff")format("woff"),
@@ -223,7 +220,8 @@ export const mountAdditionalFonts = async (
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = href;
-    link.crossOrigin = 'anonymous';
+    // Same-origin bundled stylesheets need no CORS mode; remote ones do.
+    if (/^https?:\/\//i.test(href)) link.crossOrigin = 'anonymous';
     link.addEventListener('error', () => {
       onError?.();
       // The next mount tries it again.

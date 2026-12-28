@@ -5,6 +5,7 @@ import {
   ViewSettings,
 } from '@/types/book';
 import { unifyAnnotations } from '@/utils/booknoteMigration';
+import { migrateRemovedFonts } from '@/utils/font';
 import { DEFAULT_NEARBY_WORDS, ensureSearchMode, modeToWholeWords } from '@/utils/searchConfig';
 
 export const stampBookConfigSchema = <T extends Partial<BookConfig>>(config: T): T => {
@@ -77,7 +78,7 @@ export const deserializeConfig = (
 ): BookConfig => {
   const config = JSON.parse(str) as BookConfig;
   const { viewSettings, searchConfig } = config;
-  config.viewSettings = { ...globalViewSettings, ...viewSettings };
+  config.viewSettings = migrateRemovedFonts({ ...globalViewSettings, ...viewSettings });
   // A book's proofread rules are its own list. The library's rules stay in the
   // global settings and apply next to them, so a book never takes them over: one
   // that did added its own rules to the library's list, and kept copies of library

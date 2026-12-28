@@ -400,7 +400,7 @@ describe('mountAdditionalFonts', () => {
 
     const links = document.head.querySelectorAll('link');
     const hrefs = Array.from(links).map((l) => l.getAttribute('href') || '');
-    expect(hrefs.some((h) => h.includes('jsdelivr.net'))).toBe(false);
+    expect(hrefs.some((h) => h.includes('/fonts/misans/'))).toBe(false);
   });
 
   it('should mount CJK fonts when isCJK is true', async () => {
@@ -418,9 +418,17 @@ describe('mountAdditionalFonts', () => {
     expect(styleContent).toContain('XiHeiti');
 
     // Should have CJK-specific link tags
-    const links = document.head.querySelectorAll('link');
-    const hrefs = Array.from(links).map((l) => l.getAttribute('href') || '');
-    expect(hrefs.some((h) => h.includes('jsdelivr.net'))).toBe(true);
+    const links = Array.from(document.head.querySelectorAll<HTMLLinkElement>('link'));
+    const hrefs = links.map((l) => l.getAttribute('href') || '');
+    expect(hrefs).toContain('/fonts/misans/result.min.css');
+    expect(hrefs.some((h) => h.includes('Noto%20Serif%20JP'))).toBe(true);
+    expect(
+      hrefs.some((h) => /jsdelivr\.net|cdnjs\.cloudflare\.com|Noto%20Sans%20S[CT]|LXGW/i.test(h)),
+    ).toBe(false);
+    const misans = links.find((l) => l.getAttribute('href') === '/fonts/misans/result.min.css')!;
+    expect(misans.hasAttribute('crossorigin')).toBe(false);
+    const notoSerifJp = links.find((l) => l.getAttribute('href')?.includes('Noto%20Serif%20JP'))!;
+    expect(notoSerifJp.crossOrigin).toBe('anonymous');
   });
 
   it('should mount CJK fonts when isCJKEnv returns true', async () => {
@@ -449,7 +457,7 @@ describe('mountAdditionalFonts', () => {
     const settings = {
       serifFont: 'Bitter',
       sansSerifFont: 'Roboto',
-      defaultCJKFont: 'LXGW WenKai GB Screen',
+      defaultCJKFont: 'MiSans',
       userStylesheet: '',
       userUIStylesheet: '',
     };
@@ -464,16 +472,12 @@ describe('mountAdditionalFonts', () => {
       return doc;
     };
     const families = {
-      'MiSans L3': 'misans-l3',
-      'LXGW WenKai GB Screen': 'lxgwwenkaigbscreen',
-      'LXGW WenKai TC': 'LXGW%20WenKai%20TC',
-      'Noto Sans SC': 'Noto%20Sans%20SC',
-      'Noto Sans TC': 'Noto%20Sans%20TC',
-      'Noto Serif JP': 'Noto%20Serif%20JP',
+      MiSans: 'fonts/misans/result.min.css',
       'Huiwen-MinchoGBK': 'Huiwen-MinchoGBK',
       KingHwa_OldSong: 'KingHwa_OldSong',
       'Source Han Serif CN': 'Source%20Han%20Serif%20CN',
       'GuanKiapTsingKhai-T': 'GuanKiapTsingKhai-T',
+      'Noto Serif JP': 'Noto%20Serif%20JP',
     };
     const cjkFonts = (doc: Document) => {
       const hrefs = Array.from(doc.head.querySelectorAll('link'), (link) => link.href);
@@ -482,20 +486,19 @@ describe('mountAdditionalFonts', () => {
         .map(([family]) => family);
     };
 
-    it('mounts the selected font and the one for rare characters', async () => {
+    it('mounts the default MiSans font', async () => {
       const doc = chapter();
       await mountAdditionalFonts(doc, true, settings);
-      expect(cjkFonts(doc)).toEqual(['MiSans L3', 'LXGW WenKai GB Screen']);
+      expect(cjkFonts(doc)).toEqual(['MiSans']);
     });
 
-    it('keeps the next fonts in the list when the selected one may lack characters', async () => {
+    it('keeps MiSans as fallback when another CJK font is selected', async () => {
       const doc = chapter();
       await mountAdditionalFonts(doc, true, { ...settings, defaultCJKFont: 'PingFang SC' });
-      const fallbacks = ['MiSans L3', 'LXGW WenKai GB Screen', 'Noto Sans SC', 'Noto Sans TC'];
-      expect(cjkFonts(doc)).toEqual(fallbacks);
+      expect(cjkFonts(doc)).toEqual(['MiSans']);
 
       await mountAdditionalFonts(doc, true, { ...settings, defaultCJKFont: 'KingHwa_OldSong' });
-      expect(cjkFonts(doc)).toEqual([...fallbacks, 'KingHwa_OldSong']);
+      expect(cjkFonts(doc)).toEqual(['MiSans', 'KingHwa_OldSong']);
     });
 
     it('mounts a font selected as the serif font', async () => {
@@ -512,18 +515,28 @@ describe('mountAdditionalFonts', () => {
 
     it("mounts a font the book's own styles name", async () => {
       const doc = chapter(
-        `<p style="font-family: LXGW WenKai TC">\u5317</p>
+        `<p style="font-family: Source Han Serif CN">\u5317</p>
          <p style="font: 16px 'GuanKiapTsingKhai-T'">\u5317</p>`,
         '@media screen { .a { font-family: "noto serif jp", serif; } } .b { color: red; }',
       );
       await mountAdditionalFonts(doc, true, settings);
       expect(cjkFonts(doc)).toEqual([
-        'MiSans L3',
-        'LXGW WenKai GB Screen',
-        'LXGW WenKai TC',
-        'Noto Serif JP',
+        'MiSans',
+        'Source Han Serif CN',
         'GuanKiapTsingKhai-T',
+        'Noto Serif JP',
       ]);
+    });
+
+    it('does not mount removed CJK fonts named by old styles', async () => {
+      const doc = chapter(
+        `<p style="font-family: LXGW WenKai TC">\u5317</p>`,
+        '@media screen { .a { font-family: "Noto Sans SC"; } }',
+      );
+      await mountAdditionalFonts(doc, true, settings);
+      expect(cjkFonts(doc)).toEqual(['MiSans']);
+      const hrefs = Array.from(doc.head.querySelectorAll('link'), (link) => link.href);
+      expect(hrefs.some((h) => /lxgw|noto%20sans%20s[ct]|jsdelivr|cdnjs/i.test(h))).toBe(false);
     });
 
     it("mounts a font the reader's own CSS names", async () => {
@@ -532,14 +545,9 @@ describe('mountAdditionalFonts', () => {
       await mountAdditionalFonts(doc, true, {
         ...settings,
         userStylesheet: 'html { --mine: "Huiwen-MinchoGBK"; } p { font-family: var(--mine); }',
-        userUIStylesheet: 'body { font-family: "Noto Sans SC"; }',
+        userUIStylesheet: 'body { font-family: "Source Han Serif CN"; }',
       });
-      expect(cjkFonts(doc)).toEqual([
-        'MiSans L3',
-        'LXGW WenKai GB Screen',
-        'Noto Sans SC',
-        'Huiwen-MinchoGBK',
-      ]);
+      expect(cjkFonts(doc)).toEqual(['MiSans', 'Huiwen-MinchoGBK', 'Source Han Serif CN']);
     });
 
     it('mounts all of them for rare characters, which any of them can draw', async () => {
@@ -551,30 +559,23 @@ describe('mountAdditionalFonts', () => {
     it('mounts all of them when one cannot be loaded', async () => {
       const doc = chapter();
       await mountAdditionalFonts(doc, true, settings);
-      doc.head.querySelector('link[href*="lxgwwenkaigbscreen"]')!.dispatchEvent(new Event('error'));
+      doc.head
+        .querySelector('link[href="/fonts/misans/result.min.css"]')!
+        .dispatchEvent(new Event('error'));
       expect(cjkFonts(doc)).toEqual(Object.keys(families));
     });
 
     it('tries a stylesheet that could not be loaded again the next time', async () => {
       const doc = chapter();
-      const lxgw = () => doc.head.querySelectorAll('link[href*="lxgwwenkaigbscreen"]').length;
-      // Offline, every stylesheet fails.
-      const fail = () => {
-        const links = Array.from(doc.head.querySelectorAll('link:not([data-seen])'));
-        for (const link of links) {
-          link.setAttribute('data-seen', '');
-          link.dispatchEvent(new Event('error'));
-        }
-        return links.length;
-      };
+      const misansLinks = () =>
+        Array.from(
+          doc.head.querySelectorAll<HTMLLinkElement>('link[href="/fonts/misans/result.min.css"]'),
+        );
       await mountAdditionalFonts(doc, true, settings);
-      let rounds = 0;
-      while (fail() && rounds < 10) rounds++;
-      expect(rounds).toBeLessThan(10);
-
-      const before = lxgw();
+      expect(misansLinks()).toHaveLength(1);
+      misansLinks()[0]!.dispatchEvent(new Event('error'));
       await mountAdditionalFonts(doc, true, settings);
-      expect(lxgw()).toBe(before + 1);
+      expect(misansLinks()).toHaveLength(2);
     });
 
     it('mounts all of them without settings, and each only once', async () => {

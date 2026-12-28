@@ -170,6 +170,32 @@ describe('BookConfig serialization', () => {
     expect(sc.matchWholeWords).toBe(false);
   });
 
+  it('migrates removed built-in fonts in per-book view settings to MiSans', () => {
+    const global = {
+      ...globalViewSettings,
+      defaultCJKFont: 'MiSans',
+      serifFont: 'Bitter',
+      sansSerifFont: 'Roboto',
+      fallbackFonts: ['MiSans'],
+    } as ViewSettings;
+    const config = deserializeConfig(
+      JSON.stringify({
+        viewSettings: {
+          defaultCJKFont: 'Noto Sans TC',
+          serifFont: 'LXGW WenKai TC',
+          sansSerifFont: 'MiSans L3',
+          fallbackFonts: ['MiSans L3', 'My Font', 'Noto Sans SC'],
+        },
+      }),
+      global,
+      defaultSearchConfig,
+    );
+    expect(config.viewSettings!.defaultCJKFont).toBe('MiSans');
+    expect(config.viewSettings!.serifFont).toBe('MiSans');
+    expect(config.viewSettings!.sansSerifFont).toBe('MiSans');
+    expect(config.viewSettings!.fallbackFonts).toEqual(['MiSans', 'My Font']);
+  });
+
   it('preserves an explicit mode and mirrors the deprecated boolean', () => {
     const config = deserializeConfig(
       JSON.stringify({ schemaVersion: 3, searchConfig: { mode: 'regex' } }),

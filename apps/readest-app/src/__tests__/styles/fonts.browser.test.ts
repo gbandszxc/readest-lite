@@ -13,7 +13,7 @@ it('mounts a font that old markup names in capitals (#9714)', () => {
   void mountAdditionalFonts(doc, true, {
     serifFont: 'Bitter',
     sansSerifFont: 'Roboto',
-    defaultCJKFont: 'LXGW WenKai GB Screen',
+    defaultCJKFont: 'MiSans',
     userStylesheet: '',
     userUIStylesheet: '',
   });
@@ -29,7 +29,7 @@ it('mounts a font named in a shorthand that the fallback fonts follow', () => {
   const settings = {
     serifFont: 'Bitter',
     sansSerifFont: 'Roboto',
-    defaultCJKFont: 'LXGW WenKai GB Screen',
+    defaultCJKFont: 'MiSans',
     fallbackFonts: ['KingHwa_OldSong'],
     userStylesheet: '',
     userUIStylesheet: '',

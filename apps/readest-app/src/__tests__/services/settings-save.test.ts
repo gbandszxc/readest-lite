@@ -234,6 +234,34 @@ describe('saveSettings', () => {
 
   // The re-read checks for new saves once; anything it awaits after that check
   // is a gap where a save can start and be missing from the result.
+  it('migrates removed built-in fonts in the loaded global view settings', async () => {
+    const { fs, files } = makeFs();
+    files.set(
+      SETTINGS_FILENAME,
+      JSON.stringify({
+        ...settingsWith('device'),
+        globalViewSettings: {
+          defaultCJKFont: 'Noto Sans SC',
+          serifFont: 'LXGW WenKai TC',
+          sansSerifFont: 'Noto Sans TC',
+          fallbackFonts: ['MiSans L3', 'My Font', 'MiSans L3'],
+        },
+      }),
+    );
+
+    const loaded = await loadSettings({
+      fs,
+      isMobile: false,
+      isEink: false,
+      isAppDataSandbox: false,
+    });
+
+    expect(loaded.globalViewSettings.defaultCJKFont).toBe('MiSans');
+    expect(loaded.globalViewSettings.serifFont).toBe('MiSans');
+    expect(loaded.globalViewSettings.sansSerifFont).toBe('MiSans');
+    expect(loaded.globalViewSettings.fallbackFonts).toEqual(['MiSans', 'My Font']);
+  });
+
   it('includes a save this window started after reading, before returning', async () => {
     const { fs, files } = makeFs();
     files.set(SETTINGS_FILENAME, JSON.stringify(settingsWith('before')));

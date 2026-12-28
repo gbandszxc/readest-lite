@@ -1,5 +1,48 @@
-import { FontStyle } from '@/styles/fonts';
+import type { FontStyle } from '@/styles/fonts';
+import type { ViewSettings } from '@/types/book';
 import { getUserLang } from './misc';
+
+const REMOVED_BUILTIN_FONTS: Record<string, string> = {
+  'LXGW WenKai GB Screen': 'MiSans',
+  'LXGW WenKai TC': 'MiSans',
+  'Noto Sans SC': 'MiSans',
+  'Noto Sans TC': 'MiSans',
+  'MiSans L3': 'MiSans',
+};
+
+/**
+ * Move old settings off the built-in fonts that are no longer bundled. Custom
+ * and system font names are left alone; fallback fonts are mapped and deduped.
+ */
+export const migrateRemovedFonts = (viewSettings: ViewSettings): ViewSettings => {
+  const migrated = { ...viewSettings };
+  let changed = false;
+  for (const key of ['defaultCJKFont', 'serifFont', 'sansSerifFont'] as const) {
+    const font = viewSettings[key];
+    const next = Object.hasOwn(REMOVED_BUILTIN_FONTS, font) ? REMOVED_BUILTIN_FONTS[font]! : font;
+    if (next !== font) {
+      migrated[key] = next;
+      changed = true;
+    }
+  }
+  if (viewSettings.fallbackFonts) {
+    const fallbackFonts = Array.from(
+      new Set(
+        viewSettings.fallbackFonts.map((font) =>
+          Object.hasOwn(REMOVED_BUILTIN_FONTS, font) ? REMOVED_BUILTIN_FONTS[font]! : font,
+        ),
+      ),
+    );
+    if (
+      fallbackFonts.length !== viewSettings.fallbackFonts.length ||
+      fallbackFonts.some((font, index) => font !== viewSettings.fallbackFonts![index])
+    ) {
+      migrated.fallbackFonts = fallbackFonts;
+      changed = true;
+    }
+  }
+  return changed ? migrated : viewSettings;
+};
 
 function parseUnicodeString(dataView: DataView, offset: number, length: number): string {
   const chars: string[] = [];

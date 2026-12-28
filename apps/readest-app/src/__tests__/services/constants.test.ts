@@ -413,7 +413,7 @@ describe('services/constants', () => {
       expect(typeof DEFAULT_BOOK_FONT.sansSerifFont).toBe('string');
       expect(typeof DEFAULT_BOOK_FONT.monospaceFont).toBe('string');
       expect(typeof DEFAULT_BOOK_FONT.defaultFont).toBe('string');
-      expect(typeof DEFAULT_BOOK_FONT.defaultCJKFont).toBe('string');
+      expect(DEFAULT_BOOK_FONT.defaultCJKFont).toBe('MiSans');
     });
 
     it('has reasonable font size defaults', () => {
@@ -807,6 +807,20 @@ describe('services/constants', () => {
         expect(SERIF_FONTS).toContain(font);
       }
     });
+
+    it('offers MiSans for CJK sans-serif and fallback fonts', () => {
+      expect(CJK_SANS_SERIF_FONTS).toEqual(['MiSans']);
+      expect(FALLBACK_FONTS).toEqual(['MiSans']);
+    });
+
+    it('keeps only the hosted serif CJK fonts', () => {
+      expect(CJK_SERIF_FONTS).toEqual([
+        'GuanKiapTsingKhai-T',
+        'Source Han Serif CN',
+        'Huiwen-MinchoGBK',
+        'KingHwa_OldSong',
+      ]);
+    });
   });
 
   // ---------------------------------------------------------------------------
@@ -872,6 +886,7 @@ describe('services/constants', () => {
       expect(CJK_FONTS_PATTENS.test('PingFang SC')).toBe(true);
       expect(CJK_FONTS_PATTENS.test('Hiragino Sans')).toBe(true);
       expect(CJK_FONTS_PATTENS.test('Source Han Sans')).toBe(true);
+      expect(CJK_FONTS_PATTENS.test('MiSans')).toBe(true);
     });
 
     it('CJK_FONTS_PATTENS is case-insensitive', () => {

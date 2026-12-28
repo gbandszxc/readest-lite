@@ -72,7 +72,9 @@ const buildFontFamilyLists = (
     ...FALLBACK_FONTS,
   ];
   const monospaceFonts = [monospace, ...MONOSPACE_FONTS.filter((font) => font !== monospace)];
-  const quote = (fonts: string[]) => fonts.map((font) => `"${font}"`).join(', ');
+  // A font can reach a list more than once, e.g. MiSans as both the default
+  // CJK font and a fallback font; keep it at its first position.
+  const quote = (fonts: string[]) => Array.from(new Set(fonts), (font) => `"${font}"`).join(', ');
   // For the end of a list, after its generic.
   const fallback = fallbackFonts.length ? `, ${quote(fallbackFonts)}` : '';
   return {

@@ -198,41 +198,50 @@ describe('getFontStyles branches (via getStyles)', () => {
     expect(css).toContain('"Source Han Serif CN"');
   });
 
+  it('keeps MiSans once in both lists when it is the default CJK and fallback font', () => {
+    const vs = makeViewSettings({ serifFont: 'Bitter', sansSerifFont: 'Roboto' });
+    const css = getStyles(vs, theme);
+    const serifDecl = css.match(/--serif:([^;]+);/)![1]!;
+    const sansDecl = css.match(/--sans-serif:([^;]+);/)![1]!;
+    expect(serifDecl.split('"MiSans"').length - 1).toBe(1);
+    expect(sansDecl.split('"MiSans"').length - 1).toBe(1);
+  });
+
   it('does not duplicate CJK font in serif list when it equals serifFont', () => {
     const vs = makeViewSettings({
-      serifFont: 'LXGW WenKai GB Screen',
-      defaultCJKFont: 'LXGW WenKai GB Screen',
+      serifFont: 'Source Han Serif CN',
+      defaultCJKFont: 'Source Han Serif CN',
     });
     const css = getStyles(vs, theme);
     // The font should appear only once in the --serif declaration
     const match = css.match(/--serif:([^;]+);/);
     expect(match).not.toBeNull();
     const serifDecl = match![1]!;
-    const occurrences = serifDecl.split('"LXGW WenKai GB Screen"').length - 1;
+    const occurrences = serifDecl.split('"Source Han Serif CN"').length - 1;
     expect(occurrences).toBe(1);
   });
 
   it('includes CJK font in sans-serif list when defaultCJKFont differs from sansSerifFont', () => {
     const vs = makeViewSettings({
       sansSerifFont: 'Roboto',
-      defaultCJKFont: 'Noto Sans SC',
+      defaultCJKFont: 'MiSans',
     });
     const css = getStyles(vs, theme);
     const match = css.match(/--sans-serif:([^;]+);/);
     expect(match).not.toBeNull();
-    expect(match![1]).toContain('"Noto Sans SC"');
+    expect(match![1]).toContain('"MiSans"');
   });
 
   it('does not duplicate CJK font in sans-serif list when it equals sansSerifFont', () => {
     const vs = makeViewSettings({
-      sansSerifFont: 'Noto Sans SC',
-      defaultCJKFont: 'Noto Sans SC',
+      sansSerifFont: 'MiSans',
+      defaultCJKFont: 'MiSans',
     });
     const css = getStyles(vs, theme);
     const match = css.match(/--sans-serif:([^;]+);/);
     expect(match).not.toBeNull();
     const sansDecl = match![1]!;
-    const occurrences = sansDecl.split('"Noto Sans SC"').length - 1;
+    const occurrences = sansDecl.split('"MiSans"').length - 1;
     expect(occurrences).toBe(1);
   });
 

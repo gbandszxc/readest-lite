@@ -83,7 +83,7 @@ beforeEach(() => {
     defaultFont: 'Serif',
     serifFont: 'Bitter',
     sansSerifFont: 'Roboto',
-    defaultCJKFont: 'LXGW WenKai GB Screen',
+    defaultCJKFont: 'MiSans',
     defaultFontSize: 16,
     minimumFontSize: 8,
     lineHeight: 1.4,
@@ -225,9 +225,9 @@ describe('Appearance button in the reader toolbar (#5296)', () => {
     reader.isCJK = true;
     open();
     const select = screen.getByRole('combobox', { name: 'Font' }) as HTMLSelectElement;
-    expect(select.value).toBe('LXGW WenKai GB Screen');
-    fireEvent.change(select, { target: { value: 'Noto Sans SC' } });
-    await waitFor(() => expect(saved()).toEqual([['defaultCJKFont', 'Noto Sans SC']]));
+    expect(select.value).toBe('MiSans');
+    fireEvent.change(select, { target: { value: 'Source Han Serif CN' } });
+    await waitFor(() => expect(saved()).toEqual([['defaultCJKFont', 'Source Han Serif CN']]));
   });
 
   it('picks a theme color', () => {

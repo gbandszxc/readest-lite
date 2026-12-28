@@ -438,7 +438,7 @@ export const DEFAULT_BOOK_FONT: BookFont = {
   monospaceFont: 'Consolas',
   ignorePublisherFonts: [],
   defaultFont: 'Serif',
-  defaultCJKFont: 'LXGW WenKai GB Screen',
+  defaultCJKFont: 'MiSans',
   fallbackFonts: [],
   defaultFontSize: 16,
   minimumFontSize: 8,
@@ -728,15 +728,13 @@ export const SERIF_FONTS = [
 export const NON_FREE_FONTS = ['Georgia', 'Times New Roman'];
 
 export const CJK_SERIF_FONTS = [
-  _('LXGW WenKai GB Screen'),
-  _('LXGW WenKai TC'),
   _('GuanKiapTsingKhai-T'),
   _('Source Han Serif CN'),
   _('Huiwen-MinchoGBK'),
   _('KingHwa_OldSong'),
 ];
 
-export const CJK_SANS_SERIF_FONTS = ['Noto Sans SC', 'Noto Sans TC'];
+export const CJK_SANS_SERIF_FONTS = ['MiSans'];
 
 export const SANS_SERIF_FONTS = ['Roboto', 'Noto Sans', 'Open Sans', 'PT Sans', 'Helvetica'];
 
@@ -748,7 +746,7 @@ export const MONOSPACE_FONTS = [
   'PT Mono',
 ];
 
-export const FALLBACK_FONTS = ['MiSans L3'];
+export const FALLBACK_FONTS = ['MiSans'];
 
 export const WINDOWS_FONTS = [
   'Arial',
@@ -778,8 +776,6 @@ export const WINDOWS_FONTS = [
   'Leelawadee UI',
   'Lucida Console',
   'Lucida Sans Unicode',
-  'LXGW WenKai GB Screen',
-  'LXGW WenKai TC',
   'Malgun Gothic',
   'Marlett',
   'Microsoft Himalaya',
@@ -874,8 +870,6 @@ export const MACOS_FONTS = [
   'Kozuka Mincho Pro',
   'Lucida Grande',
   'Luminari',
-  'LXGW WenKai GB Screen',
-  'LXGW WenKai TC',
   'Marker Felt',
   'Menlo',
   'Microsoft Sans Serif',
@@ -932,8 +926,6 @@ export const LINUX_FONTS = [
   'Liberation Mono',
   'Liberation Sans',
   'Liberation Serif',
-  'LXGW WenKai GB Screen',
-  'LXGW WenKai TC',
   'Noto Mono',
   'Noto Sans',
   'Noto Sans JP',
@@ -970,8 +962,6 @@ export const IOS_FONTS = [
   'Hiragino Mincho',
   'Hiragino Sans',
   'Kaiti',
-  'LXGW WenKai GB Screen',
-  'LXGW WenKai TC',
   'Palatino',
   'PingFang SC',
   'PingFang TC',
@@ -994,8 +984,6 @@ export const ANDROID_FONTS = [
   'Georgia',
   'Heiti',
   'Kaiti',
-  'LXGW WenKai GB Screen',
-  'LXGW WenKai TC',
   'Noto Sans',
   'Noto Sans CJK',
   'Noto Sans JP',
