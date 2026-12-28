@@ -26,7 +26,6 @@ vi.mock('@/hooks/useLibrary', () => ({ useLibrary: () => ({ libraryLoaded: h.lib
 vi.mock('@/hooks/useScreenWakeLock', () => ({ useScreenWakeLock: vi.fn() }));
 vi.mock('@/app/reader/hooks/useScreenBrightness', () => ({ useScreenBrightness: vi.fn() }));
 vi.mock('@/hooks/useTransferQueue', () => ({ useTransferManager: vi.fn() }));
-vi.mock('@/hooks/useReplicaPull', () => ({ useReplicaPull: vi.fn() }));
 // Store hooks called with a selector, or without one for the whole state.
 const { storeHook } = vi.hoisted(() => ({
   storeHook:

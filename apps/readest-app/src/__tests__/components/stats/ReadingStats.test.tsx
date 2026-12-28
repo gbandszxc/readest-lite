@@ -29,12 +29,6 @@ vi.mock('@/utils/misc', async (importOriginal) => ({
   getLocale: () => 'de-DE',
 }));
 vi.mock('@/services/statistics/statisticsDb', () => ({ StatisticsDb: db }));
-const sync = vi.hoisted(() => ({ user: null as object | null, pullStats: vi.fn() }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: sync.user }) }));
-vi.mock('@/services/sync/syncCategories', () => ({ isSyncCategoryEnabled: () => true }));
-vi.mock('@/services/statistics/statsSync', () => ({ pullStats: sync.pullStats }));
-vi.mock('@/libs/sync', () => ({ SyncClient: class {} }));
-
 // A test that opens the Reading Statistics dialog takes up to a second alone
 // (its first role query ~0.3 s) and several times that on a busy machine, so
 // give the tests and their waits room.

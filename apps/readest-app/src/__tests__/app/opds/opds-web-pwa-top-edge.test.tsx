@@ -23,12 +23,10 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService: h.appService, envConfig: {} }),
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (s: string) => s }));
 vi.mock('@/hooks/useTheme', () => ({ useTheme: () => {} }));
 vi.mock('@/hooks/useTransferQueue', () => ({ useTransferManager: () => {} }));
 vi.mock('@/hooks/useKeyDownActions', () => ({ useKeyDownActions: () => {} }));
-vi.mock('@/hooks/useQuotaStats', () => ({ useQuotaStats: () => ({ userProfilePlan: 'free' }) }));
 vi.mock('@/hooks/useLibrary', () => ({ useLibrary: () => ({ libraryLoaded: false }) }));
 vi.mock('@/app/library/hooks/useLibraryFileSync', () => ({ useLibraryFileSync: () => {} }));
 vi.mock('@/store/themeStore', () => ({
@@ -39,7 +37,7 @@ vi.mock('@/app/opds/components/FeedView', () => ({ FeedView: () => null }));
 vi.mock('@/app/opds/components/SearchView', () => ({ SearchView: () => null }));
 vi.mock('@/app/opds/utils/opdsReq', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/app/opds/utils/opdsReq')>()),
-  fetchWithAuth: vi.fn(() => new Promise<Response>(() => {})),
+  fetchOPDS: vi.fn(() => new Promise<Response>(() => {})),
 }));
 vi.mock('@/app/opds/components/Navigation', () => ({
   Navigation: () => <header data-testid='opds-nav' />,

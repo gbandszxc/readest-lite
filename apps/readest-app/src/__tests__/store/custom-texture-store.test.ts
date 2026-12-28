@@ -5,8 +5,6 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { CustomTexture } from '@/styles/textures';
 import { SystemSettings } from '@/types/settings';
 import { EnvConfigType } from '@/services/environment';
-import { publishReplicaUpsert } from '@/services/sync/replicaPublish';
-import { queueReplicaBinaryDelete } from '@/services/sync/replicaBinaryUpload';
 
 // Mock textures module - we need createCustomTexture, and the mount/unmount functions
 vi.mock('@/styles/textures', async (importOriginal) => {
@@ -17,17 +15,6 @@ vi.mock('@/styles/textures', async (importOriginal) => {
     unmountBackgroundTexture: vi.fn(),
   };
 });
-
-// Replica-publish helpers fan out to the network — stub them so tests stay
-// hermetic. We assert the reincarnation token reaches the upsert via a spy.
-vi.mock('@/services/sync/replicaPublish', () => ({
-  publishReplicaUpsert: vi.fn(),
-  publishReplicaDelete: vi.fn(),
-}));
-
-vi.mock('@/services/sync/replicaBinaryUpload', () => ({ queueReplicaBinaryDelete: vi.fn() }));
-
-const mockPublishReplicaUpsert = vi.mocked(publishReplicaUpsert);
 
 function makeTexture(
   overrides: Partial<CustomTexture> & { id: string; name: string },
@@ -120,12 +107,11 @@ describe('customTextureStore', () => {
     // remove-wins a plain re-import can't revive it, so the next pull
     // re-applies the delete. Re-import must mint a reincarnation token.
 
-    test('re-import after a local delete mints + publishes a reincarnation token', () => {
+    test('re-import after a local delete mints a reincarnation token', () => {
       useCustomTextureStore.getState().addTexture('/images/wood.png', { contentId: 'cid-1' });
       useCustomTextureStore
         .getState()
         .removeTexture(useCustomTextureStore.getState().textures[0]!.id);
-      mockPublishReplicaUpsert.mockClear();
 
       const revived = useCustomTextureStore.getState().addTexture('/images/wood.png', {
         contentId: 'cid-1',
@@ -133,11 +119,6 @@ describe('customTextureStore', () => {
 
       expect(revived.deletedAt).toBeUndefined();
       expect(revived.reincarnation).toBeTruthy();
-      expect(mockPublishReplicaUpsert).toHaveBeenCalledTimes(1);
-      const call = mockPublishReplicaUpsert.mock.calls[0]!;
-      expect(call[0]).toBe('texture');
-      expect(call[2]).toBe('cid-1');
-      expect(call[3]).toBe(revived.reincarnation);
     });
 
     test('re-import of a still-live texture with the same contentId mints a token (stale-local race)', () => {
@@ -209,13 +190,11 @@ describe('customTextureStore', () => {
     test('importing a pulled texture that was deleted mints a reincarnation token', () => {
       useCustomTextureStore.getState().setTextures([pulledTexture()]);
       useCustomTextureStore.getState().removeTexture('bundle-1');
-      mockPublishReplicaUpsert.mockClear();
 
       const imported = importWood();
 
       expect(imported.deletedAt).toBeUndefined();
       expect(imported.reincarnation).toBeTruthy();
-      expect(mockPublishReplicaUpsert.mock.calls[0]![3]).toBe(imported.reincarnation);
     });
   });
 
@@ -244,17 +223,6 @@ describe('customTextureStore', () => {
       const removed = useCustomTextureStore.getState().getTexture(tex.id);
       expect(removed?.blobUrl).toBeUndefined();
       expect(removed?.loaded).toBe(false);
-    });
-
-    test('deletes the cloud copy too', () => {
-      const tex = useCustomTextureStore
-        .getState()
-        .addTexture('bundle/water.png', { contentId: 'water-hash', bundleDir: 'bundle' });
-      useCustomTextureStore.getState().removeTexture(tex.id);
-      expect(vi.mocked(queueReplicaBinaryDelete)).toHaveBeenCalledWith(
-        'texture',
-        expect.objectContaining({ contentId: 'water-hash', path: 'bundle/water.png' }),
-      );
     });
   });
 

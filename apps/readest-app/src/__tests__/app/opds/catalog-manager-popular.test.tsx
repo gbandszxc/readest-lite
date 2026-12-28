@@ -28,8 +28,6 @@ vi.mock('@/services/opds', () => ({
   deleteSubscriptionState: vi.fn(),
 }));
 
-vi.mock('@/services/sync/replicaPublish', () => ({ publishReplicaUpsert: vi.fn() }));
-
 afterEach(() => {
   cleanup();
 });

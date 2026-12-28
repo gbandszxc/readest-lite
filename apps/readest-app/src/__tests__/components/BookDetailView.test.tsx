@@ -413,7 +413,7 @@ describe('BookDetailView offline Audiobookshelf download (#6256)', () => {
 
   it('offers the download without a Premium badge', () => {
     const onDownloadOffline = vi.fn();
-    const { getByRole, getByText } = renderView({
+    const { getByRole } = renderView({
       book: absBook(),
       onDownloadOffline,
     });

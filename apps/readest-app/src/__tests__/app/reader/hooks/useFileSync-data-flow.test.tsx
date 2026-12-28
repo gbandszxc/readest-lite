@@ -29,7 +29,6 @@ const h = vi.hoisted(() => {
 
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => h.env }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => h.translate }));
-vi.mock('@/hooks/useQuotaStats', () => ({ useQuotaStats: () => ({ userProfilePlan: 'pro' }) }));
 vi.mock('@/store/bookDataStore', () => ({
   useBookDataStore: (selector: (s: typeof h.data) => unknown) => selector(h.data),
 }));

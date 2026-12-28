@@ -69,12 +69,6 @@ describe('Android Auto declarations (#3919)', () => {
     // The googleplay branch must resolve to something Android never reads.
     const googlePlayBranch = placeholder.slice(0, placeholder.indexOf('} else {'));
     expect(googlePlayBranch).not.toContain('com.google.android.gms.car.application');
-
-    const releaseScript = readFileSync(
-      resolve(process.cwd(), 'scripts/release-google-play.sh'),
-      'utf-8',
-    );
-    expect(releaseScript).toContain('storeFlavor=googleplay');
   });
 
   it('keeps the automotive descriptor with the media capability for re-enabling', () => {

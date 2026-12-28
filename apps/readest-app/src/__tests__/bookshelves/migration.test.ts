@@ -38,8 +38,6 @@ beforeEach(() => {
   disk.settings = {
     ...structuredClone(DEFAULT_SYSTEM_SETTINGS),
     replicaDeviceId: 'device',
-    kosync: { ...DEFAULT_SYSTEM_SETTINGS.kosync!, deviceId: 'kosync' },
-    bookorbit: { ...DEFAULT_SYSTEM_SETTINGS.bookorbit!, deviceId: 'bookorbit' },
   };
 });
 afterEach(() => localStorage.clear());
@@ -102,11 +100,9 @@ describe('one-time bookshelf settings migration', () => {
     }
   }
 
-  it('saves missing device IDs and the previous shelf defaults together once', async () => {
+  it('saves the missing device ID and the previous shelf defaults together once', async () => {
     disk.settings = {};
     const settings = await loadSettings(ctx);
-    expect(disk.settings.kosync?.deviceId).toBeTruthy();
-    expect(disk.settings.bookorbit?.deviceId).toBeTruthy();
     expect(disk.settings.replicaDeviceId).toBeTruthy();
     expect(disk.settings.bookshelves?.legacySettingsMigrated).toBe(true);
     expect(readBookshelves(settings).find((s) => s.id === 'recent')).toMatchObject({

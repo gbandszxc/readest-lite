@@ -6,11 +6,7 @@ import { TTSController } from '@/services/tts/TTSController';
 import type { TTSClient, TTSMessageEvent } from '@/services/tts/TTSClient';
 import { MEDIA_OVERLAY_VOICE_ID } from '@/services/tts/mediaOverlay';
 import { useABSServerStore } from '@/store/absServerStore';
-import type {
-  PairedAudiobook,
-  PairedAudiobookAbsSource,
-  PairedAudiobookBookOrbitSource,
-} from '@/types/book';
+import type { PairedAudiobook, PairedAudiobookAbsSource } from '@/types/book';
 import type { AppService } from '@/types/system';
 import type { FoliateView } from '@/types/view';
 
@@ -1732,26 +1728,7 @@ describe('unnarrated sections', () => {
   });
 });
 
-describe('audio-stripped SMIL with BookOrbit and local paired audiobooks (#8658)', () => {
-  const BOOKORBIT_SOURCE: PairedAudiobookBookOrbitSource = {
-    kind: 'bookorbit',
-    bookId: 8,
-    tracks: [
-      { index: 1, startOffset: 0, duration: 20, contentUrl: '/api/books/8/assets/1.m4b' },
-      { index: 2, startOffset: 20, duration: 10, contentUrl: '/api/books/8/assets/2.m4b' },
-    ],
-  };
-
-  const BOOKORBIT_PAIRED_AUDIOBOOK: PairedAudiobook = {
-    version: 1,
-    narrator: 'BookOrbit Narrator',
-    files: [{ id: 'bookorbit', name: 'Book', path: 'bookorbit://8', duration: 30 }],
-    chapters: [{ id: 'bookorbit:0', fileId: 'bookorbit', label: 'Chapter 1', start: 0, end: 30 }],
-    mappings: [{ ebookChapterId: 'chapter.xhtml', audioChapterId: 'bookorbit:0' }],
-    createdAt: 1,
-    source: BOOKORBIT_SOURCE,
-  };
-
+describe('audio-stripped SMIL with server-streamed and local paired audiobooks (#8658)', () => {
   const makeStrippedPairedView = () => {
     const view = makePairedView();
     const smilDoc = makeDoc();
@@ -1765,21 +1742,21 @@ describe('audio-stripped SMIL with BookOrbit and local paired audiobooks (#8658)
     return view;
   };
 
-  test('prefers SMIL overlay recording over chapter-level BookOrbit pairedAudiobook with text highlighting', async () => {
+  test('prefers SMIL overlay recording over chapter-level server-streamed pairedAudiobook with text highlighting', async () => {
     const view = makeStrippedPairedView();
     const appService = {
       openFile: vi.fn(),
       resolveFilePath: vi.fn(),
     } as unknown as AppService;
     const controller = new TTSController(appService, view);
-    controller.pairedAudiobook = BOOKORBIT_PAIRED_AUDIOBOOK;
+    controller.pairedAudiobook = ABS_PAIRED_AUDIOBOOK;
     const attachSource = vi.spyOn(controller.ttsMediaOverlayClient, 'attachSource');
     const setSection = vi.spyOn(controller.ttsMediaOverlayClient, 'setSection');
     controller.loadOverlayRecording = async () => ({
-      href: 'bookorbit://8',
+      href: 'abs://srv1/item1',
       offsets: new Map([['OEBPS/ch.mp3', 20]]),
-      narrator: 'BookOrbit Narrator',
-      source: BOOKORBIT_SOURCE,
+      narrator: 'Server Narrator',
+      source: ABS_PAIRED_AUDIOBOOK.source as PairedAudiobookAbsSource,
     });
 
     await controller.init();
@@ -1789,7 +1766,7 @@ describe('audio-stripped SMIL with BookOrbit and local paired audiobooks (#8658)
     expect(controller.ttsClient.getCapabilities().textHighlight).toBe(true);
     expect(controller.usesAudioTransport()).toBe(false);
     expect(controller.supportsLyrics()).toBe(true);
-    expect((await controller.getVoices('en'))[0]!.voices[0]!.name).toBe('BookOrbit Narrator');
+    expect((await controller.getVoices('en'))[0]!.voices[0]!.name).toBe('Server Narrator');
 
     const attached = attachSource.mock.calls.at(-1)?.[0];
     expect(attached?.textHighlight).toBeUndefined();
@@ -1799,8 +1776,8 @@ describe('audio-stripped SMIL with BookOrbit and local paired audiobooks (#8658)
 
     const pars = setSection.mock.calls.at(-1)![0]!.pars;
     expect(pars.map((p) => [p.audioHref, p.clipBegin, p.clipEnd])).toEqual([
-      ['bookorbit://8', 20, 23],
-      ['bookorbit://8', 23, 27],
+      ['abs://srv1/item1', 20, 23],
+      ['abs://srv1/item1', 23, 27],
     ]);
   });
 
@@ -1901,7 +1878,7 @@ describe('audio-stripped SMIL with BookOrbit and local paired audiobooks (#8658)
       openFile: vi.fn(),
     } as unknown as AppService;
     const controller = new TTSController(appService, view);
-    controller.pairedAudiobook = { ...BOOKORBIT_PAIRED_AUDIOBOOK, mappings: [] };
+    controller.pairedAudiobook = { ...ABS_PAIRED_AUDIOBOOK, mappings: [] };
     controller.loadOverlayRecording = async () => 'other-length';
 
     await controller.init();
@@ -1915,8 +1892,6 @@ describe('audio-stripped SMIL with BookOrbit and local paired audiobooks (#8658)
   // The chapters stream from the same server, so they can't play either. They
   // were tried, and Read Aloud stopped without reading anything (#9711).
   test.each([
-    'bookorbit-sign-in',
-    'bookorbit-unreachable',
     'abs-sign-in',
     'abs-removed',
     'abs-unreachable',
@@ -1924,7 +1899,7 @@ describe('audio-stripped SMIL with BookOrbit and local paired audiobooks (#8658)
   ] as const)('a synthetic voice reads, not the mapped chapters, on %s', async (problem) => {
     const appService = { openFile: vi.fn() } as unknown as AppService;
     const controller = new TTSController(appService, makeStrippedPairedView());
-    controller.pairedAudiobook = BOOKORBIT_PAIRED_AUDIOBOOK;
+    controller.pairedAudiobook = ABS_PAIRED_AUDIOBOOK;
     controller.loadOverlayRecording = async () => problem;
 
     await controller.init();
@@ -1984,10 +1959,10 @@ describe('audio-stripped SMIL with BookOrbit and local paired audiobooks (#8658)
     expect(controller.narrationProblem).toBe('abs-unreachable');
 
     controller.loadOverlayRecording = async () => ({
-      href: 'bookorbit://8',
+      href: 'abs://srv1/item1',
       offsets: new Map([['OEBPS/ch.mp3', 20]]),
-      narrator: 'BookOrbit Narrator',
-      source: BOOKORBIT_SOURCE,
+      narrator: 'Server Narrator',
+      source: ABS_PAIRED_AUDIOBOOK.source as PairedAudiobookAbsSource,
     });
     expect(await controller.retryNarration()).toBe(true);
     expect(controller.narrationProblem).toBeNull();
@@ -1996,7 +1971,7 @@ describe('audio-stripped SMIL with BookOrbit and local paired audiobooks (#8658)
     await controller.setVoice(MEDIA_OVERLAY_VOICE_ID, 'en');
     expect(controller.narrationActive).toBe(true);
     expect(controller.ttsClient.getCapabilities().textHighlight).toBe(true);
-    expect((await controller.getVoices('en'))[0]!.voices[0]!.name).toBe('BookOrbit Narrator');
+    expect((await controller.getVoices('en'))[0]!.voices[0]!.name).toBe('Server Narrator');
     expect(setSection.mock.calls.at(-1)![0]!.pars.map((p) => p.clipBegin)).toEqual([20, 23]);
   });
 
@@ -2004,8 +1979,8 @@ describe('audio-stripped SMIL with BookOrbit and local paired audiobooks (#8658)
     const appService = { openFile: vi.fn() } as unknown as AppService;
     const controller = new TTSController(appService, makeStrippedPairedView());
     const attachSource = vi.spyOn(controller.ttsMediaOverlayClient, 'attachSource');
-    controller.pairedAudiobook = BOOKORBIT_PAIRED_AUDIOBOOK;
-    controller.loadOverlayRecording = async () => 'bookorbit-unreachable';
+    controller.pairedAudiobook = ABS_PAIRED_AUDIOBOOK;
+    controller.loadOverlayRecording = async () => 'abs-unreachable';
     await controller.init();
     await controller.initViewTTS(1);
     expect(attachSource).not.toHaveBeenCalled();

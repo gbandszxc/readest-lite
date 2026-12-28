@@ -37,7 +37,6 @@ vi.mock('@/hooks/useTransferQueue', () => ({
   useTransferManager: vi.fn(),
 }));
 vi.mock('@/hooks/useKeepOffline', () => ({ useKeepOffline: h.useKeepOffline }));
-vi.mock('@/hooks/useReplicaPull', () => ({ useReplicaPull: vi.fn() }));
 vi.mock('@/store/settingsStore', async () => {
   const { create } = await import('zustand');
   return {

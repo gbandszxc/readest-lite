@@ -64,9 +64,6 @@ vi.mock('@/context/EnvContext', () => ({
     appService: mockAppService,
   }),
 }));
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ user: null }),
-}));
 vi.mock('@/store/themeStore', () => {
   const useThemeStore = () => ({
     themeMode: 'auto',

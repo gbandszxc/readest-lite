@@ -8,7 +8,6 @@ vi.mock('@/services/sync/dataFlow/log', () => ({ recordFlow: vi.fn() }));
 
 import { AniListAuthError, connectAniList, syncFinishedChapters } from '@/services/anilist';
 import { recordFlow } from '@/services/sync/dataFlow/log';
-import { SETTINGS_WHITELIST } from '@/services/sync/adapters/settings';
 import type { EnvConfigType } from '@/services/environment';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -303,8 +302,4 @@ it('keeps what went to one account off the links of another', async () => {
   };
   await syncFinishedChapters(envConfig);
   expect(stored().series['Vinland Saga']!.progress).toBe(0);
-});
-
-it('stays on this device: Readest’s settings sync carries nothing of it', () => {
-  expect(SETTINGS_WHITELIST.filter((path) => path.startsWith('anilist'))).toEqual([]);
 });

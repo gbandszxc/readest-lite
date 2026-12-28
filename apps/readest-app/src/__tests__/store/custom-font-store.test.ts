@@ -1,20 +1,7 @@
 // @vitest-environment happy-dom
 import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
-import { setImmediate } from 'node:timers/promises';
-import { unzipSync } from 'fflate';
 import { afterEach, describe, test, expect, beforeEach, vi } from 'vitest';
 
-vi.mock('@/services/sync/replicaPublish', () => ({
-  publishReplicaDelete: vi.fn(),
-  publishReplicaUpsert: vi.fn(),
-}));
-vi.mock('@/services/sync/replicaBinaryUpload', async () => {
-  const actual = await vi.importActual<typeof import('@/services/sync/replicaBinaryUpload')>(
-    '@/services/sync/replicaBinaryUpload',
-  );
-  return { ...actual, queueReplicaBinaryDelete: vi.fn() };
-});
 vi.mock('@/utils/misc', async () => {
   const actual = await vi.importActual<typeof import('@/utils/misc')>('@/utils/misc');
   return {
@@ -23,7 +10,7 @@ vi.mock('@/utils/misc', async () => {
   };
 });
 
-import { useCustomFontStore, migrateLegacyFonts } from '@/store/customFontStore';
+import { useCustomFontStore } from '@/store/customFontStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { FALLBACK_FONTS } from '@/services/constants';
 import { CustomFont, mountCustomFont } from '@/styles/fonts';
@@ -31,12 +18,6 @@ import { ViewSettings } from '@/types/book';
 import { SystemSettings } from '@/types/settings';
 import { EnvConfigType } from '@/services/environment';
 import type { AppService } from '@/types/system';
-import { publishReplicaUpsert } from '@/services/sync/replicaPublish';
-import { queueReplicaBinaryDelete } from '@/services/sync/replicaBinaryUpload';
-import { computeFontContentId } from '@/services/fontService';
-import { partialMD5 } from '@/utils/md5';
-
-const mockPublishReplicaUpsert = vi.mocked(publishReplicaUpsert);
 
 function makeFont(overrides: Partial<CustomFont> & { id: string; name: string }): CustomFont {
   return {
@@ -135,10 +116,9 @@ describe('customFontStore', () => {
     // re-applies the delete and the font silently disappears while
     // logged into cloud sync. Re-import must mint a reincarnation token.
 
-    test('re-import after a local delete mints + publishes a reincarnation token', () => {
+    test('re-import after a local delete mints a reincarnation token', () => {
       useCustomFontStore.getState().addFont('/fonts/MyFont.ttf', { contentId: 'cid-1' });
       useCustomFontStore.getState().removeFont(useCustomFontStore.getState().fonts[0]!.id);
-      mockPublishReplicaUpsert.mockClear();
 
       const revived = useCustomFontStore.getState().addFont('/fonts/MyFont.ttf', {
         contentId: 'cid-1',
@@ -146,12 +126,6 @@ describe('customFontStore', () => {
 
       expect(revived.deletedAt).toBeUndefined();
       expect(revived.reincarnation).toBeTruthy();
-      expect(mockPublishReplicaUpsert).toHaveBeenCalledTimes(1);
-      const call = mockPublishReplicaUpsert.mock.calls[0]!;
-      expect(call[0]).toBe('font');
-      expect(call[2]).toBe('cid-1');
-      // 4th arg is the reincarnation token handed to publishReplicaUpsert.
-      expect(call[3]).toBe(revived.reincarnation);
     });
 
     test('re-import of a still-live font with the same contentId mints a token (stale-local race)', () => {
@@ -248,13 +222,11 @@ describe('customFontStore', () => {
     test('importing a font whose cloud-only entry was deleted mints a reincarnation token', () => {
       useCustomFontStore.getState().setFonts([cloudFont()]);
       useCustomFontStore.getState().removeFont('bundle-1');
-      mockPublishReplicaUpsert.mockClear();
 
       const imported = importCharis();
 
       expect(imported.deletedAt).toBeUndefined();
       expect(imported.reincarnation).toBeTruthy();
-      expect(mockPublishReplicaUpsert.mock.calls[0]![3]).toBe(imported.reincarnation);
     });
   });
 
@@ -283,17 +255,6 @@ describe('customFontStore', () => {
       const removed = useCustomFontStore.getState().getFont(font.id);
       expect(removed?.blobUrl).toBeUndefined();
       expect(removed?.loaded).toBe(false);
-    });
-
-    test('queues deletion of the synced font file from the cloud', () => {
-      const font = useCustomFontStore
-        .getState()
-        .addFont('bundle/Test.ttf', { contentId: 'font-hash', bundleDir: 'bundle' });
-      useCustomFontStore.getState().removeFont(font.id);
-      expect(vi.mocked(queueReplicaBinaryDelete)).toHaveBeenCalledWith(
-        'font',
-        expect.objectContaining({ id: font.id, contentId: 'font-hash' }),
-      );
     });
   });
 
@@ -702,134 +663,6 @@ describe('customFontStore', () => {
       expect(savedFonts![0]).not.toHaveProperty('blobUrl');
       expect(savedFonts![0]).not.toHaveProperty('loaded');
       expect(savedFonts![0]).not.toHaveProperty('error');
-    });
-  });
-
-  describe('migrateLegacyFonts', () => {
-    interface FakeAppService {
-      exists: ReturnType<typeof vi.fn>;
-      openFile: ReturnType<typeof vi.fn>;
-      createDir: ReturnType<typeof vi.fn>;
-      copyFile: ReturnType<typeof vi.fn>;
-      deleteFile: ReturnType<typeof vi.fn>;
-    }
-    const buildEnv = (svc: FakeAppService): EnvConfigType =>
-      ({ getAppService: vi.fn(async () => svc) }) as unknown as EnvConfigType;
-
-    const fakeService = (): FakeAppService => ({
-      exists: vi.fn(async () => true),
-      openFile: vi.fn(async () => new File([new Uint8Array(1024)], 'Roboto.ttf')),
-      createDir: vi.fn(async () => undefined),
-      copyFile: vi.fn(async () => undefined),
-      deleteFile: vi.fn(async () => undefined),
-    });
-
-    beforeEach(() => {
-      mockPublishReplicaUpsert.mockClear();
-      useSettingsStore.setState({
-        settings: {} as SystemSettings,
-        setSettings: vi.fn(),
-        saveSettings: vi.fn().mockResolvedValue(undefined),
-      });
-    });
-
-    test('matches the original font content ID and closes the source before copying it', async () => {
-      const epub = await readFile(resolve(__dirname, '../fixtures/data/sample-table-layout.epub'));
-      const path = 'OEBPS/Fonts/pronunciation.ttf';
-      const bytes = unzipSync(epub, { filter: ({ name }) => name === path })[path]!;
-      const closed = vi.fn();
-      const font = Object.assign(new File([bytes], 'pronunciation.ttf'), {
-        close: () => setImmediate().then(closed),
-      });
-      const expected = computeFontContentId(await partialMD5(font), font.size, font.name);
-      useCustomFontStore.setState({
-        fonts: [{ id: 'legacy-1', name: 'Source Han Sans', path: font.name }],
-        loading: false,
-      });
-      const svc = fakeService();
-      svc.openFile.mockResolvedValueOnce(font);
-      await migrateLegacyFonts(buildEnv(svc));
-
-      const after = useCustomFontStore.getState().fonts.find((f) => f.id === 'legacy-1')!;
-      expect(after.contentId).toBe(expected);
-      expect(after.bundleDir).toBe('fresh-bundle-1');
-      expect(after.path).toBe(`fresh-bundle-1/${font.name}`);
-      expect(after.byteSize).toBe(font.size);
-      expect(closed).toHaveBeenCalledBefore(svc.copyFile);
-      expect(svc.copyFile).toHaveBeenCalledWith(font.name, 'Fonts', after.path, 'Fonts');
-      expect(svc.deleteFile).toHaveBeenCalledWith(font.name, 'Fonts');
-    });
-
-    test('publishes each migrated font (replica upsert)', async () => {
-      useCustomFontStore.setState({
-        fonts: [{ id: 'legacy-2', name: 'Inter', path: 'Inter.ttf' }],
-        loading: false,
-      });
-      await migrateLegacyFonts(buildEnv(fakeService()));
-      expect(mockPublishReplicaUpsert).toHaveBeenCalledOnce();
-      expect(mockPublishReplicaUpsert.mock.calls[0]![0]).toBe('font');
-    });
-
-    test('skips fonts that already have a contentId (idempotent)', async () => {
-      useCustomFontStore.setState({
-        fonts: [
-          {
-            id: 'already-migrated',
-            name: 'Inter',
-            path: 'b/Inter.ttf',
-            contentId: 'pre-existing',
-            bundleDir: 'b',
-          },
-        ],
-        loading: false,
-      });
-      const svc = fakeService();
-      await migrateLegacyFonts(buildEnv(svc));
-      expect(svc.copyFile).not.toHaveBeenCalled();
-      expect(svc.deleteFile).not.toHaveBeenCalled();
-      expect(mockPublishReplicaUpsert).not.toHaveBeenCalled();
-    });
-
-    test('skips fonts whose on-disk file is missing (re-flags via loadCustomFonts later)', async () => {
-      useCustomFontStore.setState({
-        fonts: [{ id: 'gone', name: 'Lost', path: 'Lost.ttf' }],
-        loading: false,
-      });
-      const svc = fakeService();
-      svc.exists.mockResolvedValueOnce(false);
-      await migrateLegacyFonts(buildEnv(svc));
-      const after = useCustomFontStore.getState().fonts.find((f) => f.id === 'gone')!;
-      expect(after.contentId).toBeUndefined();
-      expect(svc.copyFile).not.toHaveBeenCalled();
-    });
-
-    test('skips deleted fonts', async () => {
-      useCustomFontStore.setState({
-        fonts: [{ id: 'tombstoned', name: 'X', path: 'X.ttf', deletedAt: 100 }],
-        loading: false,
-      });
-      const svc = fakeService();
-      await migrateLegacyFonts(buildEnv(svc));
-      expect(svc.copyFile).not.toHaveBeenCalled();
-    });
-
-    test('per-font failure is isolated; other fonts still migrate', async () => {
-      vi.spyOn(console, 'warn').mockImplementation(() => {});
-      useCustomFontStore.setState({
-        fonts: [
-          { id: 'a', name: 'A', path: 'A.ttf' },
-          { id: 'b', name: 'B', path: 'B.ttf' },
-        ],
-        loading: false,
-      });
-      const svc = fakeService();
-      svc.copyFile.mockRejectedValueOnce(new Error('disk full'));
-      await migrateLegacyFonts(buildEnv(svc));
-      const fonts = useCustomFontStore.getState().fonts;
-      const aFont = fonts.find((f) => f.id === 'a')!;
-      const bFont = fonts.find((f) => f.id === 'b')!;
-      expect(aFont.contentId).toBeUndefined();
-      expect(bFont.contentId).toBeDefined();
     });
   });
 });

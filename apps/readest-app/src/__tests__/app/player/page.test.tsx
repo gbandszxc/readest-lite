@@ -28,7 +28,6 @@ import type { ABSEpisode, ABSMediaProgress } from '@/types/audiobookshelf';
 // calling start() instead of a flag frozen at claim time.
 const mocks = vi.hoisted(() => ({
   openAudiobookSession: vi.fn(),
-  openBookOrbitAudiobookSession: vi.fn(),
   openM4bAudiobookSession: vi.fn(),
   openOpdsAudiobookSession: vi.fn(),
   loadAbsEpisodes: vi.fn(),
@@ -75,10 +74,6 @@ vi.mock('@/context/EnvContext', () => ({
 vi.mock('@/services/audiobook/openAudiobook', () => ({
   openAudiobookSession: mocks.openAudiobookSession,
   loadAbsEpisodes: mocks.loadAbsEpisodes,
-}));
-
-vi.mock('@/services/bookorbit/openBookOrbitAudiobook', () => ({
-  openBookOrbitAudiobookSession: mocks.openBookOrbitAudiobookSession,
 }));
 
 vi.mock('@/services/audiobook/openM4bAudiobook', () => ({
@@ -149,7 +144,6 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { showToastAfterNavigation } from '@/components/Toast';
 import { navigateToLibrary } from '@/utils/nav';
 import { eventDispatcher } from '@/utils/event';
-import { BookOrbitAuthError } from '@/services/bookorbit/client';
 import { OpdsAudioIncompleteError, OpdsAudioWebAuthError } from '@/services/opds/openOpdsAudiobook';
 import PlayerPage from '@/app/player/page';
 
@@ -883,15 +877,6 @@ describe('PlayerPage going back to the library with an error', () => {
   });
 
   const failures = [
-    // A revoked or expired API key, one sent to a server before BookOrbit
-    // 3.8, or a password that is not the account's (#7508).
-    {
-      name: 'a refused BookOrbit sign-in',
-      source: { format: 'BOOKORBIT', filePath: 'bookorbit://9' } as const,
-      open: mocks.openBookOrbitAudiobookSession,
-      error: new BookOrbitAuthError(),
-      message: 'Could not sign in to BookOrbit for audiobooks',
-    },
     {
       name: 'an OPDS catalog with a password on the web',
       source: { format: 'OPDSAUDIO', filePath: 'opdsaudio://x' } as const,

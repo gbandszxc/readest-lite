@@ -8,11 +8,6 @@ import type { BookConfig } from '@/types/book';
 // useNotesSync runs in Annotator. It waits for the book's first reading position, which every page
 // turn then rewrites; following the position itself re-rendered Annotator on each turn.
 
-const syncNotes = vi.hoisted(() => vi.fn(async () => {}));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
-vi.mock('@/hooks/useSync', () => ({
-  useSync: () => ({ syncedNotes: null, syncNotes, lastSyncedAtNotes: 0, useSyncInited: true }),
-}));
 vi.mock('@/store/readerStore', () => {
   const state = { getView: () => null, getViewsById: () => [] };
   const useReaderStore = (select?: (s: typeof state) => unknown) =>

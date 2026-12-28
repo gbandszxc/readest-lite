@@ -3,7 +3,7 @@ import type { OPDSCatalog, OPDSFeed } from '@/types/opds';
 import type { OPDSSubscriptionState } from '@/services/opds/types';
 import { MAX_CRAWL_DEPTH, MAX_FEEDS_PER_CRAWL } from '@/services/opds/types';
 import { checkFeedForNewItems, getSubsectionURLs } from '@/services/opds/feedChecker';
-import { fetchWithAuth } from '@/app/opds/utils/opdsReq';
+import { fetchOPDS } from '@/app/opds/utils/opdsReq';
 
 vi.mock('@/services/environment', () => ({
   isWebAppPlatform: vi.fn(() => false),
@@ -17,9 +17,7 @@ vi.mock('@tauri-apps/plugin-http', () => ({
 }));
 
 vi.mock('@/app/opds/utils/opdsReq', () => ({
-  fetchWithAuth: vi.fn(),
-  needsProxy: vi.fn(() => false),
-  getProxiedURL: vi.fn((url: string) => url),
+  fetchOPDS: vi.fn(),
 }));
 
 // --- Copyparty-style feed fixtures -----------------------------------------
@@ -63,7 +61,7 @@ const feedXML = (
 const BASE = 'https://files.example.com/books/Kids/?opds';
 const RAMONA_URL = 'https://files.example.com/books/Kids/Ramona/?opds';
 
-// URL → XML served by the mocked fetchWithAuth; set per test.
+// URL → XML served by the mocked fetchOPDS; set per test.
 let feeds: Record<string, string>;
 
 const makeCatalog = (): OPDSCatalog => ({ id: 'cat-1', name: 'Kids', url: BASE });
@@ -78,7 +76,7 @@ const emptyState = (): OPDSSubscriptionState => ({
 beforeEach(() => {
   vi.clearAllMocks();
   feeds = {};
-  vi.mocked(fetchWithAuth).mockImplementation(async (url: string) => {
+  vi.mocked(fetchOPDS).mockImplementation(async (url: string) => {
     const xml = feeds[url];
     if (!xml) {
       return {
@@ -148,7 +146,7 @@ describe('checkFeedForNewItems directory crawl (#4272)', () => {
     await checkFeedForNewItems(makeCatalog(), emptyState());
 
     const allowedFor = (url: string) =>
-      vi.mocked(fetchWithAuth).mock.calls.find((call) => call[0] === url)?.[6];
+      vi.mocked(fetchOPDS).mock.calls.find((call) => call[0] === url)?.[6];
     expect(allowedFor(BASE)).toBe(true);
     expect(allowedFor(MIRROR_URL)).toBe(false);
   });
@@ -211,7 +209,7 @@ describe('checkFeedForNewItems directory crawl (#4272)', () => {
     const items = await checkFeedForNewItems(catalog, emptyState());
 
     expect(items.map((i) => i.entryId)).toEqual(['urn:uuid:new-1']);
-    const fetchedURLs = vi.mocked(fetchWithAuth).mock.calls.map((c) => c[0]);
+    const fetchedURLs = vi.mocked(fetchOPDS).mock.calls.map((c) => c[0]);
     expect(fetchedURLs).not.toContain(BY_AUTHOR_URL);
   });
 
@@ -235,7 +233,7 @@ describe('checkFeedForNewItems directory crawl (#4272)', () => {
     const items = await checkFeedForNewItems(catalog, emptyState());
 
     expect(items.map((i) => i.entryId)).toEqual(['urn:uuid:root-1']);
-    const fetchedURLs = vi.mocked(fetchWithAuth).mock.calls.map((c) => c[0]);
+    const fetchedURLs = vi.mocked(fetchOPDS).mock.calls.map((c) => c[0]);
     expect(fetchedURLs).not.toContain(BY_AUTHOR_URL);
   });
 
@@ -272,7 +270,7 @@ describe('checkFeedForNewItems directory crawl (#4272)', () => {
     feeds[BASE] = feedXML('Kids', rootBody);
 
     const items = await checkFeedForNewItems(makeCatalog(), emptyState());
-    expect(vi.mocked(fetchWithAuth).mock.calls.length).toBeLessThanOrEqual(MAX_FEEDS_PER_CRAWL);
+    expect(vi.mocked(fetchOPDS).mock.calls.length).toBeLessThanOrEqual(MAX_FEEDS_PER_CRAWL);
     // Root fetch consumes one slot from the budget.
     expect(items).toHaveLength(MAX_FEEDS_PER_CRAWL - 1);
   });
@@ -292,7 +290,7 @@ describe('checkFeedForNewItems directory crawl (#4272)', () => {
     const items = await checkFeedForNewItems(makeCatalog(), emptyState());
     expect(items.map((i) => i.entryId).sort()).toEqual(['urn:uuid:ramona-1', 'urn:uuid:rosie']);
     // Root fetched exactly once.
-    const rootFetches = vi.mocked(fetchWithAuth).mock.calls.filter((c) => c[0] === BASE);
+    const rootFetches = vi.mocked(fetchOPDS).mock.calls.filter((c) => c[0] === BASE);
     expect(rootFetches).toHaveLength(1);
   });
 

@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { CatalogSearch } from '@/app/opds/components/CatalogSearch';
-import { fetchWithAuth } from '@/app/opds/utils/opdsReq';
+import { fetchOPDS } from '@/app/opds/utils/opdsReq';
 import type { OPDSCatalog } from '@/types/opds';
 
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
@@ -10,7 +10,10 @@ vi.mock('@/services/environment', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/environment')>()),
   isWebAppPlatform: () => false,
 }));
-vi.mock('@/app/opds/utils/opdsReq', () => ({ fetchWithAuth: vi.fn() }));
+vi.mock('@/app/opds/utils/opdsReq', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/app/opds/utils/opdsReq')>()),
+  fetchOPDS: vi.fn(),
+}));
 
 const OPDS = 'application/atom+xml;profile=opds-catalog';
 const ACQ =
@@ -24,7 +27,7 @@ const book = (title: string, links = '') =>
 
 type Reply = { body: string; status?: number; url?: string };
 const replies = new Map<string, Reply | Promise<Reply>>();
-const requested = () => vi.mocked(fetchWithAuth).mock.calls.map(([url]) => url);
+const requested = () => vi.mocked(fetchOPDS).mock.calls.map(([url]) => url);
 
 const catalog = (id: string, extra: Partial<OPDSCatalog> = {}): OPDSCatalog => ({
   id,
@@ -62,8 +65,8 @@ beforeEach(() => {
   replies.clear();
   onOpen.mockClear();
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  vi.mocked(fetchWithAuth).mockReset();
-  vi.mocked(fetchWithAuth).mockImplementation(async (url) => {
+  vi.mocked(fetchOPDS).mockReset();
+  vi.mocked(fetchOPDS).mockImplementation(async (url: string) => {
     const {
       body,
       status = 200,
@@ -155,7 +158,7 @@ describe('CatalogSearch (#9251)', () => {
     await submit();
 
     expect(await screen.findByRole('button', { name: /Yotsuba 1/ })).toBeTruthy();
-    const sent = vi.mocked(fetchWithAuth).mock.calls.map((c) => [c[0], c[1], c[2], c[5]]);
+    const sent = vi.mocked(fetchOPDS).mock.calls.map((c) => [c[0], c[1], c[2], c[5]]);
     expect(sent).toEqual([
       ['https://a.example/opds', 'u', 'p', { 'X-Key': 'k' }],
       ['https://www.a.example/search?q=yotsuba', '', '', {}],

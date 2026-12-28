@@ -2,12 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { fetchMock } = vi.hoisted(() => ({ fetchMock: vi.fn() }));
 vi.mock('@/services/ai/utils/httpFetch', () => ({ getAIFetch: () => fetchMock }));
-vi.mock('@/utils/access', () => ({
-  getAccessToken: async () => 'token',
-  getSignedInToken: () => 'token',
-  isCustomTranslatorAllowed: () => true,
-  isSelfHosted: () => false,
-}));
 
 import { __clearContextCacheForTests } from '@/services/dictionaries/contextDictionary';
 import { contextProvider } from '@/services/dictionaries/providers/contextProvider';

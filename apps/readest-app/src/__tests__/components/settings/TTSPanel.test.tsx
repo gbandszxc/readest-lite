@@ -19,10 +19,6 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ token: state.token, user: state.user }),
-}));
-
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: state.push }),
 }));
@@ -300,9 +296,6 @@ describe('TTSPanel inline reading annotations', () => {
     expect(screen.queryByText('Skip Parenthetical Readings')).toBeNull();
   });
 });
-
-const encode = (part: object) => Buffer.from(JSON.stringify(part)).toString('base64url');
-const sessionToken = (claims: object) => `${encode({ alg: 'none' })}.${encode(claims)}.sig`;
 
 const getCustomServicesRow = () =>
   screen.getByText('Custom TTS Services').closest('button') as HTMLButtonElement;

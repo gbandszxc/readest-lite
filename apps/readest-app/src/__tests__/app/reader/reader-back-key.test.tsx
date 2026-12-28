@@ -37,7 +37,6 @@ vi.mock('@/hooks/useLibrary', () => ({ useLibrary: () => ({ libraryLoaded: true 
 vi.mock('@/hooks/useScreenWakeLock', () => ({ useScreenWakeLock: vi.fn() }));
 vi.mock('@/app/reader/hooks/useScreenBrightness', () => ({ useScreenBrightness: vi.fn() }));
 vi.mock('@/hooks/useTransferQueue', () => ({ useTransferManager: vi.fn() }));
-vi.mock('@/hooks/useReplicaPull', () => ({ useReplicaPull: vi.fn() }));
 vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: h.store(() => ({
     settings: { alwaysShowStatusBar: false, globalReadSettings: {} },

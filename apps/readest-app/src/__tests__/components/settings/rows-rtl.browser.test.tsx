@@ -14,13 +14,9 @@ vi.mock('@/context/EnvContext', () => {
   const env = { envConfig: {}, appService: { isDesktopApp: true } };
   return { useEnv: () => env };
 });
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string, o?: Record<string, unknown>) =>
     s.replace(/\{\{(\w+)\}\}/g, (_m, k) => String(o?.[k] ?? '')),
-}));
-vi.mock('@/hooks/useQuotaStats', () => ({
-  useQuotaStats: () => ({ userProfilePlan: 'free', customizationPurchased: false }),
 }));
 vi.mock('@/store/settingsStore', () => {
   const store = () => ({
@@ -38,7 +34,6 @@ vi.mock('@/services/environment', async (importOriginal) => ({
 vi.mock('@/app/opds/components/CatalogManager', () => ({ CatalogManager: () => null }));
 
 import '@/styles/globals.css';
-import Quota from '@/components/Quota';
 import IntegrationsPanel from '@/components/settings/IntegrationsPanel';
 import NumberInput from '@/components/settings/NumberInput';
 import NavigationRow from '@/components/settings/primitives/NavigationRow';
@@ -91,19 +86,5 @@ describe.each([
     );
     const align = getComputedStyle(screen.getByRole('textbox')).textAlign;
     expect(['end', start === 'right' ? 'left' : 'right']).toContain(align);
-  });
-
-  it('fills a quota bar from its start', async () => {
-    await renderIn(
-      dir,
-      <Quota
-        showProgress
-        quotas={[{ name: 'Storage', tooltip: '', used: 1, total: 4, unit: 'GB' }]}
-      />,
-    );
-    const bar = document.querySelector('.bg-green-500')!.getBoundingClientRect();
-    const track = document.querySelector('.bg-base-300')!.getBoundingClientRect();
-    expect(bar.width).toBeCloseTo(track.width / 4, 0);
-    expect(bar[start]).toBeCloseTo(track[start], 0);
   });
 });

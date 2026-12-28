@@ -45,14 +45,6 @@ vi.mock('@/hooks/useBackgroundTexture', () => ({
   useBackgroundTexture: () => ({ applyBackgroundTexture: vi.fn() }),
 }));
 vi.mock('@/hooks/useFileSelector', () => ({ useFileSelector: () => ({ selectFiles }) }));
-vi.mock('@/services/sync/replicaBinaryUpload', () => ({
-  queueReplicaBinaryUpload: vi.fn(),
-  queueReplicaBinaryDelete: vi.fn(),
-}));
-vi.mock('@/services/sync/replicaPublish', () => ({
-  publishReplicaUpsert: vi.fn(),
-  publishReplicaDelete: vi.fn(),
-}));
 vi.mock('@/components/settings/theme/ThemeEditor', () => ({ default: () => null }));
 vi.mock('@/components/settings/theme/ThemeModeSelector', () => ({ default: () => null }));
 vi.mock('@/components/settings/theme/ThemeColorSelector', () => ({ default: () => null }));

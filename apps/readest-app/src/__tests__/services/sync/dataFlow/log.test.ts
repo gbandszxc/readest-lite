@@ -25,16 +25,16 @@ describe('data flow log', () => {
   it('adds every entry to the totals for its connector and direction', () => {
     recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', count: 3 });
     recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', count: 2 });
-    recordFlow({ connector: 'kosync', direction: 'pull', kind: 'progress', count: 1 });
+    recordFlow({ connector: 'webdav', direction: 'pull', kind: 'progress', count: 1 });
 
     const state = readFlowState();
     expect(getConnectorTotals(state, 'readwise')).toEqual({ pulled: 0, pushed: 5 });
-    expect(getConnectorTotals(state, 'kosync')).toEqual({ pulled: 1, pushed: 0 });
+    expect(getConnectorTotals(state, 'webdav')).toEqual({ pulled: 1, pushed: 0 });
   });
 
   it('merges repeated page-turn pushes of one book into one log row', () => {
     const entry = {
-      connector: 'kosync',
+      connector: 'webdav',
       direction: 'push',
       kind: 'progress',
       count: 1,
@@ -50,7 +50,7 @@ describe('data flow log', () => {
   });
 
   it('starts a new row for a different book', () => {
-    const entry = { connector: 'kosync', direction: 'push', kind: 'progress', count: 1 } as const;
+    const entry = { connector: 'webdav', direction: 'push', kind: 'progress', count: 1 } as const;
     recordFlow({ ...entry, bookTitle: 'Dune' });
     recordFlow({ ...entry, bookTitle: 'Emma' });
 
@@ -58,7 +58,7 @@ describe('data flow log', () => {
   });
 
   it('starts a new row once the last one is old', () => {
-    const entry = { connector: 'kosync', direction: 'push', kind: 'progress', count: 1 } as const;
+    const entry = { connector: 'webdav', direction: 'push', kind: 'progress', count: 1 } as const;
     recordFlow(entry);
     vi.advanceTimersByTime(60 * 60 * 1000);
     recordFlow(entry);
@@ -67,36 +67,36 @@ describe('data flow log', () => {
   });
 
   it('keeps a sync that moved nothing out of the history but counts it as working', () => {
-    recordFlow({ connector: 'notion', direction: 'push', kind: 'notes', error: 'HTTP 500' });
+    recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', error: 'HTTP 500' });
     vi.advanceTimersByTime(1000);
-    recordFlow({ connector: 'notion', direction: 'push', kind: 'notes', count: 0 });
+    recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', count: 0 });
 
     const state = readFlowState();
     expect(state.entries).toHaveLength(1);
-    expect(getConnectorSyncStatus(state, 'notion').status).toBe('ok');
+    expect(getConnectorSyncStatus(state, 'readwise').status).toBe('ok');
   });
 
   it('reports the last failure until a later sync succeeds', () => {
-    const entry = { connector: 'hardcover', direction: 'push', kind: 'progress' } as const;
+    const entry = { connector: 'anilist', direction: 'push', kind: 'progress' } as const;
     recordFlow({ ...entry, count: 1 });
     vi.advanceTimersByTime(1000);
     recordFlow({ ...entry, error: 'Invalid token' });
 
-    const failed = getConnectorSyncStatus(readFlowState(), 'hardcover');
+    const failed = getConnectorSyncStatus(readFlowState(), 'anilist');
     expect(failed).toMatchObject({ status: 'failed', error: 'Invalid token' });
 
     vi.advanceTimersByTime(1000);
     recordFlow({ ...entry, count: 1 });
-    expect(getConnectorSyncStatus(readFlowState(), 'hardcover').status).toBe('ok');
+    expect(getConnectorSyncStatus(readFlowState(), 'anilist').status).toBe('ok');
   });
 
   it('does not let a working pull hide a push that keeps failing', () => {
-    const entry = { connector: 'kosync', kind: 'progress' } as const;
+    const entry = { connector: 'webdav', kind: 'progress' } as const;
     recordFlow({ ...entry, direction: 'push', error: 'HTTP 403' });
     vi.advanceTimersByTime(1000);
     recordFlow({ ...entry, direction: 'pull', count: 1 });
 
-    expect(getConnectorSyncStatus(readFlowState(), 'kosync')).toMatchObject({
+    expect(getConnectorSyncStatus(readFlowState(), 'webdav')).toMatchObject({
       status: 'failed',
       error: 'HTTP 403',
     });
@@ -104,14 +104,14 @@ describe('data flow log', () => {
 
   it('does not count a failed sync as moved data', () => {
     recordFlow({
-      connector: 'kosync',
+      connector: 'webdav',
       direction: 'push',
       kind: 'progress',
       count: 1,
       error: 'HTTP 502',
     });
 
-    expect(getConnectorTotals(readFlowState(), 'kosync').pushed).toBe(0);
+    expect(getConnectorTotals(readFlowState(), 'webdav').pushed).toBe(0);
     expect(readFlowState().entries[0]).toMatchObject({ error: 'HTTP 502' });
   });
 
@@ -137,48 +137,48 @@ describe('data flow log', () => {
   });
 
   it('stores connection checks apart from sync results', () => {
-    recordConnectionCheck('kosync', { ok: false, message: 'Invalid credentials.' });
+    recordConnectionCheck('webdav', { ok: false, message: 'Invalid credentials.' });
 
     const state = readFlowState();
-    expect(state.checks.kosync).toMatchObject({ ok: false, at: Date.now() });
-    expect(getConnectorSyncStatus(state, 'kosync').status).toBe('idle');
+    expect(state.checks.webdav).toMatchObject({ ok: false, at: Date.now() });
+    expect(getConnectorSyncStatus(state, 'webdav').status).toBe('idle');
   });
 
   it('needs attention when either the check or the last sync failed', () => {
-    const entry = { connector: 'kosync', direction: 'push', kind: 'progress' } as const;
-    recordConnectionCheck('kosync', { ok: true });
-    expect(getConnectorHealth(readFlowState(), 'kosync')).toBe('ok');
+    const entry = { connector: 'webdav', direction: 'push', kind: 'progress' } as const;
+    recordConnectionCheck('webdav', { ok: true });
+    expect(getConnectorHealth(readFlowState(), 'webdav')).toBe('ok');
 
     recordFlow({ ...entry, error: 'HTTP 403' });
-    expect(getConnectorHealth(readFlowState(), 'kosync')).toBe('failed');
+    expect(getConnectorHealth(readFlowState(), 'webdav')).toBe('failed');
 
     vi.advanceTimersByTime(1000);
     recordFlow({ ...entry, count: 1 });
-    recordConnectionCheck('kosync', { ok: false, message: 'Offline' });
-    expect(getConnectorHealth(readFlowState(), 'kosync')).toBe('failed');
+    recordConnectionCheck('webdav', { ok: false, message: 'Offline' });
+    expect(getConnectorHealth(readFlowState(), 'webdav')).toBe('failed');
   });
 
   it('blames only the direction that failed', () => {
-    const entry = { connector: 'kosync', kind: 'progress' } as const;
-    recordConnectionCheck('kosync', { ok: true });
+    const entry = { connector: 'webdav', kind: 'progress' } as const;
+    recordConnectionCheck('webdav', { ok: true });
     recordFlow({ ...entry, direction: 'pull', count: 1 });
     recordFlow({ ...entry, direction: 'push', error: 'HTTP 500' });
 
     const state = readFlowState();
-    expect(getConnectorHealth(state, 'kosync', 'push')).toBe('failed');
-    expect(getConnectorHealth(state, 'kosync', 'pull')).toBe('ok');
-    expect(getConnectorHealth(state, 'kosync')).toBe('failed');
+    expect(getConnectorHealth(state, 'webdav', 'push')).toBe('failed');
+    expect(getConnectorHealth(state, 'webdav', 'pull')).toBe('ok');
+    expect(getConnectorHealth(state, 'webdav')).toBe('failed');
   });
 
   it('blames both directions when the connection check fails', () => {
-    recordConnectionCheck('kosync', { ok: false, message: 'Offline' });
+    recordConnectionCheck('webdav', { ok: false, message: 'Offline' });
 
-    expect(getConnectorHealth(readFlowState(), 'kosync', 'pull')).toBe('failed');
-    expect(getConnectorHealth(readFlowState(), 'kosync', 'push')).toBe('failed');
+    expect(getConnectorHealth(readFlowState(), 'webdav', 'pull')).toBe('failed');
+    expect(getConnectorHealth(readFlowState(), 'webdav', 'push')).toBe('failed');
   });
 
   it('says unknown before anything has been tried', () => {
-    expect(getConnectorHealth(readFlowState(), 'kosync')).toBe('unknown');
+    expect(getConnectorHealth(readFlowState(), 'webdav')).toBe('unknown');
   });
 
   it('notifies subscribers and returns the same snapshot until something changes', () => {
@@ -241,14 +241,14 @@ describe('data flow log', () => {
   });
 
   describe('recordExchange', () => {
-    const notes = { connector: 'grimmory', kind: 'notes', bookTitle: 'Dune' } as const;
+    const notes = { connector: 'webdav', kind: 'notes', bookTitle: 'Dune' } as const;
 
     it('records what went each way', () => {
       recordExchange(notes, { pushed: 2, pulled: 1 });
 
       const { totals } = readFlowState();
-      expect(totals['grimmory:push:notes']?.count).toBe(2);
-      expect(totals['grimmory:pull:notes']?.count).toBe(1);
+      expect(totals['webdav:push:notes']?.count).toBe(2);
+      expect(totals['webdav:pull:notes']?.count).toBe(1);
     });
 
     it('records nothing for a book the server does not have, as no exchange ran', () => {
@@ -260,17 +260,17 @@ describe('data flow log', () => {
     it('keeps what moved before a later phase found the book unmatched', () => {
       recordExchange(notes, { pushed: 2, pulled: 0, unmatched: true });
 
-      expect(readFlowState().totals['grimmory:push:notes']?.count).toBe(2);
+      expect(readFlowState().totals['webdav:push:notes']?.count).toBe(2);
     });
 
     it('keeps what moved before a failure and flags both sides', () => {
       recordExchange(notes, { pushed: 2, pulled: 1 }, 'HTTP 503');
 
       const state = readFlowState();
-      expect(state.totals['grimmory:push:notes']?.count).toBe(2);
-      expect(state.totals['grimmory:pull:notes']?.count).toBe(1);
-      expect(getConnectorSyncStatus(state, 'grimmory', 'push').status).toBe('failed');
-      expect(getConnectorSyncStatus(state, 'grimmory', 'pull').status).toBe('failed');
+      expect(state.totals['webdav:push:notes']?.count).toBe(2);
+      expect(state.totals['webdav:pull:notes']?.count).toBe(1);
+      expect(getConnectorSyncStatus(state, 'webdav', 'push').status).toBe('failed');
+      expect(getConnectorSyncStatus(state, 'webdav', 'pull').status).toBe('failed');
     });
   });
 });

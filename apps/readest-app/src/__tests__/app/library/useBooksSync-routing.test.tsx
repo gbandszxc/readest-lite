@@ -54,21 +54,12 @@ const runFileLibrarySyncPass = vi.hoisted(() =>
   ),
 );
 
-const auth = vi.hoisted(() => ({ user: { id: 'user-1' } }));
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => auth,
-}));
-
-// One object, as EnvContext memoizes it (and AuthContext its user): a fresh
+// One object, as EnvContext memoizes it: a fresh
 // one per render would make pullLibrary a new callback each render and re-run
 // the mount pull.
 const env = vi.hoisted(() => ({ envConfig: {} }));
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: env.envConfig, appService }),
-}));
-
-vi.mock('@/context/SyncContext', () => ({
-  useSyncContext: () => ({ syncClient: {} }),
 }));
 
 // Stable, as the real hook's useCallback is.
@@ -84,10 +75,6 @@ const translate = vi.hoisted(
 );
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => translate,
-}));
-
-vi.mock('@/hooks/useSync', () => ({
-  useSync: () => syncState,
 }));
 
 vi.mock('@/services/sync/cloudSyncProvider', () => ({

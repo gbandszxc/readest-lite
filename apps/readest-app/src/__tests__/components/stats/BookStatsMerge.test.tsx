@@ -35,14 +35,6 @@ vi.mock('@/hooks/useTranslation', () => ({
     p ? s.replace(/\{\{(\w+)\}\}/g, (_m, k: string) => String(p[k] ?? '')) : s,
 }));
 vi.mock('@/services/statistics/statisticsDb', () => ({ StatisticsDb: db }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: sync.user }) }));
-vi.mock('@/services/sync/syncCategories', () => ({ isSyncCategoryEnabled: () => true }));
-vi.mock('@/services/statistics/statsSync', () => ({
-  pullStats: sync.pullStats,
-  deleteBookStats: sync.deleteBookStats,
-  mergeBookStats: sync.mergeBookStats,
-}));
-vi.mock('@/libs/sync', () => ({ SyncClient: class SyncClient {} }));
 vi.mock('@/helpers/settings', () => ({ saveSysSettings: vi.fn() }));
 
 // Each test drives the whole Reading Statistics dialog: its charts, the list

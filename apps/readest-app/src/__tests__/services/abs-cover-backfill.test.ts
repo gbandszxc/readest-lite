@@ -12,14 +12,7 @@ import type { Book } from '@/types/book';
 import type { AppService } from '@/types/system';
 import type { SystemSettings } from '@/types/settings';
 
-// absServerStore publishes replica upserts/deletes from its mutators; state
-// here is seeded via setState, but the module imports replicaPublish at load.
-vi.mock('@/services/sync/replicaPublish', () => ({
-  publishReplicaUpsert: vi.fn(),
-  publishReplicaDelete: vi.fn(),
-}));
-
-vi.mock('@/libs/storage', () => ({
+vi.mock('@/utils/download', () => ({
   downloadFile: vi.fn(),
 }));
 
@@ -33,7 +26,7 @@ const client = vi.hoisted(() => ({
 
 vi.mock('@/services/audiobookshelf/createClient', () => ({ createAbsClient: () => client }));
 
-import { downloadFile } from '@/libs/storage';
+import { downloadFile } from '@/utils/download';
 
 const mockedDownloadFile = vi.mocked(downloadFile);
 

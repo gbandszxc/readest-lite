@@ -35,10 +35,6 @@ vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string) => s,
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ token: state.token, user: state.user }),
-}));
-
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: state.push }),
 }));

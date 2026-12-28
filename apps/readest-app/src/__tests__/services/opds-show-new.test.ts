@@ -11,13 +11,11 @@ vi.mock('@/services/environment', () => ({
 
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: vi.fn() }));
 
-vi.mock('@/libs/storage', () => ({ downloadFile: vi.fn().mockResolvedValue({}) }));
+vi.mock('@/utils/download', () => ({ downloadFile: vi.fn().mockResolvedValue({}) }));
 
 vi.mock('@/app/opds/utils/opdsReq', () => ({
-  fetchWithAuth: vi.fn(),
+  fetchOPDS: vi.fn(),
   probeAuth: vi.fn().mockResolvedValue(null),
-  needsProxy: vi.fn(() => false),
-  getProxiedURL: vi.fn((url: string) => url),
   probeFilename: vi.fn().mockResolvedValue(''),
 }));
 
@@ -32,8 +30,8 @@ vi.mock('@/services/opds/types', async (importOriginal) => ({
   MAX_KNOWN_ENTRIES: 20,
 }));
 
-import { fetchWithAuth } from '@/app/opds/utils/opdsReq';
-import { downloadFile } from '@/libs/storage';
+import { fetchOPDS } from '@/app/opds/utils/opdsReq';
+import { downloadFile } from '@/utils/download';
 import {
   forgetSeenEntries,
   loadSubscriptionState,
@@ -90,7 +88,7 @@ beforeEach(() => {
     resolveFilePath: async (path: string) => `/cache/${path}`,
     importBook: async () => ({ hash: `hash-${++imported}`, title: 'Harbour Stories' }),
   } as unknown as AppService;
-  vi.mocked(fetchWithAuth).mockImplementation(async (url: string) => {
+  vi.mocked(fetchOPDS).mockImplementation(async (url: string) => {
     const xml = feeds[url];
     return {
       ok: !!xml,

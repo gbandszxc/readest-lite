@@ -2,20 +2,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   lookupInContext: vi.fn(),
-  premium: true,
-  token: 'token' as string | null,
-  selfHosted: false,
 }));
 
 vi.mock('@/services/dictionaries/contextDictionary', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/dictionaries/contextDictionary')>()),
   lookupInContext: mocks.lookupInContext,
-}));
-vi.mock('@/utils/access', () => ({
-  getAccessToken: async () => mocks.token,
-  getSignedInToken: () => mocks.token,
-  isCustomTranslatorAllowed: () => mocks.premium,
-  isSelfHosted: () => mocks.selfHosted,
 }));
 
 import {
@@ -72,51 +63,19 @@ const setTranslators = (translators: CustomTranslator[], contextTranslatorId?: s
 describe('context dictionary provider', () => {
   beforeEach(() => {
     mocks.lookupInContext.mockReset();
-    mocks.premium = true;
-    mocks.token = 'token';
-    mocks.selfHosted = false;
   });
 
-  // Each lookup is a call from the reader's week; the feature is the model.
-  it.each([
-    [
-      'without an OpenAI-compatible translator',
-      () => setTranslators([{ ...llm('deepl'), type: 'deepl' }, llm('off', { disabled: true })]),
-    ],
-    [
-      'without premium',
-      () => {
-        mocks.premium = false;
-        setTranslators([llm('a')]);
-      },
-    ],
-  ])("asks Readest Cloud's AI %s", async (_name, arrange) => {
-    arrange();
-    mocks.lookupInContext.mockResolvedValue(entry);
-    expect(await lookup()).toMatchObject({ ok: true, sourceLabel: 'Readest Cloud' });
-    const [translator] = mocks.lookupInContext.mock.calls[0]!;
-    expect(translator).toMatchObject({ id: 'readest-cloud', apiKey: 'token', model: 'dictionary' });
-    expect(translator.baseUrl).toMatch(/\/api\/ai$/);
-  });
-
-  it.each([
-    ['signed out', () => (mocks.token = null)],
-    ['on a self-hosted server without a translator', () => (mocks.selfHosted = true)],
-  ])('is unsupported %s', async (_name, arrange) => {
-    arrange();
-    setTranslators([]);
+  it('is unsupported without an OpenAI-compatible translator', async () => {
+    setTranslators([{ ...llm('deepl'), type: 'deepl' }, llm('off', { disabled: true })]);
     expect(await lookup()).toEqual({ ok: false, reason: 'unsupported' });
     expect(mocks.lookupInContext).not.toHaveBeenCalled();
   });
 
-  it("says when the week's calls are used up", async () => {
-    setTranslators([]);
-    mocks.lookupInContext.mockRejectedValue(
-      Object.assign(new Error('Payment Required'), { statusCode: 402 }),
-    );
-    const container = document.createElement('div');
-    expect((await lookup(container)).ok).toBe(true);
-    expect(container.textContent).toBe("You have used this week's AI credits.");
+  it('uses a configured LLM with no account or premium gate', async () => {
+    setTranslators([llm('a')]);
+    mocks.lookupInContext.mockResolvedValue(entry);
+    expect(await lookup()).toMatchObject({ ok: true, sourceLabel: 'LLM a' });
+    expect(mocks.lookupInContext.mock.calls[0]![0].id).toBe('a');
   });
 
   it("keeps the reader's own AI's 402 as it is", async () => {
@@ -312,9 +271,6 @@ describe('the AI service of each feature', () => {
   ];
 
   beforeEach(() => {
-    mocks.premium = true;
-    mocks.token = 'token';
-    mocks.selfHosted = false;
     useCustomTranslatorStore.setState({
       translators: [llm('a'), llm('b'), llm('off', { disabled: true })],
       loaded: true,
@@ -332,55 +288,39 @@ describe('the AI service of each feature', () => {
     expect(await asked()).toEqual(['b', 'b']);
   });
 
-  it.each([
-    [undefined, undefined, 'a'],
-    ['b', undefined, 'b'],
-    ['b', 'a', 'a'],
-    ['readest-cloud', 'off', 'readest-cloud'],
-  ])("leaves X-Ray on its service when the dictionary's changes from %j (X-Ray's: %j)", async (context, xray, kept) => {
-    choose(context, xray);
-    for (const id of ['readest-cloud', 'b', 'a']) {
-      chooseContextService(id);
-      expect(await asked()).toEqual([id, kept]);
-    }
+  it("leaves X-Ray on its service when the dictionary's changes", async () => {
+    choose('b', undefined);
+    expect(await asked()).toEqual(['b', 'b']);
+
+    chooseContextService('a');
+    expect(await asked()).toEqual(['a', 'b']);
+
+    chooseContextService('b');
+    expect(await asked()).toEqual(['b', 'b']);
+  });
+
+  it('keeps an explicit X-Ray choice when the dictionary changes', async () => {
+    choose('b', 'a');
+    expect(await asked()).toEqual(['b', 'a']);
+    chooseContextService('b');
+    expect(await asked()).toEqual(['b', 'a']);
+    chooseContextService('a');
+    expect(await asked()).toEqual(['a', 'a']);
+  });
+
+  it('falls back to the first configured LLM when chosen services are gone or disabled', async () => {
+    choose('gone', 'off');
+    expect(await asked()).toEqual(['a', 'a']);
   });
 
   it('asks a different one for X-Ray once chosen', async () => {
     choose('b', 'a');
     expect(await asked()).toEqual(['b', 'a']);
+    choose('a', 'b');
+    expect(await asked()).toEqual(['a', 'b']);
   });
 
-  it("asks Readest Cloud's AI where a reader with services of their own chose it", async () => {
-    choose('readest-cloud');
-    expect(await asked()).toEqual(['readest-cloud', 'readest-cloud']);
-    choose('readest-cloud', 'b');
-    expect(await asked()).toEqual(['readest-cloud', 'b']);
-    choose('b', 'readest-cloud');
-    expect(await asked()).toEqual(['b', 'readest-cloud']);
-  });
-
-  it("never asks another service while Readest Cloud's is chosen and signed out", async () => {
-    choose('readest-cloud');
-    mocks.token = null;
-    mocks.premium = false;
-    expect(await asked()).toEqual([undefined, undefined]);
-  });
-
-  it("asks the reader's own on a self-hosted server, which has no Readest Cloud AI", async () => {
-    choose('readest-cloud', 'readest-cloud');
-    mocks.selfHosted = true;
-    expect(getAIServices('token').map((s) => s.id)).toEqual(['a', 'b']);
-    expect(await asked()).toEqual(['a', 'a']);
-  });
-
-  it("offers Readest Cloud's AI first, and the reader's own with premium", () => {
-    expect(getAIServices('token').map((s) => s.name)).toEqual([
-      'Readest Cloud AI',
-      'LLM a',
-      'LLM b',
-    ]);
-    mocks.premium = false;
-    expect(getAIServices('token').map((s) => s.id)).toEqual(['readest-cloud']);
-    expect(getAIServices(null)).toEqual([]);
+  it("offers only the reader's own configured LLMs with no account or plan gate", () => {
+    expect(getAIServices().map((s) => s.id)).toEqual(['a', 'b']);
   });
 });

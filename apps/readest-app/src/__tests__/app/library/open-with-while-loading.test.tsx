@@ -51,7 +51,6 @@ vi.mock('@/services/environment', async (importOriginal) => ({
   isWebAppPlatform: () => false,
 }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => h.env }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => h.auth }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => h.translate }));
 vi.mock('@/hooks/useAppRouter', () => ({ useAppRouter: () => h.router }));
 vi.mock('@/utils/window', () => ({
@@ -68,7 +67,6 @@ vi.mock('@/services/ingestService', () => ({
 vi.mock('@/app/library/hooks/useBooksSync', () => ({ useBooksSync: () => h.booksSync }));
 
 // The rest of the page has no part in this.
-vi.mock('@/hooks/useReplicaPull', () => ({ useReplicaPull: () => {} }));
 vi.mock('@/hooks/useCustomFonts', () => ({ useCustomFonts: () => {} }));
 vi.mock('@/hooks/useTheme', () => ({ useTheme: () => {} }));
 vi.mock('@/hooks/useUICSS', () => ({ useUICSS: () => {} }));
@@ -78,13 +76,8 @@ vi.mock('@/hooks/useBackgroundTexture', () => ({
 vi.mock('@/hooks/useAppUrlIngress', () => ({ useAppUrlIngress: () => {} }));
 vi.mock('@/hooks/useOpenLaunchLinks', () => ({ useOpenLaunchLinks: () => {} }));
 vi.mock('@/hooks/useHomeScreenWidgets', () => ({ useHomeScreenWidgets: () => {} }));
-vi.mock('@/hooks/useOpenShareLink', () => ({ useOpenShareLink: () => {} }));
-vi.mock('@/hooks/useOpenDeviceLink', () => ({ useOpenDeviceLink: () => {} }));
-vi.mock('@/hooks/useClipUrlIngress', () => ({ useClipUrlIngress: () => {} }));
-vi.mock('@/hooks/useWebBrowserDownloads', () => ({ useWebBrowserDownloads: () => {} }));
 vi.mock('@/hooks/useTransferQueue', () => ({ useTransferManager: () => {} }));
 vi.mock('@/hooks/useKeepOffline', () => ({ useKeepOffline: () => {} }));
-vi.mock('@/hooks/useInboxDrainer', () => ({ useInboxDrainer: () => {} }));
 vi.mock('@/hooks/useShortcuts', () => ({ default: () => {} }));
 vi.mock('@/app/library/hooks/useLibraryGamepad', () => ({ useLibraryGamepad: () => {} }));
 vi.mock('@/app/library/hooks/useLibraryRefresh', () => ({ useLibraryRefresh: () => {} }));
@@ -121,7 +114,6 @@ vi.mock('@/components/stats/ReadingStatsDialog', none);
 vi.mock('@/components/vocabulary/VocabularyDialog', () => ({ VocabularyDialog: () => null }));
 vi.mock('@/components/KeyboardShortcutsHelp', () => ({ KeyboardShortcutsHelp: () => null }));
 vi.mock('@/components/localsend/LocalSendManager', none);
-vi.mock('@/components/ClipSignInAlert', none);
 
 const { default: LibraryPage } = await import('@/app/library/page');
 const { useLibraryStore } = await import('@/store/libraryStore');

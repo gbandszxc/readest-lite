@@ -59,7 +59,7 @@ vi.mock('@/services/audiobookshelf/client', async (importOriginal) => ({
 const { default: ReadwiseForm } = await import('@/components/settings/integrations/ReadwiseForm');
 const { default: WebDAVForm } = await import('@/components/settings/integrations/WebDAVForm');
 const { default: ABSForm } = await import('@/components/settings/integrations/ABSForm');
-const { BoxedList, SettingsRow, SettingsSelect, SettingsSwitchRow } = await import(
+const { BoxedList, SettingsRow, SettingsSwitchRow } = await import(
   '@/components/settings/primitives'
 );
 

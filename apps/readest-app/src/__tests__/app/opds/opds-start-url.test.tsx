@@ -15,7 +15,6 @@ const appService = { hasRoundedWindow: false };
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService, envConfig: { getAppService: async () => appService } }),
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (s: string) => s }));
 vi.mock('@/hooks/useTheme', () => ({ useTheme: () => {} }));
 vi.mock('@/hooks/useTransferQueue', () => ({
@@ -34,7 +33,7 @@ vi.mock('@/app/opds/components/Navigation', () => ({
 }));
 vi.mock('@/app/opds/utils/opdsReq', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/app/opds/utils/opdsReq')>()),
-  fetchWithAuth: vi.fn(async (url: string) => {
+  fetchOPDS: vi.fn(async (url: string) => {
     const res = new Response(
       '<feed xmlns="http://www.w3.org/2005/Atom"><title>Feed</title><id>urn:feed</id></feed>',
     );
@@ -44,7 +43,7 @@ vi.mock('@/app/opds/utils/opdsReq', async (importOriginal) => ({
 }));
 
 const { default: BrowserPage } = await import('@/app/opds/page');
-const { fetchWithAuth } = await import('@/app/opds/utils/opdsReq');
+const { fetchOPDS } = await import('@/app/opds/utils/opdsReq');
 const { useLibraryStore } = await import('@/store/libraryStore');
 const { useSettingsStore } = await import('@/store/settingsStore');
 
@@ -58,6 +57,6 @@ it('goes Home to the start of the saved catalog from a search result (#9251)', a
   await screen.findByText('feed loaded');
 
   fireEvent.click(screen.getByRole('button', { name: 'Home' }));
-  await waitFor(() => expect(fetchWithAuth).toHaveBeenCalledTimes(2));
-  expect(vi.mocked(fetchWithAuth).mock.calls.map(([url]) => url)).toEqual([RESULT, HOME]);
+  await waitFor(() => expect(fetchOPDS).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(fetchOPDS).mock.calls.map(([url]) => url)).toEqual([RESULT, HOME]);
 });

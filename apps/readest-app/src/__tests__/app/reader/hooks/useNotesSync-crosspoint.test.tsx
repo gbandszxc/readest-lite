@@ -54,19 +54,6 @@ const h = vi.hoisted(() => {
   };
 });
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'u1' } }),
-}));
-
-vi.mock('@/hooks/useSync', () => ({
-  useSync: () => ({
-    syncedNotes: h.state.syncedNotes,
-    syncNotes: h.syncNotesMock,
-    lastSyncedAtNotes: 2000,
-    useSyncInited: h.state.syncInited,
-  }),
-}));
-
 vi.mock('@/store/bookDataStore', () => ({
   ...bookDataStoreHooks(
     h.makeStore({

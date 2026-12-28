@@ -12,10 +12,6 @@ vi.mock('@/context/EnvContext', () => ({
   }),
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ user: null }),
-}));
-
 const theme = vi.hoisted(() => ({ isDarkMode: false }));
 vi.mock('@/store/themeStore', () => ({
   useThemeStore: Object.assign(() => ({ ...theme }), { getState: () => theme }),
@@ -2587,7 +2583,7 @@ describe('useTTSControl handleHighlightMark cross-section navigation', () => {
         });
 
         const readOnTo = async (index: number) => {
-          const onSectionChange = vi.mocked(TTSController).mock.calls.at(-1)![4] as (
+          const onSectionChange = vi.mocked(TTSController).mock.calls.at(-1)![3] as (
             index: number,
           ) => Promise<void>;
           await act(async () => {
@@ -3079,7 +3075,7 @@ describe('useTTSControl handleHighlightMark cross-section navigation', () => {
         };
 
         const toNextSection = async () => {
-          const onSectionChange = vi.mocked(TTSController).mock.calls.at(-1)![4] as (
+          const onSectionChange = vi.mocked(TTSController).mock.calls.at(-1)![3] as (
             index: number,
           ) => Promise<void>;
           await act(async () => {
@@ -3239,7 +3235,7 @@ describe('useTTSControl handleHighlightMark cross-section navigation', () => {
 
     it('does not move the view to the next section the voice starts', async () => {
       await setupAndCaptureHighlightHandler();
-      const onSectionChange = vi.mocked(TTSController).mock.calls.at(-1)![4] as (
+      const onSectionChange = vi.mocked(TTSController).mock.calls.at(-1)![3] as (
         index: number,
       ) => Promise<void>;
       mockView.renderer.goTo.mockClear();

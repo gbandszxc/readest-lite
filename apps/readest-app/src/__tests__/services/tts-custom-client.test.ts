@@ -32,10 +32,7 @@ fetchMock.mockImplementation(async (url: string) => {
 describe('BufferedTTSClient over custom TTS services', () => {
   it("offers each service's voices for the book language, and its multilingual ones", async () => {
     const services = [service('a'), service('b')];
-    const provider = new OpenAICompatibleSpeechProvider(
-      () => services,
-      async () => true,
-    );
+    const provider = new OpenAICompatibleSpeechProvider(() => services);
     const store = { get: async () => null, put: async () => {} };
     const client = new BufferedTTSClient(new CachingProvider(provider, store));
     expect(await client.init()).toBe(true);
@@ -59,20 +56,14 @@ describe('BufferedTTSClient over custom TTS services', () => {
 
   it('falls back to a voice of any service that reads the book language', async () => {
     // Service b lists first but has no German voice; service a's read any language.
-    const provider = new OpenAICompatibleSpeechProvider(
-      () => [service('b'), service('a')],
-      async () => true,
-    );
+    const provider = new OpenAICompatibleSpeechProvider(() => [service('b'), service('a')]);
     const client = new BufferedTTSClient(provider);
     await client.init();
     expect(await client.getVoiceIdFromLang('de')).toBe('a:nova');
   });
 
   it('reads every language with the chosen multilingual voice', async () => {
-    const provider = new OpenAICompatibleSpeechProvider(
-      () => [service('a'), service('b')],
-      async () => true,
-    );
+    const provider = new OpenAICompatibleSpeechProvider(() => [service('a'), service('b')]);
     const client = new BufferedTTSClient(provider);
     await client.init();
     const onyx = (await client.getAllVoices()).find((v) => v.id === 'a:onyx')!;
@@ -89,10 +80,9 @@ describe('BufferedTTSClient over custom TTS services', () => {
     const chosen = async (response: () => Response) => {
       localStorage.clear();
       fetchMock.mockImplementationOnce(async () => response());
-      const provider = new OpenAICompatibleSpeechProvider(
-        () => [{ ...service('el'), baseUrl: 'https://api.elevenlabs.io/v1', apiKey: 'key' }],
-        async () => true,
-      );
+      const provider = new OpenAICompatibleSpeechProvider(() => [
+        { ...service('el'), baseUrl: 'https://api.elevenlabs.io/v1', apiKey: 'key' },
+      ]);
       const store = { get: async () => null, put: async () => {} };
       const client = new BufferedTTSClient(new CachingProvider(provider, store));
       await client.init();
@@ -110,10 +100,7 @@ describe('BufferedTTSClient over custom TTS services', () => {
   });
 
   it('sends the text as the book shows it, not escaped for SSML', async () => {
-    const provider = new OpenAICompatibleSpeechProvider(
-      () => [service('a')],
-      async () => true,
-    );
+    const provider = new OpenAICompatibleSpeechProvider(() => [service('a')]);
     const client = new BufferedTTSClient(provider);
     await client.init();
     fetchMock.mockClear();
@@ -126,13 +113,10 @@ describe('BufferedTTSClient over custom TTS services', () => {
     expect(JSON.parse(init.body).input).toBe('Tom & Jerry ran back to the <old> camp.');
   });
 
-  it('is unavailable without premium', async () => {
-    const provider = new OpenAICompatibleSpeechProvider(
-      () => [service('a')],
-      async () => false,
-    );
+  it('is available with no account or premium plan', async () => {
+    const provider = new OpenAICompatibleSpeechProvider(() => [service('a')]);
     const client = new BufferedTTSClient(provider);
-    expect(await client.init()).toBe(false);
-    expect((await client.getVoices('en'))[0]!.disabled).toBe(true);
+    expect(await client.init()).toBe(true);
+    expect((await client.getVoices('en'))[0]!.disabled).toBe(false);
   });
 });

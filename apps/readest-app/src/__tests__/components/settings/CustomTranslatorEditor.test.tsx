@@ -8,12 +8,6 @@ vi.mock('@/context/EnvContext', () => {
   const env = { envConfig: {} };
   return { useEnv: () => env };
 });
-vi.mock('@/utils/access', () => ({
-  getSignedInToken: () => null,
-  getAccessToken: async () => null,
-  isCustomTranslatorAllowed: () => true,
-  isSelfHosted: () => access.selfHosted,
-}));
 
 import CustomTranslatorEditor from '@/components/settings/CustomTranslatorEditor';
 import {

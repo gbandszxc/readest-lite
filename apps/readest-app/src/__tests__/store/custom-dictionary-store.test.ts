@@ -1,24 +1,13 @@
 // @vitest-environment node
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
-vi.mock('@/services/sync/replicaPublish', () => ({
-  publishReplicaDelete: vi.fn(),
-  publishReplicaUpsert: vi.fn(),
-}));
-
-vi.mock('@/services/sync/replicaBinaryUpload', () => ({ queueReplicaBinaryDelete: vi.fn() }));
-
 import { useCustomDictionaryStore, findDictionaryByContentId } from '@/store/customDictionaryStore';
-import { queueReplicaBinaryDelete } from '@/services/sync/replicaBinaryUpload';
-import { enableReplicaAutoPersist } from '@/services/sync/replicaPersist';
 import { BUILTIN_WEB_SEARCH_IDS } from '@/services/dictionaries/types';
-import { publishReplicaUpsert } from '@/services/sync/replicaPublish';
 import { useSettingsStore } from '@/store/settingsStore';
 import type { EnvConfigType } from '@/services/environment';
 import type { ImportedDictionary } from '@/services/dictionaries/types';
 
 const ZERO = (s: string) => s.startsWith('web:builtin:');
-const mockPublishReplicaUpsert = vi.mocked(publishReplicaUpsert);
 
 describe('customDictionaryStore — web search CRUD', () => {
   beforeEach(() => {
@@ -215,65 +204,8 @@ describe('customDictionaryStore — web search CRUD', () => {
     expect(() => updateDictionary('mdict:nope', { name: 'X' })).not.toThrow();
   });
 
-  describe('replica auto-persist', () => {
-    const baseDict = (overrides: Partial<ImportedDictionary> = {}): ImportedDictionary => ({
-      id: 'remote-bundle-1',
-      contentId: 'content-hash-1',
-      kind: 'mdict',
-      name: 'Remote Webster',
-      bundleDir: 'remote-bundle-1',
-      files: { mdx: 'webster.mdx' },
-      addedAt: 1,
-      unavailable: true,
-      ...overrides,
-    });
-
-    const setupSpyEnv = () => {
-      // saveCustomDictionaries calls setSettings + saveSettings on the
-      // settings store. Spy both to assert the chain fires.
-      const setSettings = vi.spyOn(useSettingsStore.getState(), 'setSettings');
-      const saveSettings = vi
-        .spyOn(useSettingsStore.getState(), 'saveSettings')
-        .mockResolvedValue(undefined);
-      const fakeEnv = { name: 'test-env' } as unknown as EnvConfigType;
-      enableReplicaAutoPersist(fakeEnv);
-      return { setSettings, saveSettings, fakeEnv };
-    };
-
-    it('applyRemoteDictionary persists state via saveCustomDictionaries when env is registered', async () => {
-      const { setSettings, saveSettings, fakeEnv } = setupSpyEnv();
-      useCustomDictionaryStore.getState().applyRemoteDictionary(baseDict());
-
-      // setSettings runs synchronously inside saveCustomDictionaries; the
-      // microtask queue flush makes the fire-and-forget save observable.
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(setSettings).toHaveBeenCalled();
-      expect(saveSettings).toHaveBeenCalledWith(fakeEnv, expect.any(Object));
-      const persisted = setSettings.mock.calls.at(-1)![0];
-      expect(persisted.customDictionaries?.some((d) => d.id === 'remote-bundle-1')).toBe(true);
-    });
-
-    it('softDeleteByContentId persists state via saveCustomDictionaries when env is registered', async () => {
-      const { saveSettings } = setupSpyEnv();
-      // Seed an alive dict to be tombstoned.
-      useCustomDictionaryStore.getState().applyRemoteDictionary(baseDict());
-      saveSettings.mockClear();
-
-      useCustomDictionaryStore.getState().softDeleteByContentId('content-hash-1');
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(saveSettings).toHaveBeenCalledOnce();
-    });
-
-    it('softDeleteByContentId scrubs stale providerOrder/providerEnabled when local dict is already deletedAt', async () => {
-      // Reproduces the field-asymmetry bug from real-world data: a remote
-      // tombstone arrives, but our local dict is already soft-deleted from
-      // a prior session. Without this fix the function bails before
-      // touching providerOrder/providerEnabled, leaving stale entries
-      // that get republished with a fresh HLC and overwrite the cleaned
-      // server state.
-      setupSpyEnv();
+  describe('softDeleteByContentId cleanup', () => {
+    it('scrubs stale providerOrder/providerEnabled when local dict is already deletedAt', () => {
       useCustomDictionaryStore.setState({
         dictionaries: [
           {
@@ -295,23 +227,13 @@ describe('customDictionaryStore — web search CRUD', () => {
       });
 
       useCustomDictionaryStore.getState().softDeleteByContentId('content-imp1');
-      await Promise.resolve();
-      await Promise.resolve();
 
       const after = useCustomDictionaryStore.getState().settings;
       expect(after.providerOrder).toEqual(['builtin:wikipedia']);
       expect('imp1' in after.providerEnabled).toBe(false);
     });
 
-    it('softDeleteByContentId scrubs providerOrder/providerEnabled even when no local dict exists', async () => {
-      // Real-world bug from Device B fresh-install: settings replica
-      // pulled providerOrder/providerEnabled with a contentId, but the
-      // dict replica row for that contentId arrived as tombstoned. The
-      // local dict was never created, yet the providerOrder slot must
-      // still be cleaned — otherwise the UI renders a "skipped" gap
-      // above the builtins (the slot exists but lookup in `dictionaries`
-      // misses), and the orphan-rescue would re-pin it back.
-      setupSpyEnv();
+    it('scrubs providerOrder/providerEnabled even when no local dict exists', () => {
       useCustomDictionaryStore.setState({
         dictionaries: [],
         settings: {
@@ -325,31 +247,11 @@ describe('customDictionaryStore — web search CRUD', () => {
         },
       });
 
-      // Pull-side soft-delete using the contentId (== replica_id == dict.id
-      // for sync-era dicts) — no matching local row.
       useCustomDictionaryStore.getState().softDeleteByContentId('phantom-imp');
-      await Promise.resolve();
-      await Promise.resolve();
 
       const after = useCustomDictionaryStore.getState().settings;
       expect(after.providerOrder).toEqual(['builtin:wikipedia', 'builtin:wiktionary']);
       expect('phantom-imp' in after.providerEnabled).toBe(false);
-    });
-
-    it('does not persist when env has not been registered', async () => {
-      // Wipe the registry by re-enabling with null-equivalent. We expose
-      // enableReplicaAutoPersist with a nullable arg for test isolation.
-      enableReplicaAutoPersist(null);
-      const setSettings = vi.spyOn(useSettingsStore.getState(), 'setSettings');
-      const saveSettings = vi
-        .spyOn(useSettingsStore.getState(), 'saveSettings')
-        .mockResolvedValue(undefined);
-
-      useCustomDictionaryStore.getState().applyRemoteDictionary(baseDict());
-      await Promise.resolve();
-      await Promise.resolve();
-      expect(setSettings).not.toHaveBeenCalled();
-      expect(saveSettings).not.toHaveBeenCalled();
     });
   });
 
@@ -416,33 +318,7 @@ describe('customDictionaryStore — web search CRUD', () => {
     });
   });
 
-  it('deletes the cloud copy of a removed or replaced dictionary', () => {
-    const dict = (id: string): ImportedDictionary => ({
-      id,
-      contentId: `hash-${id}`,
-      kind: 'mdict',
-      name: id,
-      bundleDir: id,
-      files: { mdx: `${id}.mdx` },
-      addedAt: 1,
-    });
-    const deleted = () =>
-      vi.mocked(queueReplicaBinaryDelete).mock.calls.map(([kind, d]) => [kind, d.contentId]);
-    const store = useCustomDictionaryStore.getState();
-    store.addDictionary(dict('old'));
-    store.addDictionary(dict('other'));
-
-    store.replaceDictionaries(['old'], dict('new'));
-    expect(deleted()).toEqual([['dictionary', 'hash-old']]);
-
-    store.replaceDictionaries(['new'], { ...dict('again'), contentId: 'hash-new' });
-    expect(deleted()).toHaveLength(1); // the same files, still in use
-
-    store.removeDictionary('other');
-    expect(deleted()[1]).toEqual(['dictionary', 'hash-other']);
-  });
-
-  it('updateDictionary preserves reincarnation when publishing a renamed dictionary', () => {
+  it('updateDictionary preserves reincarnation when renaming a dictionary', () => {
     const { addDictionary, updateDictionary } = useCustomDictionaryStore.getState();
     addDictionary({
       id: 'mdict:abc',
@@ -455,16 +331,12 @@ describe('customDictionaryStore — web search CRUD', () => {
       reincarnation: 'epoch-1',
     });
 
-    mockPublishReplicaUpsert.mockClear();
     updateDictionary('mdict:abc', { name: 'New title' });
 
-    expect(mockPublishReplicaUpsert).toHaveBeenCalledOnce();
-    // Args: (kind, record, contentId, reincarnation?)
-    const call = mockPublishReplicaUpsert.mock.calls[0]!;
-    expect(call[0]).toBe('dictionary');
-    expect(call[1]).toMatchObject({ name: 'New title', reincarnation: 'epoch-1' });
-    expect(call[2]).toBe('content-abc');
-    expect(call[3]).toBe('epoch-1');
+    const updated = useCustomDictionaryStore
+      .getState()
+      .dictionaries.find((d) => d.id === 'mdict:abc');
+    expect(updated).toMatchObject({ name: 'New title', reincarnation: 'epoch-1' });
   });
 });
 
@@ -565,12 +437,6 @@ describe('customDictionaryStore — applyRemoteDictionarySettings (PR 6)', () =>
     });
     const after = useCustomDictionaryStore.getState().settings;
     expect(after.defaultProviderId).toBe('local-x');
-  });
-
-  it('does NOT call publishReplicaUpsert (this is a pull, not a local edit)', () => {
-    const { applyRemoteDictionarySettings } = useCustomDictionaryStore.getState();
-    applyRemoteDictionarySettings({ providerOrder: ['remote-y'] });
-    expect(mockPublishReplicaUpsert).not.toHaveBeenCalled();
   });
 });
 

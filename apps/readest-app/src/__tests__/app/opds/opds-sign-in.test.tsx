@@ -48,7 +48,6 @@ const appService = {
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService, envConfig: { getAppService: async () => appService } }),
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (s: string) => s }));
 vi.mock('@/hooks/useTheme', () => ({ useTheme: () => {} }));
 vi.mock('@/hooks/useTransferQueue', () => ({
@@ -72,7 +71,7 @@ vi.mock('@/app/opds/components/Navigation', () => ({ Navigation: () => null }));
 
 vi.mock('@/app/opds/utils/opdsReq', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/app/opds/utils/opdsReq')>()),
-  fetchWithAuth: vi.fn(
+  fetchOPDS: vi.fn(
     async (
       _url: string,
       username?: string,

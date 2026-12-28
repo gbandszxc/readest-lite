@@ -6,7 +6,6 @@ import type { SystemSettings } from '@/types/settings';
 
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: {} }) }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/services/tts/libraryAudio', () => ({ openLibraryAudio: () => new Promise(() => {}) }));
 
 import AudioDownloadsDialog from '@/app/library/components/AudioDownloadsDialog';

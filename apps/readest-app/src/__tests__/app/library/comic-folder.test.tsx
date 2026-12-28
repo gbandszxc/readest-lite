@@ -16,13 +16,6 @@ vi.mock('@/hooks/useTranslation', () => ({
 const envMock = vi.hoisted(() => ({ appService: undefined as unknown }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => envMock }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: vi.fn() }));
-vi.mock('@/libs/storage', () => ({
-  downloadFile: vi.fn(),
-  uploadFile: vi.fn(),
-  deleteFile: vi.fn(),
-  createProgressHandler: vi.fn(),
-  batchGetDownloadUrls: vi.fn(),
-}));
 
 import ComicFolder from '@/app/library/components/ComicFolder';
 import ImportMenu from '@/app/library/components/ImportMenu';

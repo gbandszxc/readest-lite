@@ -19,16 +19,6 @@ const h = vi.hoisted(() => {
   const settings = { globalViewSettings: {} };
   return { makeStore, state, book, settings, saveBookConfig: vi.fn(async () => {}) };
 });
-
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u1' } }) }));
-vi.mock('@/hooks/useSync', () => ({
-  useSync: () => ({
-    syncedNotes: h.state.syncedNotes,
-    syncNotes: vi.fn(async () => {}),
-    lastSyncedAtNotes: 2000,
-    useSyncInited: true,
-  }),
-}));
 vi.mock('@/services/environment', async (original) => ({
   ...(await original<object>()),
   getInitializedAppService: () => ({ saveBookConfig: h.saveBookConfig }),

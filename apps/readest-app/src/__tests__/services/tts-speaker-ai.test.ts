@@ -6,10 +6,6 @@ const state = vi.hoisted(() => ({
   xray: undefined as { id: string } | undefined,
   chosen: undefined as string | undefined,
 }));
-vi.mock('@/utils/access', () => ({
-  getSignedInToken: () => 'token',
-  isCustomTranslatorAllowed: () => state.allowed,
-}));
 vi.mock('@/store/customTranslatorStore', () => ({ getLLMTranslators: () => state.own }));
 vi.mock('@/services/dictionaries/providers/contextProvider', () => ({
   getAIService: (feature: string) => (feature === 'xray' ? state.xray : undefined),

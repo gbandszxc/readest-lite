@@ -109,7 +109,6 @@ const renderView = (
         metadata={{ identifier: IDENTIFIER } as BookMetadata}
         fileSize={532_900}
         onDelete={vi.fn()}
-        onDeleteCloudBackup={vi.fn()}
         onDeleteLocalCopy={vi.fn()}
         onMetadataValueClick={onMetadataValueClick}
       />

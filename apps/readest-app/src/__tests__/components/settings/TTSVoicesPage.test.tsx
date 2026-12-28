@@ -5,14 +5,10 @@ import type { TTSVoicesGroup } from '@/services/tts/types';
 import type { VoiceLibrary } from '@/services/tts/voiceLibrary';
 
 const state = vi.hoisted(() => ({
-  user: { id: 'u' } as { id: string } | null,
-  push: vi.fn(),
   range: null as Range | null,
   play: vi.fn(),
 }));
 
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: state.user }) }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ envConfig: {}, appService: null }) }));
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string, opts?: Record<string, unknown>) =>
@@ -30,7 +26,6 @@ vi.mock('@/services/tts/voicePreview', () => ({
   primeVoicePreview: vi.fn(),
   suspendReadingForPreview: vi.fn().mockResolvedValue(false),
   playVoicePreview: state.play,
-  READEST_TTS_ENGINE: 'readest-tts',
 }));
 
 import { TTSUtils } from '@/services/tts/TTSUtils';
@@ -43,12 +38,11 @@ const VOICES: Record<string, TTSVoicesGroup[]> = {
       name: 'Readest Voice',
       engine: 'readest-tts',
       voices: [
-        { id: 'kokoro:af_heart', name: 'Heart', lang: 'en-US', tier: 'plus', gender: 'female' },
+        { id: 'kokoro:af_heart', name: 'Heart', lang: 'en-US', gender: 'female' },
         {
           id: 'omnivoice:ethan',
           name: 'Ethan',
           lang: 'en-US',
-          tier: 'pro',
           gender: 'male',
           disabled: true,
         },
@@ -114,7 +108,6 @@ const renderPage = (props: Partial<React.ComponentProps<typeof TTSVoicesPage>> =
       onBack={vi.fn()}
       onDefaultChange={onDefaultChange}
       initialSection=''
-      onLeave={vi.fn()}
       {...props}
     />,
   );
@@ -124,7 +117,6 @@ const renderPage = (props: Partial<React.ComponentProps<typeof TTSVoicesPage>> =
 describe('TTSVoicesPage', () => {
   beforeEach(() => {
     localStorage.clear();
-    state.user = { id: 'u' };
     state.range = null;
     state.play.mockReset().mockResolvedValue(undefined);
   });
@@ -147,12 +139,11 @@ describe('TTSVoicesPage', () => {
     expect(TTSUtils.getDefaultVoice('en')?.voiceId).toBe('en-GB-OliverNeural');
   });
 
-  it('a disabled voice cannot be selected or previewed without any upgrade redirect', async () => {
+  it('a disabled voice cannot be selected or previewed', async () => {
     renderPage();
     const ethan = (await screen.findByText('Ethan')).closest('button') as HTMLButtonElement;
     expect(ethan.disabled).toBe(true);
     fireEvent.click(ethan);
-    expect(state.push).not.toHaveBeenCalled();
     expect(TTSUtils.getDefaultVoice('en')).toBeNull();
     expect(screen.queryByLabelText('Preview Ethan')).toBeNull();
   });
@@ -185,16 +176,6 @@ describe('TTSVoicesPage', () => {
       lang: 'en',
       text: 'Call me Ishmael. Some years ago, never mind how long precisely, I went to sea.',
     });
-  });
-
-  it('a signed-out reader is sent to sign in to preview Readest Voice, not other engines', async () => {
-    state.user = null;
-    renderPage();
-    fireEvent.click(await screen.findByLabelText('Preview Heart'));
-    expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/auth/));
-    expect(state.play).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByLabelText('Preview Oliver'));
-    await waitFor(() => expect(state.play).toHaveBeenCalled());
   });
 
   it('lists every engine at first; the engine picker narrows the list to one', async () => {
@@ -250,7 +231,6 @@ describe('TTSVoicesPage', () => {
         onBack={vi.fn()}
         onDefaultChange={vi.fn()}
         initialSection=''
-        onLeave={vi.fn()}
       />
     );
     const { rerender } = render(page(library));
@@ -315,7 +295,6 @@ describe('TTSVoicesPage', () => {
     const shown = engineSelect().value;
     const ethan = screen.getByText('Ethan').closest('button') as HTMLButtonElement;
     expect(ethan.disabled).toBe(true);
-    expect(ethan.textContent).not.toContain('Pro');
     cleanup();
 
     renderPage({ initialSection: shown });

@@ -6,19 +6,10 @@
  */
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
-vi.mock('@/services/sync/replicaPublish', () => ({
-  publishReplicaDelete: vi.fn(),
-  publishReplicaUpsert: vi.fn(),
-}));
-vi.mock('@/services/sync/replicaBinaryUpload', () => ({
-  queueReplicaBinaryDelete: vi.fn(),
-  queueReplicaBinaryUpload: vi.fn(),
-}));
-
 import { importDictionaries } from '@/services/dictionaries/dictionaryService';
 import { importFont } from '@/services/fontService';
 import { importImage } from '@/services/imageService';
-import { migrateLegacyFonts, useCustomFontStore } from '@/store/customFontStore';
+import { useCustomFontStore } from '@/store/customFontStore';
 import { useCustomTextureStore } from '@/store/customTextureStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import type { EnvConfigType } from '@/services/environment';
@@ -71,7 +62,6 @@ describe('files are closed after they are read (#9135)', () => {
     'importing an image': (fs) => importImage(fs, '/picked/Paper.png'),
     'loading a font': (fs) => useCustomFontStore.getState().loadFont(envOf(fs), 'f1'),
     'loading an image': (fs) => useCustomTextureStore.getState().loadTexture(envOf(fs), 't1'),
-    'migrating a font': (fs) => migrateLegacyFonts(envOf(fs)),
   };
 
   test.each(Object.keys(readers))('%s', async (name) => {

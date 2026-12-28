@@ -14,7 +14,6 @@ vi.mock('@/utils/misc', () => ({
 import {
   DATA_SUBDIR,
   LOCAL_BOOKS_SUBDIR,
-  CLOUD_BOOKS_SUBDIR,
   LOCAL_FONTS_SUBDIR,
   LOCAL_IMAGES_SUBDIR,
   SETTINGS_FILENAME,
@@ -24,9 +23,11 @@ import {
   BOOK_UNGROUPED_ID,
   SUPPORTED_IMAGE_EXTS,
   IMAGE_ACCEPT_FORMATS,
-  DEFAULT_KOSYNC_SETTINGS,
   READWISE_API_BASE_URL,
   DEFAULT_READWISE_SETTINGS,
+  DEFAULT_WEBDAV_SETTINGS,
+  DEFAULT_NEODB_SETTINGS,
+  DEFAULT_ANILIST_SETTINGS,
   DEFAULT_SYSTEM_SETTINGS,
   DEFAULT_MOBILE_SYSTEM_SETTINGS,
   HIGHLIGHT_COLOR_HEX,
@@ -67,7 +68,6 @@ import {
   BOOK_IDS_SEPARATOR,
   DOWNLOAD_READEST_URL,
   READEST_WEB_BASE_URL,
-  READEST_NODE_BASE_URL,
   READEST_UPDATER_FILE,
   READEST_CHANGELOG_FILE,
   READEST_PUBLIC_STORAGE_BASE_URL,
@@ -80,8 +80,6 @@ import {
   MIN_ZOOM_LEVEL,
   ZOOM_STEP,
   SHOW_UNREAD_STATUS_BADGE,
-  DEFAULT_STORAGE_QUOTA,
-  DEFAULT_DAILY_TRANSLATION_QUOTA,
   DOUBLE_CLICK_INTERVAL_THRESHOLD_MS,
   DISABLE_DOUBLE_CLICK_ON_MOBILE,
   LONG_HOLD_THRESHOLD,
@@ -107,10 +105,6 @@ describe('services/constants', () => {
 
     it('LOCAL_BOOKS_SUBDIR contains DATA_SUBDIR', () => {
       expect(LOCAL_BOOKS_SUBDIR).toContain(DATA_SUBDIR);
-    });
-
-    it('CLOUD_BOOKS_SUBDIR contains DATA_SUBDIR', () => {
-      expect(CLOUD_BOOKS_SUBDIR).toContain(DATA_SUBDIR);
     });
 
     it('LOCAL_FONTS_SUBDIR contains DATA_SUBDIR', () => {
@@ -181,25 +175,32 @@ describe('services/constants', () => {
   });
 
   // ---------------------------------------------------------------------------
-  // KOSync settings
+  // WebDAV / reading-service settings
   // ---------------------------------------------------------------------------
-  describe('DEFAULT_KOSYNC_SETTINGS', () => {
-    it('is an object with required properties', () => {
-      expect(typeof DEFAULT_KOSYNC_SETTINGS).toBe('object');
-      expect(DEFAULT_KOSYNC_SETTINGS).not.toBeNull();
+  describe('DEFAULT_WEBDAV_SETTINGS', () => {
+    it('is disabled and has empty connection defaults', () => {
+      expect(DEFAULT_WEBDAV_SETTINGS.enabled).toBe(false);
+      expect(DEFAULT_WEBDAV_SETTINGS.serverUrl).toBe('');
+      expect(DEFAULT_WEBDAV_SETTINGS.username).toBe('');
+      expect(DEFAULT_WEBDAV_SETTINGS.password).toBe('');
+      expect(DEFAULT_WEBDAV_SETTINGS.rootPath).toBe('/');
     });
 
-    it('has expected keys with correct types', () => {
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.serverUrl).toBe('string');
-      expect(DEFAULT_KOSYNC_SETTINGS.serverUrl).toMatch(/^https?:\/\//);
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.username).toBe('string');
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.userkey).toBe('string');
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.deviceId).toBe('string');
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.deviceName).toBe('string');
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.checksumMethod).toBe('string');
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.strategy).toBe('string');
-      expect(typeof DEFAULT_KOSYNC_SETTINGS.enabled).toBe('boolean');
-      expect(DEFAULT_KOSYNC_SETTINGS.enabled).toBe(false);
+    it('seeds the sync sub-toggles and strategy', () => {
+      expect(DEFAULT_WEBDAV_SETTINGS.syncProgress).toBe(true);
+      expect(DEFAULT_WEBDAV_SETTINGS.syncNotes).toBe(true);
+      expect(DEFAULT_WEBDAV_SETTINGS.syncBooks).toBe(false);
+      expect(DEFAULT_WEBDAV_SETTINGS.syncFonts).toBe(true);
+      expect(DEFAULT_WEBDAV_SETTINGS.strategy).toBe('silent');
+    });
+  });
+
+  describe('DEFAULT_NEODB_SETTINGS / DEFAULT_ANILIST_SETTINGS', () => {
+    it('are disabled by default and target the default server', () => {
+      expect(DEFAULT_NEODB_SETTINGS.enabled).toBe(false);
+      expect(DEFAULT_NEODB_SETTINGS.server).toMatch(/^https:\/\//);
+      expect(DEFAULT_ANILIST_SETTINGS.enabled).toBe(false);
+      expect(DEFAULT_ANILIST_SETTINGS.accessToken).toBe('');
     });
   });
 
@@ -248,27 +249,6 @@ describe('services/constants', () => {
       expect(DEFAULT_SYSTEM_SETTINGS.screenBrightness!).toBeLessThanOrEqual(100);
     });
 
-    it('seeds syncCategories with every SyncCategory key, all enabled', () => {
-      const cats = DEFAULT_SYSTEM_SETTINGS.syncCategories!;
-      expect(cats).toEqual({
-        book: true,
-        progress: true,
-        note: true,
-        dictionary: true,
-        font: true,
-        texture: true,
-        opds_catalog: true,
-        abs_server: true,
-        custom_translator: true,
-        custom_tts: true,
-        settings: true,
-      });
-    });
-
-    it('seeds lastSyncedAtReplicas as an empty record', () => {
-      expect(DEFAULT_SYSTEM_SETTINGS.lastSyncedAtReplicas).toEqual({});
-    });
-
     it('has library settings', () => {
       expect(DEFAULT_SYSTEM_SETTINGS.libraryViewMode).toBe('grid');
       expect(typeof DEFAULT_SYSTEM_SETTINGS.librarySortBy).toBe('string');
@@ -286,15 +266,9 @@ describe('services/constants', () => {
     });
 
     it('has nested settings objects', () => {
-      expect(DEFAULT_SYSTEM_SETTINGS.kosync).toBeDefined();
+      expect(DEFAULT_SYSTEM_SETTINGS.webdav).toBeDefined();
       expect(DEFAULT_SYSTEM_SETTINGS.readwise).toBeDefined();
       expect(DEFAULT_SYSTEM_SETTINGS.aiSettings).toBeDefined();
-    });
-
-    it('has sync timestamps', () => {
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.lastSyncedAtBooks).toBe('number');
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.lastSyncedAtConfigs).toBe('number');
-      expect(typeof DEFAULT_SYSTEM_SETTINGS.lastSyncedAtNotes).toBe('number');
     });
 
     it('lastOpenBooks is an empty array', () => {
@@ -910,10 +884,6 @@ describe('services/constants', () => {
       expect(READEST_WEB_BASE_URL).toMatch(/^https:\/\//);
     });
 
-    it('READEST_NODE_BASE_URL is a valid URL', () => {
-      expect(READEST_NODE_BASE_URL).toMatch(/^https:\/\//);
-    });
-
     it('READEST_UPDATER_FILE is a URL ending with .json', () => {
       expect(READEST_UPDATER_FILE).toMatch(/^https:\/\//);
       expect(READEST_UPDATER_FILE).toMatch(/\.json$/);
@@ -1009,43 +979,6 @@ describe('services/constants', () => {
     it('SIZE_PER_TIME_UNIT is a positive number', () => {
       expect(typeof SIZE_PER_TIME_UNIT).toBe('number');
       expect(SIZE_PER_TIME_UNIT).toBeGreaterThan(0);
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // Quota constants
-  // ---------------------------------------------------------------------------
-  describe('quota constants', () => {
-    it('DEFAULT_STORAGE_QUOTA has all plan tiers', () => {
-      expect(typeof DEFAULT_STORAGE_QUOTA).toBe('object');
-      expect(typeof DEFAULT_STORAGE_QUOTA.free).toBe('number');
-      expect(typeof DEFAULT_STORAGE_QUOTA.plus).toBe('number');
-      expect(typeof DEFAULT_STORAGE_QUOTA.pro).toBe('number');
-      expect(typeof DEFAULT_STORAGE_QUOTA.purchase).toBe('number');
-    });
-
-    it('DEFAULT_STORAGE_QUOTA tiers are in ascending order (except purchase)', () => {
-      expect(DEFAULT_STORAGE_QUOTA.free).toBeGreaterThan(0);
-      expect(DEFAULT_STORAGE_QUOTA.plus).toBeGreaterThan(DEFAULT_STORAGE_QUOTA.free);
-      expect(DEFAULT_STORAGE_QUOTA.pro).toBeGreaterThan(DEFAULT_STORAGE_QUOTA.plus);
-    });
-
-    it('DEFAULT_DAILY_TRANSLATION_QUOTA has all plan tiers', () => {
-      expect(typeof DEFAULT_DAILY_TRANSLATION_QUOTA).toBe('object');
-      expect(typeof DEFAULT_DAILY_TRANSLATION_QUOTA.free).toBe('number');
-      expect(typeof DEFAULT_DAILY_TRANSLATION_QUOTA.plus).toBe('number');
-      expect(typeof DEFAULT_DAILY_TRANSLATION_QUOTA.pro).toBe('number');
-      expect(typeof DEFAULT_DAILY_TRANSLATION_QUOTA.purchase).toBe('number');
-    });
-
-    it('DEFAULT_DAILY_TRANSLATION_QUOTA tiers are in ascending order (except purchase)', () => {
-      expect(DEFAULT_DAILY_TRANSLATION_QUOTA.free).toBeGreaterThan(0);
-      expect(DEFAULT_DAILY_TRANSLATION_QUOTA.plus).toBeGreaterThan(
-        DEFAULT_DAILY_TRANSLATION_QUOTA.free,
-      );
-      expect(DEFAULT_DAILY_TRANSLATION_QUOTA.pro).toBeGreaterThan(
-        DEFAULT_DAILY_TRANSLATION_QUOTA.plus,
-      );
     });
   });
 

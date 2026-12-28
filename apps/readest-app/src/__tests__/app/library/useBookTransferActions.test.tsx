@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { readFlowState } from '@/services/sync/dataFlow/log';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderHook } from '@testing-library/react';
 import type { SetStateAction } from 'react';
@@ -7,24 +6,14 @@ import type { SetStateAction } from 'react';
 import type { Book } from '@/types/book';
 import type { EnvConfigType } from '@/services/environment';
 import type { AppService } from '@/types/system';
+import type { SystemSettings } from '@/types/settings';
 import { INDETERMINATE_PROGRESS, type ProgressHandler } from '@/utils/transfer';
 import { useLibraryStore } from '@/store/libraryStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { markBookDeleted } from '@/utils/book';
 
-/**
- * Issue #5062 — cloud sync providers are independently selectable, so a
- * per-book Upload/Download must route to whichever of {Readest Cloud, a file
- * backend} the user has switched on, instead of assuming exactly one.
- *
- * `isReadestCloudEnabled` and `getActiveFileSyncBackends` are settable per
- * test (same pattern as useBooksSync-routing.test.tsx) so every routing
- * branch can be exercised directly, without rendering the whole library page.
- */
-
 const routing = vi.hoisted(() => ({
-  readestEnabled: true,
-  booksSyncEnabled: true,
-  backends: [] as ('webdav' | 'gdrive' | 's3' | 'onedrive' | 'icloud')[],
+  backends: [] as 'webdav'[],
 }));
 
 const runFileBookUpload = vi.hoisted(() => vi.fn(async () => true));
@@ -37,8 +26,6 @@ const runFileBookDownload = vi.hoisted(() =>
     ): Promise<boolean> => true,
   ),
 );
-const queueUpload = vi.hoisted(() => vi.fn(() => 'transfer-1'));
-const queueDownload = vi.hoisted(() => vi.fn(() => 'transfer-1'));
 
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation:
@@ -53,32 +40,12 @@ vi.mock('@/hooks/useTranslation', () => ({
 }));
 
 vi.mock('@/services/sync/cloudSyncProvider', () => ({
-  isReadestCloudEnabled: () => routing.readestEnabled,
   getActiveFileSyncBackends: () => routing.backends,
-}));
-
-vi.mock('@/services/sync/syncCategories', () => ({
-  isSyncCategoryEnabled: (id: string) => id !== 'book' || routing.booksSyncEnabled,
 }));
 
 vi.mock('@/services/sync/file/runLibrarySync', () => ({
   runFileBookUpload,
   runFileBookDownload,
-}));
-
-const downloadBookOrbitEbook = vi.hoisted(() =>
-  vi.fn(async (_appService: AppService, _book: Book): Promise<boolean> => true),
-);
-vi.mock('@/services/bookorbit/librarySync', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/services/bookorbit/librarySync')>()),
-  downloadBookOrbitEbook,
-}));
-
-vi.mock('@/services/transferManager', () => ({
-  transferManager: {
-    queueUpload,
-    queueDownload,
-  },
 }));
 
 const { useBookTransferActions } = await import('@/app/library/hooks/useBookTransferActions');
@@ -103,8 +70,6 @@ type ProgressState = { [key: string]: number };
 
 const setup = (appService: AppService | null = null) => {
   const updateBook = vi.fn(async (_envConfig: EnvConfigType, _book: Book) => {});
-  // Mimic React's functional state updates so tests can assert the actual
-  // progress transitions (indeterminate start, percentage updates, cleanup).
   let progressState: ProgressState = {};
   const setBooksTransferProgress = vi.fn((updater: SetStateAction<ProgressState>) => {
     progressState = typeof updater === 'function' ? updater(progressState) : updater;
@@ -117,37 +82,19 @@ const setup = (appService: AppService | null = null) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  routing.readestEnabled = true;
-  routing.booksSyncEnabled = true;
   routing.backends = [];
   useLibraryStore.getState().setLibrary([]);
+  useSettingsStore.setState({ settings: {} as SystemSettings });
 });
 
-describe('useBookTransferActions upload routing (issue #5062)', () => {
-  it('reaches every enabled destination when Readest Cloud and a file backend are both on', async () => {
-    routing.readestEnabled = true;
-    routing.backends = ['gdrive'];
-
-    const { result } = setup();
-    const book = makeBook();
-    const ok = await result.current.handleBookUpload(book);
-
-    expect(runFileBookUpload).toHaveBeenCalledWith(envConfig, book);
-    expect(queueUpload).toHaveBeenCalledWith(book, 1);
-    expect(ok).toBe(true);
-  });
-
-  it('toasts "turn on a provider" and returns false when nothing is enabled', async () => {
-    routing.readestEnabled = false;
-    routing.backends = [];
+describe('useBookTransferActions upload routing', () => {
+  it('toasts "turn on a provider" and returns false when WebDAV is off', async () => {
     const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatch');
-
     const { result } = setup();
-    const book = makeBook();
-    const ok = await result.current.handleBookUpload(book);
+
+    const ok = await result.current.handleBookUpload(makeBook());
 
     expect(runFileBookUpload).not.toHaveBeenCalled();
-    expect(queueUpload).not.toHaveBeenCalled();
     expect(ok).toBe(false);
     const toastCalls = dispatchSpy.mock.calls.filter(([event]) => event === 'toast');
     expect(toastCalls).toHaveLength(1);
@@ -156,68 +103,42 @@ describe('useBookTransferActions upload routing (issue #5062)', () => {
       message: 'Turn on a provider in Cloud Sync settings to upload this book',
     });
   });
-});
 
-describe('useBookTransferActions upload with Books sync off', () => {
-  it('does not queue a Readest Cloud upload and points the user to Manage Sync', async () => {
-    routing.booksSyncEnabled = false;
+  it('uploads through WebDAV and reports success', async () => {
+    routing.backends = ['webdav'];
     const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatch');
-
-    const { result } = setup();
-    const ok = await result.current.handleBookUpload(makeBook());
-
-    expect(queueUpload).not.toHaveBeenCalled();
-    expect(ok).toBe(false);
-    const toastCalls = dispatchSpy.mock.calls.filter(([event]) => event === 'toast');
-    expect(toastCalls).toHaveLength(1);
-    expect(toastCalls[0]?.[1]).toMatchObject({
-      type: 'info',
-      message: 'Turn on Books in Manage Sync to upload this book',
-    });
-  });
-
-  it('still uploads to an enabled file backend', async () => {
-    routing.booksSyncEnabled = false;
-    routing.backends = ['gdrive'];
-
     const { result } = setup();
     const book = makeBook();
+
     const ok = await result.current.handleBookUpload(book);
 
     expect(runFileBookUpload).toHaveBeenCalledWith(envConfig, book);
-    expect(queueUpload).not.toHaveBeenCalled();
     expect(ok).toBe(true);
+    expect(dispatchSpy).toHaveBeenCalledWith(
+      'toast',
+      expect.objectContaining({ type: 'info', message: 'Book uploaded: Title' }),
+    );
   });
 
-  it('reports a failed file-backend upload instead of the Books sync hint', async () => {
-    routing.booksSyncEnabled = false;
-    routing.backends = ['gdrive'];
+  it('reports a failed upload', async () => {
+    routing.backends = ['webdav'];
     runFileBookUpload.mockResolvedValueOnce(false);
     const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatch');
-
     const { result } = setup();
+
     const ok = await result.current.handleBookUpload(makeBook());
 
     expect(ok).toBe(false);
-    const toastCalls = dispatchSpy.mock.calls.filter(([event]) => event === 'toast');
-    expect(toastCalls).toHaveLength(1);
-    expect(toastCalls[0]?.[1]).toMatchObject({
-      type: 'error',
-      message: 'Failed to upload book: Title',
-    });
+    expect(dispatchSpy).toHaveBeenCalledWith(
+      'toast',
+      expect.objectContaining({ type: 'error', message: 'Failed to upload book: Title' }),
+    );
   });
 });
 
-describe('useBookTransferActions download routing (issue #5062)', () => {
-  it.each([
-    'webdav',
-    'gdrive',
-    's3',
-    'onedrive',
-    'icloud',
-  ] as const)('downloads selected books silently from %s with Readest Cloud off (#6715)', async (provider) => {
-    routing.readestEnabled = false;
-    routing.backends = [provider];
+describe('useBookTransferActions download routing', () => {
+  it('downloads silently from WebDAV when enabled', async () => {
+    routing.backends = ['webdav'];
     const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatch');
     const { result, updateBook } = setup();
     const books = [
@@ -234,87 +155,41 @@ describe('useBookTransferActions download routing (issue #5062)', () => {
       expect(runFileBookDownload).toHaveBeenCalledWith(envConfig, book, expect.any(Function));
       expect(updateBook).toHaveBeenCalledWith(envConfig, book);
     }
-    expect(queueDownload).not.toHaveBeenCalled();
     expect(dispatchSpy.mock.calls.filter(([event]) => event === 'toast')).toHaveLength(0);
   });
-  it('tries file mirrors first because uploadedAt does not identify which provider has the book (#5009)', async () => {
-    routing.readestEnabled = true;
-    routing.backends = ['webdav'];
 
-    const { result } = setup();
-    const book = makeBook({ uploadedAt: 12345 });
-    const ok = await result.current.handleBookDownload(book, { queued: true });
-
-    expect(runFileBookDownload).toHaveBeenCalledWith(envConfig, book, expect.any(Function));
-    expect(queueDownload).not.toHaveBeenCalled();
-    expect(ok).toBe(true);
-  });
-
-  it('falls back to Readest Cloud when no enabled file mirror holds the book', async () => {
-    routing.readestEnabled = true;
-    routing.backends = ['webdav'];
-    runFileBookDownload.mockResolvedValueOnce(false);
-
-    const { result } = setup();
-    const book = makeBook({ uploadedAt: 12345 });
-    const ok = await result.current.handleBookDownload(book, { queued: true });
-
-    expect(runFileBookDownload).toHaveBeenCalledWith(envConfig, book, expect.any(Function));
-    expect(queueDownload).toHaveBeenCalledWith(book, 1, false);
-    expect(ok).toBe(true);
-  });
-
-  it('queues a silent download in the background so it does not toast on completion (#6418)', async () => {
-    routing.readestEnabled = true;
-
-    const { result } = setup();
-    const book = makeBook({ uploadedAt: 12345 });
-    const ok = await result.current.handleBookDownload(book, { queued: true, silent: true });
-
-    expect(queueDownload).toHaveBeenCalledWith(book, 1, true);
-    expect(ok).toBe(true);
-  });
-
-  it('falls back to an immediate Readest Cloud download when opening a cloud-shelf book', async () => {
-    localStorage.clear();
-    routing.readestEnabled = true;
-    routing.backends = ['webdav'];
-    runFileBookDownload.mockResolvedValueOnce(false);
-    const downloadBook = vi.fn(async () => {});
-
-    const { result, updateBook } = setup({ downloadBook } as unknown as AppService);
-    const book = makeBook({ uploadedAt: 12345 });
-    const ok = await result.current.handleBookDownload(book, { queued: false });
-
-    expect(runFileBookDownload).toHaveBeenCalledWith(envConfig, book, expect.any(Function));
-    expect(downloadBook).toHaveBeenCalledWith(book, false, false, expect.any(Function));
-    expect(queueDownload).not.toHaveBeenCalled();
-    expect(updateBook).toHaveBeenCalledWith(envConfig, book);
-    expect(ok).toBe(true);
-    expect(readFlowState().entries[0]).toMatchObject({
-      connector: 'readest-cloud',
-      direction: 'pull',
-      kind: 'books',
-      count: 1,
-    });
-  });
-
-  it('falls back to a file backend when the book is not in Readest Cloud storage', async () => {
-    routing.readestEnabled = true;
-    routing.backends = ['webdav'];
-
+  it('reports a failure when no file backend is enabled', async () => {
+    const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatch');
     const { result, updateBook } = setup();
-    const book = makeBook({ uploadedAt: null });
-    const ok = await result.current.handleBookDownload(book, { queued: true });
 
-    expect(runFileBookDownload).toHaveBeenCalledWith(envConfig, book, expect.any(Function));
-    expect(queueDownload).not.toHaveBeenCalled();
-    expect(updateBook).toHaveBeenCalledWith(envConfig, book);
-    expect(ok).toBe(true);
+    const ok = await result.current.handleBookDownload(makeBook({ uploadedAt: 12345 }));
+
+    expect(runFileBookDownload).not.toHaveBeenCalled();
+    expect(updateBook).not.toHaveBeenCalled();
+    expect(ok).toBe(false);
+    expect(dispatchSpy).toHaveBeenCalledWith(
+      'toast',
+      expect.objectContaining({ type: 'error', message: 'Failed to download book: Title' }),
+    );
   });
 
-  it('shows indeterminate progress while a file-backend download runs and clears it on completion', async () => {
-    routing.backends = ['gdrive'];
+  it('reports a failed WebDAV download', async () => {
+    routing.backends = ['webdav'];
+    runFileBookDownload.mockResolvedValueOnce(false);
+    const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatch');
+    const { result } = setup();
+
+    const ok = await result.current.handleBookDownload(makeBook());
+
+    expect(ok).toBe(false);
+    expect(dispatchSpy).toHaveBeenCalledWith(
+      'toast',
+      expect.objectContaining({ type: 'error', message: 'Failed to download book: Title' }),
+    );
+  });
+
+  it('shows indeterminate progress while a download runs and clears it on completion', async () => {
+    routing.backends = ['webdav'];
     let release!: (ok: boolean) => void;
     runFileBookDownload.mockImplementationOnce(
       () =>
@@ -327,8 +202,6 @@ describe('useBookTransferActions download routing (issue #5062)', () => {
     const book = makeBook({ uploadedAt: 12345 });
     const promise = result.current.handleBookDownload(book, { queued: true });
 
-    // The native plugin cannot report a byte total up front, so the entry
-    // starts indeterminate until progress events arrive.
     expect(getProgress()).toEqual({ [book.hash]: INDETERMINATE_PROGRESS });
 
     release(true);
@@ -336,30 +209,24 @@ describe('useBookTransferActions download routing (issue #5062)', () => {
     expect(getProgress()).toEqual({});
   });
 
-  it('reports percentage progress from a direct download and clears it on completion', async () => {
+  it('reports percentage progress and clears it on completion', async () => {
     vi.useFakeTimers();
     try {
+      routing.backends = ['webdav'];
       let release!: () => void;
       let emit!: ProgressHandler;
-      const downloadBook = vi.fn(
-        (_book: Book, _redownload: boolean, _reuse: boolean, onProgress?: ProgressHandler) => {
-          emit = onProgress!;
-          return new Promise<void>((res) => {
-            release = res;
-          });
-        },
+      runFileBookDownload.mockImplementationOnce(
+        (_env, _book, onProgress) =>
+          new Promise<boolean>((res) => {
+            emit = onProgress!;
+            release = () => res(true);
+          }),
       );
 
-      const { result, getProgress } = setup({ downloadBook } as unknown as AppService);
+      const { result, getProgress } = setup();
       const book = makeBook({ uploadedAt: 12345 });
       const promise = result.current.handleBookDownload(book, { queued: false });
 
-      // The overlay is primed before the first byte — without this the cover
-      // stays blank across the signed-URL round trip, auth and TLS handshake
-      // for the queued:false callers (useOpenBook, the details modal's
-      // Redownload), which is the "no visual feedback" symptom this exists to
-      // remove. The kick takes the throttle's leading edge, so the first real
-      // percentage lands on the trailing edge.
       expect(getProgress()).toEqual({ [book.hash]: INDETERMINATE_PROGRESS });
 
       emit({ progress: 50, total: 100, transferSpeed: 0 });
@@ -375,14 +242,9 @@ describe('useBookTransferActions download routing (issue #5062)', () => {
   });
 
   it('ignores a progress event that arrives after the transfer finished', async () => {
-    // Tauri delivers Channel messages over IPC independently of the invoke
-    // response, so the downloader's last payload can land after the command
-    // resolved. Nothing clears the entry a second time, so a late event that
-    // re-armed the throttle would leave the cover stuck behind a stale overlay
-    // with its action button gone, permanently.
     vi.useFakeTimers();
     try {
-      routing.backends = ['gdrive'];
+      routing.backends = ['webdav'];
       let late!: ProgressHandler;
       runFileBookDownload.mockImplementationOnce(async (_env, _book, onProgress) => {
         late = onProgress!;
@@ -404,58 +266,30 @@ describe('useBookTransferActions download routing (issue #5062)', () => {
 });
 
 describe('useBookTransferActions deleting a book while it downloads (#9232)', () => {
-  const orbit = { bookOrbitSource: 'bookorbit:ebook:1:2' } as Book['metadata'];
   const stamp = (book: Book) => {
     book.downloadedAt = book.coverDownloadedAt = 9000;
   };
-
-  // Each source stamps the book it is given once the file is here.
-  const sources: [string, Partial<Book>, (during: () => void) => void][] = [
-    [
-      'a file mirror',
-      {},
-      (during) => {
-        routing.backends = ['webdav'];
-        runFileBookDownload.mockImplementationOnce(async (_env, book) => {
-          during();
-          stamp(book);
-          return true;
-        });
-      },
-    ],
-    [
-      'Readest Cloud',
-      {},
-      (during) =>
-        downloadBook.mockImplementationOnce(async (book) => {
-          during();
-          stamp(book);
-        }),
-    ],
-    [
-      'BookOrbit',
-      { metadata: orbit },
-      (during) =>
-        downloadBookOrbitEbook.mockImplementationOnce(async (_app: AppService, book: Book) => {
-          during();
-          stamp(book);
-          return true;
-        }),
-    ],
-  ];
-  const downloadBook = vi.fn(async (_book: Book) => {});
-  const start = (over: Partial<Book>) => {
+  const start = (over: Partial<Book> = {}) => {
     const book = makeBook({ uploadedAt: 12345, ...over });
     useLibraryStore.getState().setLibrary([book]);
-    const hook = setup({ downloadBook } as unknown as AppService);
+    const hook = setup();
     const dispatch = vi.spyOn(eventDispatcher, 'dispatch');
     const run = () => hook.result.current.handleBookDownload(book, { redownload: true });
     return { book, run, dispatch, updateBook: hook.updateBook };
   };
 
-  it.each(sources)('removes the file %s wrote for a deleted book', async (_name, over, arrange) => {
-    const { book, run, dispatch, updateBook } = start(over);
-    arrange(() => markBookDeleted(book, 5000, false));
+  const arrangeDownload = (during: () => void) => {
+    routing.backends = ['webdav'];
+    runFileBookDownload.mockImplementationOnce(async (_env, book) => {
+      during();
+      stamp(book);
+      return true;
+    });
+  };
+
+  it('removes the file it wrote for a deleted book', async () => {
+    const { book, run, dispatch, updateBook } = start();
+    arrangeDownload(() => markBookDeleted(book, 5000, false));
 
     expect(await run()).toBe(false);
     expect(book).toMatchObject({ deletedAt: 5000, downloadedAt: null, coverDownloadedAt: null });
@@ -464,11 +298,9 @@ describe('useBookTransferActions deleting a book while it downloads (#9232)', ()
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it.each(
-    sources,
-  )('removes the file %s wrote for a book no longer in the library', async (_name, over, arrange) => {
-    const { run, dispatch, updateBook } = start(over);
-    arrange(() => useLibraryStore.getState().setLibrary([]));
+  it('removes the file it wrote for a book no longer in the library', async () => {
+    const { run, dispatch, updateBook } = start();
+    arrangeDownload(() => useLibraryStore.getState().setLibrary([]));
 
     expect(await run()).toBe(false);
     expect(deleteBook).toHaveBeenCalledWith(expect.objectContaining({ hash: 'book-1' }), 'local');
@@ -476,11 +308,9 @@ describe('useBookTransferActions deleting a book while it downloads (#9232)', ()
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it.each(
-    sources,
-  )('removes the file %s wrote for a removed local copy', async (_name, over, arrange) => {
-    const { book, run, updateBook } = start({ ...over, downloadedAt: 2000 });
-    arrange(() => {
+  it('removes the file it wrote for a removed local copy', async () => {
+    const { book, run, updateBook } = start({ downloadedAt: 2000 });
+    arrangeDownload(() => {
       book.downloadedAt = null;
     });
 
@@ -490,11 +320,9 @@ describe('useBookTransferActions deleting a book while it downloads (#9232)', ()
     expect(updateBook).not.toHaveBeenCalled();
   });
 
-  it.each(
-    sources,
-  )('keeps the file %s wrote for a book left alone', async (_name, over, arrange) => {
-    const { book, run, updateBook } = start(over);
-    arrange(() => {});
+  it('keeps the file it wrote for a book left alone', async () => {
+    const { book, run, updateBook } = start();
+    arrangeDownload(() => {});
 
     expect(await run()).toBe(true);
     expect(book).toMatchObject({ downloadedAt: 9000, coverDownloadedAt: 9000 });
@@ -504,9 +332,11 @@ describe('useBookTransferActions deleting a book while it downloads (#9232)', ()
 
   it('keeps a change made to the entry while the book downloads', async () => {
     const { book, run, updateBook } = start({ progress: [1, 100] });
-    downloadBook.mockImplementationOnce(async (downloaded) => {
+    routing.backends = ['webdav'];
+    runFileBookDownload.mockImplementationOnce(async (_env, downloaded) => {
       useLibraryStore.getState().setLibrary([{ ...book, progress: [50, 100], updatedAt: 7000 }]);
       stamp(downloaded);
+      return true;
     });
 
     expect(await run()).toBe(true);
@@ -517,78 +347,14 @@ describe('useBookTransferActions deleting a book while it downloads (#9232)', ()
   });
 
   it('does not report a failure for a deleted book', async () => {
-    const { book, run, dispatch } = start({});
-    downloadBook.mockImplementationOnce(async () => {
+    const { book, run, dispatch } = start();
+    routing.backends = ['webdav'];
+    runFileBookDownload.mockImplementationOnce(async () => {
       markBookDeleted(book, 5000, false);
-      throw new Error('No such file or directory');
+      return false;
     });
 
     expect(await run()).toBe(false);
     expect(dispatch).not.toHaveBeenCalled();
-  });
-});
-
-describe('useBookTransferActions BookOrbit books', () => {
-  it('downloads a matched Readest Cloud book from the cloud when this device has no BookOrbit account', async () => {
-    downloadBookOrbitEbook.mockResolvedValueOnce(false);
-    const downloadBook = vi.fn(async () => {});
-    const { result, updateBook } = setup({ downloadBook } as unknown as AppService);
-    const book = makeBook({
-      uploadedAt: 12345,
-      metadata: {
-        title: 'Title',
-        author: 'Author',
-        language: 'en',
-        bookOrbitSource: 'bookorbit:ebook:1:2',
-      },
-    });
-
-    const ok = await result.current.handleBookDownload(book, { queued: false });
-
-    expect(downloadBookOrbitEbook).toHaveBeenCalled();
-    expect(downloadBook).toHaveBeenCalledWith(book, false, false, expect.any(Function));
-    expect(updateBook).toHaveBeenCalledWith(envConfig, book);
-    expect(ok).toBe(true);
-  });
-
-  it('downloads a linked Readest Cloud book from the cloud when the BookOrbit server cannot be reached', async () => {
-    downloadBookOrbitEbook.mockRejectedValueOnce(new Error('BookOrbit file download failed: 503'));
-    const downloadBook = vi.fn(async () => {});
-    const { result } = setup({ downloadBook } as unknown as AppService);
-    const book = makeBook({
-      uploadedAt: 12345,
-      metadata: {
-        title: 'Title',
-        author: 'Author',
-        language: 'en',
-        bookOrbitSource: 'bookorbit:ebook:1:2',
-      },
-    });
-
-    const ok = await result.current.handleBookDownload(book, { queued: false });
-
-    expect(downloadBook).toHaveBeenCalledWith(book, false, false, expect.any(Function));
-    expect(ok).toBe(true);
-  });
-
-  it('reports a failed BookOrbit download of a book kept nowhere else without trying the cloud', async () => {
-    downloadBookOrbitEbook.mockRejectedValueOnce(new Error('BookOrbit file download failed: 503'));
-    const downloadBook = vi.fn(async () => {});
-    const dispatchSpy = vi.spyOn(eventDispatcher, 'dispatch');
-    const { result } = setup({ downloadBook } as unknown as AppService);
-    const book = makeBook({
-      metadata: {
-        title: 'Title',
-        author: 'Author',
-        language: 'en',
-        bookOrbitSource: 'bookorbit:ebook:1:2',
-      },
-    });
-
-    const ok = await result.current.handleBookDownload(book, { queued: false });
-
-    expect(downloadBook).not.toHaveBeenCalled();
-    expect(ok).toBe(false);
-    expect(dispatchSpy).toHaveBeenCalledWith('toast', expect.objectContaining({ type: 'error' }));
   });
 });

@@ -6,13 +6,8 @@ import { useSettingsStore } from '@/store/settingsStore';
 import type { ABSServer } from '@/types/audiobookshelf';
 import type { AppService } from '@/types/system';
 import type { SystemSettings } from '@/types/settings';
-
 // absServerStore publishes replica upserts from its mutators (the token
 // refresh goes through updateServer); the network side is irrelevant here.
-vi.mock('@/services/sync/replicaPublish', () => ({
-  publishReplicaUpsert: vi.fn(),
-  publishReplicaDelete: vi.fn(),
-}));
 
 const server: ABSServer = {
   id: 's1',

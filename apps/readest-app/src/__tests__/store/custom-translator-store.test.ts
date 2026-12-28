@@ -5,11 +5,6 @@ import { useSettingsStore } from '@/store/settingsStore';
 import type { CustomTranslator } from '@/types/translation';
 import type { SystemSettings } from '@/types/settings';
 
-vi.mock('@/services/sync/replicaPublish', () => ({
-  publishReplicaUpsert: vi.fn(),
-  publishReplicaDelete: vi.fn(),
-}));
-
 const remote = (overrides: Partial<CustomTranslator> = {}): CustomTranslator => ({
   id: 't-1',
   type: 'openai-compatible',

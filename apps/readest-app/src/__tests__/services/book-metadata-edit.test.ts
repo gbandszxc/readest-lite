@@ -7,7 +7,7 @@ vi.mock('@/services/environment', () => ({
 }));
 
 import { buildFeedBookUrl } from '@/services/rss/feedBookUrl';
-import { saveBookMetadataEdit, saveKOSyncFilename } from '@/services/bookMetadataEdit';
+import { saveBookMetadataEdit } from '@/services/bookMetadataEdit';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import type { Book } from '@/types/book';
@@ -43,7 +43,7 @@ describe('saveBookMetadataEdit (#6584)', () => {
     useBookDataStore.setState({ booksData: {} });
   });
 
-  test('refreshes an offline feed cover and uploads it when picked again (#9096)', async () => {
+  test('refreshes an offline feed cover locally and clears its download marker (#9096)', async () => {
     const feed = makeBook({
       url: buildFeedBookUrl('https://librivox.org/rss/latest_releases'),
       uploadedAt: null,
@@ -52,58 +52,59 @@ describe('saveBookMetadataEdit (#6584)', () => {
     });
     useLibraryStore.getState().setLibrary([feed]);
     appService.computeCoverHash = vi.fn(async () => 'custom');
-    appService.uploadBookCover = vi.fn(async () => {});
-    const pickCover = (loggedIn: boolean) =>
-      saveBookMetadataEdit(
-        envConfig,
-        feed,
-        { ...metadata, coverImageBlobUrl: 'blob:cover' },
-        [],
-        loggedIn,
-      );
-    await pickCover(false);
-    expect(appService.uploadBookCover).not.toHaveBeenCalled();
+
+    await saveBookMetadataEdit(
+      envConfig,
+      feed,
+      { ...metadata, coverImageBlobUrl: 'blob:cover' },
+      [],
+      false,
+    );
+
+    expect(appService.updateCoverImage).toHaveBeenCalledWith(feed, 'blob:cover', undefined);
     expect(useLibraryStore.getState().library[0]).toMatchObject({
-      coverHash: 'custom',
-      coverDownloadedAt: null,
-    });
-    await pickCover(true);
-    expect(appService.uploadBookCover).toHaveBeenCalledOnce();
-    expect(useLibraryStore.getState().library[0]).toMatchObject({
-      uploadedAt: null,
       coverHash: 'custom',
       coverUpdatedAt: expect.any(Number),
-      coverDownloadedAt: expect.any(Number),
+      coverDownloadedAt: null,
+      uploadedAt: null,
     });
   });
 
-  test('uploads the same feed cover again when an older version marked it as stored (#9096)', async () => {
-    const feed = makeBook({
-      url: buildFeedBookUrl('https://librivox.org/rss/latest_releases'),
-      coverHash: 'custom',
-      coverDownloadedAt: 1,
+  test('bumps the cover stamp when the picked cover differs from the local hash', async () => {
+    const book = makeBook({ coverHash: 'old' });
+    useLibraryStore.getState().setLibrary([book]);
+    appService.computeCoverHash = vi.fn(async () => 'new');
+
+    await saveBookMetadataEdit(
+      envConfig,
+      book,
+      { ...metadata, coverImageBlobUrl: 'blob:cover' },
+      [],
+      false,
+    );
+
+    expect(useLibraryStore.getState().library[0]).toMatchObject({
+      coverHash: 'new',
+      coverUpdatedAt: expect.any(Number),
     });
-    useLibraryStore.getState().setLibrary([feed]);
-    appService.computeCoverHash = vi.fn(async () => 'custom');
-    appService.uploadBookCover = vi.fn(async () => {});
-
-    const edit = { ...metadata, coverImageBlobUrl: 'blob:cover' };
-    await saveBookMetadataEdit(envConfig, feed, edit, [], true);
-
-    expect(appService.uploadBookCover).toHaveBeenCalledOnce();
   });
 
-  test('stamps a feed cover when its upload ends, so a pull meanwhile cannot hide it (#9096)', async () => {
-    const feed = makeBook({ url: buildFeedBookUrl('https://librivox.org/rss/latest_releases') });
-    useLibraryStore.getState().setLibrary([feed]);
-    vi.useFakeTimers({ now: 1000, toFake: ['Date'] });
-    appService.computeCoverHash = vi.fn(async () => 'custom');
-    appService.uploadBookCover = vi.fn(async () => void vi.setSystemTime(11_000));
+  test('keeps the old cover hash when the cover change yields no hash', async () => {
+    const book = makeBook({ coverHash: 'old' });
+    useLibraryStore.getState().setLibrary([book]);
+    appService.computeCoverHash = vi.fn(async () => null);
 
-    const edit = { ...metadata, coverImageBlobUrl: 'blob:cover' };
-    await saveBookMetadataEdit(envConfig, feed, edit, [], true).finally(() => vi.useRealTimers());
+    await saveBookMetadataEdit(
+      envConfig,
+      book,
+      { ...metadata, coverImageBlobUrl: 'blob:cover' },
+      [],
+      false,
+    );
 
-    expect(useLibraryStore.getState().library[0]?.coverUpdatedAt).toBe(11_000);
+    const saved = useLibraryStore.getState().library[0]!;
+    expect(saved.coverHash).toBe('old');
+    expect(saved.coverUpdatedAt).toBeUndefined();
   });
 
   describe('progress saved while the cover is handled (#9130)', () => {
@@ -127,16 +128,22 @@ describe('saveBookMetadataEdit (#6584)', () => {
         },
       });
       appService.computeCoverHash = vi.fn(async () => 'custom');
-      appService.uploadBookCover = vi.fn(async () => {});
     });
 
     test.each([
       'updateCoverImage',
-      'uploadBookCover',
+      'computeCoverHash',
     ] as const)('keeps progress saved during %s', async (step) => {
-      appService[step] = vi.fn(async () => turnPage());
+      if (step === 'updateCoverImage') {
+        appService.updateCoverImage = vi.fn(async () => turnPage());
+      } else {
+        appService.computeCoverHash = vi.fn(async () => {
+          turnPage();
+          return 'custom';
+        });
+      }
 
-      await saveBookMetadataEdit(envConfig, makeBook(), edit(), [], true);
+      await saveBookMetadataEdit(envConfig, makeBook(), edit(), [], false);
 
       expect(useLibraryStore.getState().library[0]).toMatchObject({
         title: 'New Title',
@@ -151,23 +158,11 @@ describe('saveBookMetadataEdit (#6584)', () => {
       });
     });
 
-    test('saves the edit before the upload, without advertising the new cover', async () => {
-      let saved: Book[] = [];
-      let savedAtUpload: Book | undefined;
-      appService.saveLibraryBooks = vi.fn(async (books: Book[]) => void (saved = books));
-      appService.uploadBookCover = vi.fn(async () => void (savedAtUpload = saved[0]));
+    test('keeps the edit and the old cover hash when the cover update fails', async () => {
+      appService.updateCoverImage = vi.fn().mockRejectedValue(new Error('disk full'));
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-      await saveBookMetadataEdit(envConfig, makeBook(), edit(), [], true);
-
-      expect(savedAtUpload).toMatchObject({ title: 'New Title', coverHash: 'old' });
-      expect(savedAtUpload!.coverUpdatedAt).toBeUndefined();
-      expect(saved[0]!.coverHash).toBe('custom');
-    });
-
-    test('keeps the edit and the old cover hash when the upload fails', async () => {
-      appService.uploadBookCover = vi.fn().mockRejectedValue(new Error('offline'));
-
-      await saveBookMetadataEdit(envConfig, makeBook(), edit(), [], true);
+      await saveBookMetadataEdit(envConfig, makeBook(), edit(), [], false);
 
       const saved = useLibraryStore.getState().library[0]!;
       expect(saved).toMatchObject({ title: 'New Title', coverHash: 'old' });
@@ -213,72 +208,5 @@ describe('saveBookMetadataEdit (#6584)', () => {
     const readerBook = useBookDataStore.getState().getBookData('h1')!.book!;
     expect(readerBook.tags).toEqual(['read']);
     expect(readerBook.title).toBe('New Title');
-  });
-});
-
-describe('saveKOSyncFilename (#7864)', () => {
-  let appService: Partial<AppService>;
-  let envConfig: EnvConfigType;
-  const readerBook = makeBook({ metadata: { ...metadata, title: 'Reader Title' } });
-
-  beforeEach(() => {
-    appService = { saveLibraryBooks: vi.fn().mockResolvedValue(undefined) };
-    envConfig = { getAppService: vi.fn().mockResolvedValue(appService as AppService) };
-    useLibraryStore
-      .getState()
-      .setLibrary([makeBook({ metadata: { ...metadata }, updatedAt: 500 })]);
-    useBookDataStore.setState({
-      booksData: {
-        h1: {
-          id: 'h1',
-          book: readerBook,
-          file: null,
-          config: null,
-          bookDoc: null,
-          isFixedLayout: false,
-        },
-      },
-    });
-  });
-
-  test('stores the name in the synced metadata of the library and the open reader', async () => {
-    await saveKOSyncFilename(envConfig, readerBook, 'Author - New Title.epub');
-
-    const saved = useLibraryStore.getState().library[0]!;
-    expect(saved.metadata).toEqual({ ...metadata, kosyncFilename: 'Author - New Title.epub' });
-    expect(saved.metadataUpdatedAt).toBeGreaterThan(0);
-    expect(saved.updatedAt).toBe(500);
-    expect(appService.saveLibraryBooks).toHaveBeenCalledWith([saved]);
-    const opened = useBookDataStore.getState().getBookData('h1')!.book!;
-    expect(opened.metadata?.kosyncFilename).toBe('Author - New Title.epub');
-    expect(opened.metadataUpdatedAt).toBe(saved.metadataUpdatedAt);
-  });
-
-  test('the open reader keeps the later of two overlapping saves', async () => {
-    let finishFirstWrite!: () => void;
-    appService.saveLibraryBooks = vi
-      .fn()
-      .mockImplementationOnce(() => new Promise<void>((resolve) => (finishFirstWrite = resolve)))
-      .mockResolvedValue(undefined);
-
-    const first = saveKOSyncFilename(envConfig, readerBook, 'First.epub');
-    const second = saveKOSyncFilename(envConfig, readerBook, 'Second.epub');
-    await second;
-    finishFirstWrite();
-    await first;
-
-    const opened = useBookDataStore.getState().getBookData('h1')!.book!;
-    expect(opened.metadata?.kosyncFilename).toBe('Second.epub');
-  });
-
-  test('clears the name so the book follows the File Name Format again', async () => {
-    await saveKOSyncFilename(envConfig, readerBook, 'Author - New Title.epub');
-    await saveKOSyncFilename(envConfig, readerBook, undefined);
-
-    const saved = useLibraryStore.getState().library[0]!;
-    expect(saved.metadata).toEqual(metadata);
-    expect(useBookDataStore.getState().getBookData('h1')!.book!.metadata).not.toHaveProperty(
-      'kosyncFilename',
-    );
   });
 });

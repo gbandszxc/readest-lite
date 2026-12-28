@@ -6,7 +6,6 @@ import type { BookMetadata } from '@/libs/document';
 import { eventDispatcher } from '@/utils/event';
 
 const getAccessToken = vi.hoisted(() => vi.fn<() => Promise<string | null>>());
-vi.mock('@/utils/access', () => ({ getAccessToken }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (text: string) => text }));
 
 const { useMetadataEdit } = await import('@/components/metadata/useMetadataEdit');

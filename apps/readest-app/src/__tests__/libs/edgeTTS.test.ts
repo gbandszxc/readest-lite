@@ -12,16 +12,6 @@ vi.mock('isomorphic-ws', () => ({
   },
 }));
 
-// Stub the Supabase client so importing edgeTTS.ts (transitively via
-// @/utils/fetch -> @/utils/access) does not instantiate a real GoTrueClient.
-// Each `vi.resetModules()` would otherwise create another client and Supabase
-// logs "Multiple GoTrueClient instances detected" to stderr.
-vi.mock('@/utils/supabase', () => ({
-  supabase: { auth: { getSession: async () => ({ data: { session: null } }) } },
-  createSupabaseClient: () => ({}),
-  createSupabaseAdminClient: () => ({}),
-}));
-
 // The Workers path opens its socket through cloudflare:sockets; its frame
 // handling has its own tests in workersWebSocket.test.ts.
 vi.mock('@/libs/workersWebSocket', () => ({ connectWorkersWebSocket: vi.fn() }));
@@ -119,7 +109,7 @@ describe('EdgeSpeechTTS on Cloudflare Workers', () => {
 
     // Import AFTER the mocks and globals are set up.
     const { EdgeSpeechTTS } = await import('@/libs/edgeTTS');
-    const tts = new EdgeSpeechTTS('wss');
+    const tts = new EdgeSpeechTTS();
     const response = await tts.create({
       lang: 'en-US',
       text: 'hello',
@@ -199,7 +189,7 @@ describe('EdgeSpeechTTS on Cloudflare Workers', () => {
     await mockWorkersSocket(mockSocket);
 
     const { EdgeSpeechTTS } = await import('@/libs/edgeTTS');
-    const tts = new EdgeSpeechTTS('wss');
+    const tts = new EdgeSpeechTTS();
     const response = await tts.create({
       lang: 'en-US',
       text: 'hello',
@@ -222,7 +212,7 @@ describe('EdgeSpeechTTS on Cloudflare Workers', () => {
     );
 
     const { EdgeSpeechTTS } = await import('@/libs/edgeTTS');
-    const tts = new EdgeSpeechTTS('wss');
+    const tts = new EdgeSpeechTTS();
     await expect(
       tts.create({
         lang: 'en-US',
@@ -248,7 +238,7 @@ describe('EdgeSpeechTTS on Cloudflare Workers', () => {
         .mockReturnValue(new Promise(() => {}));
       const { EdgeSpeechTTS } = await import('@/libs/edgeTTS');
       vi.useFakeTimers();
-      const created = new EdgeSpeechTTS('wss').create(payload);
+      const created = new EdgeSpeechTTS().create(payload);
       const outcome = track(created);
       await vi.waitFor(() => expect(connect).toHaveBeenCalled());
       await vi.advanceTimersByTimeAsync(30_000);
@@ -269,7 +259,7 @@ describe('EdgeSpeechTTS on Cloudflare Workers', () => {
       await mockWorkersSocket(socket);
       const { EdgeSpeechTTS } = await import('@/libs/edgeTTS');
       vi.useFakeTimers();
-      const created = new EdgeSpeechTTS('wss').create(payload);
+      const created = new EdgeSpeechTTS().create(payload);
       const outcome = track(created);
       await vi.waitFor(() => expect(socket.send).toHaveBeenCalled());
       await vi.advanceTimersByTimeAsync(29_000);
@@ -329,8 +319,8 @@ describe('EdgeSpeechTTS on Cloudflare Workers', () => {
     await mockWorkersSocket(mockSocket);
 
     const { EdgeSpeechTTS } = await import('@/libs/edgeTTS');
-    const tts = new EdgeSpeechTTS('wss');
-    const { boundaries } = await tts.createWithBoundaries({
+    const tts = new EdgeSpeechTTS();
+    const { boundaries } = await tts.createAudioData({
       lang: 'en-US',
       text: 'Hello brave',
       voice: 'en-US-AriaNeural',

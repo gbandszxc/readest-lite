@@ -15,7 +15,7 @@ vi.mock('@/components/Dialog', () => ({
 
 import SyncInfoDialog from '@/app/reader/components/SyncInfoDialog';
 
-const metadata = { title: 'My Book', author: [{ name: 'Jane Doe' }], language: 'en' };
+const metadata = { title: 'My Book', author: 'Jane Doe', language: 'en' };
 
 const renderDialog = () =>
   render(

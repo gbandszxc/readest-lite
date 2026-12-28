@@ -21,15 +21,6 @@ const h = vi.hoisted(() => ({
   appService: {} as Record<string, unknown>,
 }));
 
-vi.mock('@/utils/access', () => ({
-  getAccessToken: async () => {
-    await h.sessionWait;
-    return h.sessionLost ? null : h.token;
-  },
-  getSignedInToken: () => h.token,
-  isCustomTranslatorAllowed: (token: string | null) => !!token && h.premium,
-  isSelfHosted: () => h.selfHosted,
-}));
 vi.mock('@/services/translators/custom/openaiCompatible', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/translators/custom/openaiCompatible')>()),
   generateChatText: h.generateChatText,

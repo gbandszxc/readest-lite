@@ -59,12 +59,6 @@ vi.mock('@/app/reader/hooks/useAutoScrollSpeedGesture', () => ({
 vi.mock('@/app/reader/hooks/useMiddleClickAutoscroll', () => ({
   useMiddleClickAutoscroll: () => null,
 }));
-vi.mock('@/app/reader/hooks/useKOSync', () => ({
-  useKOSync: (key: string) => {
-    useBookProgress(key);
-    return {};
-  },
-}));
 vi.mock('@/app/reader/hooks/useIframeEvents', () => ({
   useMouseEvent: () => ({}),
   useTouchEvent: () => ({}),
@@ -75,12 +69,6 @@ vi.mock('@/app/reader/hooks/useFormFields', () => ({ useFormFields: () => {} }))
 vi.mock('@/app/reader/hooks/usePagination', () => ({ usePagination: () => ({}) }));
 vi.mock('@/app/reader/hooks/useProgressSync', () => ({
   useProgressSync: (key: string) => {
-    counts.followers++;
-    useBookProgress(key);
-  },
-}));
-vi.mock('@/app/reader/hooks/useABSProgressSync', () => ({
-  useABSProgressSync: (key: string) => {
     counts.followers++;
     useBookProgress(key);
   },
@@ -111,8 +99,6 @@ vi.mock('@/hooks/useAutoFocus', () => ({ useAutoFocus: () => {} }));
 vi.mock('@/hooks/useEinkMode', () => ({ useEinkMode: () => ({}) }));
 vi.mock('@/hooks/useUICSS', () => ({ useUICSS: () => {} }));
 vi.mock('@/hooks/useDiscordPresence', () => ({ useDiscordPresence: () => {} }));
-vi.mock('@/app/reader/hooks/bookOrbitProgressProvider', () => ({ bookOrbitProgressProvider: {} }));
-vi.mock('@/app/reader/hooks/grimmoryProgressProvider', () => ({ grimmoryProgressProvider: {} }));
 vi.mock('@/app/reader/components/paragraph', () => ({
   ParagraphControl: () => {
     counts.paragraph++;

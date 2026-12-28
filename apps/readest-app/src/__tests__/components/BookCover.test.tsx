@@ -148,7 +148,6 @@ describe('BookCover', () => {
   it.each([
     'ABS',
     'OPDSAUDIO',
-    'BOOKORBIT',
   ] as const)('does not label a streaming source code as a file format (%s)', (format) => {
     const { container } = render(<BookCover book={makeBook({ format, coverImageUrl: null })} />);
     expect(container.querySelector('.fallback-cover')?.textContent).not.toContain(format);

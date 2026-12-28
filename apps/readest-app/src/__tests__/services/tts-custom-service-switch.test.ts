@@ -11,10 +11,6 @@ import type { CustomTTSService } from '@/types/customTTS';
 
 // The voices are typed into each service, so nothing is fetched.
 vi.mock('@/services/ai/utils/httpFetch', () => ({ getAIFetch: () => vi.fn() }));
-vi.mock('@/utils/access', () => ({
-  getSignedInToken: () => 'token',
-  isCustomTTSAllowed: () => true,
-}));
 
 const otherEngine = (name: string): TTSClient => ({
   name,
@@ -49,15 +45,6 @@ vi.mock('@/services/tts/EdgeTTSClient', () => ({
   }),
 }));
 vi.mock('@/services/tts/NativeTTSClient', () => ({ NativeTTSClient: vi.fn() }));
-vi.mock('@/services/tts/providers/readest', () => ({
-  ReadestVoiceProvider: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
-    Object.assign(this, {
-      id: 'readest-tts',
-      getAllVoices: async () => [],
-      init: async () => false,
-    });
-  }),
-}));
 vi.mock('foliate-js/overlayer.js', () => ({ Overlayer: { highlight: 'highlightFn' } }));
 
 import { TTSController } from '@/services/tts/TTSController';
@@ -93,7 +80,7 @@ const speechTarget = async () => {
 
 beforeEach(async () => {
   localStorage.clear();
-  controller = new TTSController(null, view, true);
+  controller = new TTSController(null, view);
   controller.setCustomTTSServices(() => services);
   await controller.init();
   await controller.setLang('en');

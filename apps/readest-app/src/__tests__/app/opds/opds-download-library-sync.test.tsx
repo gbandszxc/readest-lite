@@ -51,12 +51,10 @@ const appService = {
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService, envConfig: { getAppService: async () => appService } }),
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (s: string) => s }));
 vi.mock('@/hooks/useTheme', () => ({ useTheme: () => {} }));
 vi.mock('@/hooks/useTransferQueue', () => ({ useTransferManager: () => {} }));
 vi.mock('@/hooks/useKeyDownActions', () => ({ useKeyDownActions: () => {} }));
-vi.mock('@/hooks/useQuotaStats', () => ({ useQuotaStats: () => ({ userProfilePlan: 'pro' }) }));
 vi.mock('@/store/themeStore', () => ({
   useThemeStore: () => ({ safeAreaInsets: null, isRoundedWindow: false, isIPhoneDuo: false }),
 }));
@@ -83,7 +81,7 @@ vi.mock('@/app/opds/components/Navigation', () => ({
 
 vi.mock('@/app/opds/utils/opdsReq', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/app/opds/utils/opdsReq')>()),
-  fetchWithAuth: vi.fn(async () => {
+  fetchOPDS: vi.fn(async () => {
     const xml = h.feed
       ? '<feed xmlns="http://www.w3.org/2005/Atom"><title>Catalog</title><id>urn:test:catalog</id>' +
         ENTRY.slice(ENTRY.indexOf('<entry')) +
@@ -94,11 +92,10 @@ vi.mock('@/app/opds/utils/opdsReq', async (importOriginal) => ({
     return res;
   }),
 }));
-vi.mock('@/libs/storage', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/libs/storage')>()),
+vi.mock('@/utils/download', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/download')>()),
   downloadFile: vi.fn(async () => ({})),
 }));
-vi.mock('@/services/opds/cloudUpload', () => ({ queueOPDSBookUploads: () => {} }));
 vi.mock('@/services/opds/sourceMap', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/opds/sourceMap')>()),
   upsertOPDSSourceMapping: vi.fn(async () => {}),
@@ -114,7 +111,7 @@ vi.mock('@/services/sync/file/runLibrarySync', async (importOriginal) => ({
 
 const { default: BrowserPage } = await import('@/app/opds/page');
 const { useLibraryStore } = await import('@/store/libraryStore');
-const { downloadFile } = await import('@/libs/storage');
+const { downloadFile } = await import('@/utils/download');
 
 beforeEach(() => {
   vi.useFakeTimers();

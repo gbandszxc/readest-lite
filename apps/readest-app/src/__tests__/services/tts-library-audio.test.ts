@@ -7,7 +7,6 @@ import { ttsDownloadManager } from '@/services/tts/ttsDownloadManager';
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import { BookTTSCacheStore } from '@/services/tts/providers/bookCacheStore';
 import { EdgeSpeechProvider } from '@/services/tts/providers/edge';
-import { ReadestVoiceProvider } from '@/services/tts/providers/readest';
 import type { AppService } from '@/types/system';
 import type { Book } from '@/types/book';
 import type { TTSRoles } from '@/services/tts/types';
@@ -34,7 +33,7 @@ const openAlice = async (
     }),
   } as unknown as AppService;
   const saved = language && { primaryLanguage: language, metadata: { language } };
-  const audio = await openLibraryAudio(app, { hash: 'alice', format, ...saved } as Book, false);
+  const audio = await openLibraryAudio(app, { hash: 'alice', format, ...saved } as Book);
   onTestFinished(audio.release);
   return audio;
 };
@@ -51,7 +50,6 @@ beforeEach(() => {
   vi.spyOn(BookTTSCacheStore.prototype, 'canStoreDownloads').mockResolvedValue(true);
   vi.spyOn(BookTTSCacheStore.prototype, 'open').mockResolvedValue();
   vi.spyOn(EdgeSpeechProvider.prototype, 'init').mockResolvedValue(true);
-  vi.spyOn(ReadestVoiceProvider.prototype, 'getAllVoices').mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -153,7 +151,6 @@ test('purge waits for the opening book to close and prevents reopening during de
 
 test.each([
   'custom-tts',
-  'readest-tts',
 ])('falls back without replacing the unavailable %s preference', async (engine) => {
   TTSUtils.setPreferredClient(engine, 'en');
   const { speaker } = await openAlice();

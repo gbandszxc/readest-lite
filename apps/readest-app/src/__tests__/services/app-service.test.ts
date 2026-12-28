@@ -38,16 +38,6 @@ vi.mock('@/services/bookService', () => ({
   saveBookConfig: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@/services/cloudService', () => ({
-  deleteBook: vi.fn().mockResolvedValue(undefined),
-  uploadFileToCloud: vi.fn().mockResolvedValue('url'),
-  uploadBook: vi.fn().mockResolvedValue(undefined),
-  downloadCloudFile: vi.fn().mockResolvedValue(undefined),
-  downloadBookCovers: vi.fn().mockResolvedValue(undefined),
-  downloadBook: vi.fn().mockResolvedValue(undefined),
-  downloadReplicaFileFromCloud: vi.fn().mockResolvedValue(undefined),
-}));
-
 vi.mock('@/services/tts/providers/bookCacheStore', () => ({
   clearBookTTSDownloads: vi.fn().mockResolvedValue(undefined),
 }));
@@ -157,7 +147,6 @@ import { BaseAppService } from '@/services/appService';
 import * as Settings from '@/services/settingsService';
 import { broadcastGlobalSettings } from '@/utils/settingsSync';
 import * as BookSvc from '@/services/bookService';
-import * as CloudSvc from '@/services/cloudService';
 import * as LibrarySvc from '@/services/libraryService';
 import * as DictSvc from '@/services/dictionaries/dictionaryService';
 import * as PluginImport from '@/services/dictionaries/plugins/import';
@@ -777,7 +766,7 @@ describe('BaseAppService', () => {
     await service.deleteBook(book, 'local');
     expect(broadcastBookPurge).not.toHaveBeenCalled();
 
-    vi.mocked(CloudSvc.deleteBook).mockRejectedValueOnce(new Error('file in use'));
+    vi.mocked(mockFs.removeDir).mockRejectedValueOnce(new Error('file in use'));
     await expect(service.deleteBook(book, 'purge')).rejects.toThrow('file in use');
     expect(broadcastBookPurge).not.toHaveBeenCalled();
 
@@ -796,18 +785,20 @@ describe('BaseAppService', () => {
     ])('leaves nothing of a book %s', async (_name, current) => {
       const purgesBefore = getPurgeCount('late');
       await service.deleteBook({ ...before }, 'purge');
-      vi.mocked(CloudSvc.deleteBook).mockClear();
+      const deleteBook = vi.spyOn(service, 'deleteBook').mockResolvedValue();
 
       expect(await discardDeletedDownload(service, before, current, purgesBefore)).toBe(true);
-      expect(vi.mocked(CloudSvc.deleteBook).mock.calls.map((call) => call[2])).toEqual(['purge']);
+      expect(deleteBook.mock.calls.map((call) => call[1])).toEqual(['purge']);
+      deleteBook.mockRestore();
     });
 
     test('keeps the notes of a book purged before it was downloaded again', async () => {
       await service.deleteBook({ ...before }, 'purge');
-      vi.mocked(CloudSvc.deleteBook).mockClear();
+      const deleteBook = vi.spyOn(service, 'deleteBook').mockResolvedValue();
 
       await discardDeletedDownload(service, before, deleted, getPurgeCount('late'));
-      expect(vi.mocked(CloudSvc.deleteBook).mock.calls.map((call) => call[2])).toEqual(['local']);
+      expect(deleteBook.mock.calls.map((call) => call[1])).toEqual(['local']);
+      deleteBook.mockRestore();
     });
   });
 
@@ -1022,7 +1013,7 @@ describe('BaseAppService', () => {
     });
 
     test('does not clear queued downloads when local deletion fails', async () => {
-      vi.mocked(CloudSvc.deleteBook).mockRejectedValueOnce(new Error('disk failure'));
+      vi.mocked(mockFs.removeFile).mockRejectedValueOnce(new Error('disk failure'));
 
       await expect(service.deleteBook(book, 'local')).rejects.toThrow('disk failure');
       expect(ttsDownloadManager.removeBook).not.toHaveBeenCalled();
@@ -1048,19 +1039,19 @@ describe('BaseAppService', () => {
       await vi.waitFor(() => expect(ttsDownloadManager.removeBook).toHaveBeenCalled());
       expect(ttsDownloadManager.removeBook).toHaveBeenCalledWith('book-hash');
       expect(ttsSessionManager.stopBook).not.toHaveBeenCalled();
-      expect(CloudSvc.deleteBook).not.toHaveBeenCalled();
+      expect(mockFs.removeDir).not.toHaveBeenCalled();
 
       finishDownloadCancellation();
       await vi.waitFor(() => expect(ttsSessionManager.stopBook).toHaveBeenCalled());
       expect(ttsSessionManager.stopBook).toHaveBeenCalledWith('book-hash', 'deleted');
-      expect(CloudSvc.deleteBook).not.toHaveBeenCalled();
+      expect(mockFs.removeDir).not.toHaveBeenCalled();
       const open = vi.fn();
       await expect(ttsDownloadManager.openLibraryBook(book.hash, open)).rejects.toThrow();
       expect(open).not.toHaveBeenCalled();
 
       finishSessionStop();
       await deletion;
-      expect(CloudSvc.deleteBook).toHaveBeenCalled();
+      expect(mockFs.removeDir).toHaveBeenCalledWith('book-hash', 'Books', true);
     });
 
     test('waits for active download cancellation before clearing pinned audio', async () => {
@@ -1119,84 +1110,6 @@ describe('BaseAppService', () => {
 
       // Should not have tried to read the backup file
       expect(mockFs.readFile).not.toHaveBeenCalledWith('library_backup.json', 'Books', 'text');
-    });
-  });
-
-  // Issue #5675: the native downloader writes with `File::create`, which does
-  // NOT create parent directories — a missing bundle dir surfaces as
-  // "No such file or directory (os error 2)". The pull path only mints (and
-  // mkdirs) a bundle dir for records it has never seen; a record whose
-  // directory was lost afterwards, a transfer replayed from the persisted
-  // queue, or a Retry All all reach the download with no directory. Book
-  // downloads already guard this (cloudService.downloadBook), replica
-  // downloads did not.
-  describe('downloadReplicaFile', () => {
-    test('creates the bundle directory before downloading', async () => {
-      await service.downloadReplicaFile(
-        'font',
-        'c1',
-        'Georgia.ttf',
-        'v04c1uy/Georgia.ttf',
-        'Fonts',
-      );
-
-      expect(mockFs.createDir).toHaveBeenCalledWith('v04c1uy', 'Fonts', true);
-    });
-
-    test('creates the directory before the download starts, not after', async () => {
-      const CloudSvc = await import('@/services/cloudService');
-      await service.downloadReplicaFile(
-        'font',
-        'c1',
-        'Georgia.ttf',
-        'v04c1uy/Georgia.ttf',
-        'Fonts',
-      );
-
-      const mkdirOrder = (mockFs.createDir as ReturnType<typeof vi.fn>).mock
-        .invocationCallOrder[0]!;
-      const downloadOrder = (CloudSvc.downloadReplicaFileFromCloud as ReturnType<typeof vi.fn>).mock
-        .invocationCallOrder[0]!;
-      expect(mkdirOrder).toBeLessThan(downloadOrder);
-    });
-
-    test('nested bundle paths create the full parent chain', async () => {
-      await service.downloadReplicaFile(
-        'dictionary',
-        'd1',
-        'concise.css',
-        'bundle-1/assets/concise.css',
-        'Dictionaries',
-      );
-
-      expect(mockFs.createDir).toHaveBeenCalledWith('bundle-1/assets', 'Dictionaries', true);
-    });
-
-    test('a flat legacy path with no bundle dir does not create a directory', async () => {
-      await service.downloadReplicaFile('font', 'c1', 'Georgia.ttf', 'Georgia.ttf', 'Fonts');
-
-      expect(mockFs.createDir).not.toHaveBeenCalled();
-    });
-
-    test('still downloads to the resolved absolute destination', async () => {
-      const CloudSvc = await import('@/services/cloudService');
-      await service.downloadReplicaFile(
-        'font',
-        'c1',
-        'Georgia.ttf',
-        'v04c1uy/Georgia.ttf',
-        'Fonts',
-      );
-
-      expect(CloudSvc.downloadReplicaFileFromCloud).toHaveBeenCalledWith(
-        service,
-        expect.objectContaining({
-          kind: 'font',
-          replicaId: 'c1',
-          filename: 'Georgia.ttf',
-          dst: expect.stringContaining('v04c1uy/Georgia.ttf'),
-        }),
-      );
     });
   });
 });

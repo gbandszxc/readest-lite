@@ -6,9 +6,7 @@ import { ttsDownloadManager } from '@/services/tts/ttsDownloadManager';
 import { useLibraryStore } from '@/store/libraryStore';
 import type { Book } from '@/types/book';
 
-const { auth } = vi.hoisted(() => ({ auth: { user: null, token: null } }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: {} }) }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('@/services/tts/libraryAudio', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/tts/libraryAudio')>()),
   isLibraryAudioAllowed: () => true,

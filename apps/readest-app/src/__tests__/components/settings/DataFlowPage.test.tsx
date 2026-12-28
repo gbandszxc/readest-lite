@@ -22,9 +22,9 @@ vi.mock('@/components/settings/integrations/useFlowConnectors', async (importOri
 
 import DataFlowPage from '@/components/settings/integrations/DataFlowPage';
 
-const kosync = (over: Partial<FlowConnector> = {}): FlowConnector => ({
-  id: 'kosync',
-  title: 'KOReader',
+const webdav = (over: Partial<FlowConnector> = {}): FlowConnector => ({
+  id: 'webdav',
+  title: 'WebDAV',
   sources: ['progress'],
   sinks: ['progress'],
   check: vi.fn(async () => ({ ok: true })),
@@ -58,19 +58,19 @@ afterEach(() => {
 
 describe('DataFlowPage diagram', () => {
   it('puts sources on one side and sinks on the other', async () => {
-    h.connectors = [kosync(), readwise()];
+    h.connectors = [webdav(), readwise()];
     await renderPage();
 
-    expect(column('Sources').getByText('KOReader')).toBeTruthy();
+    expect(column('Sources').getByText('WebDAV')).toBeTruthy();
     expect(column('Sources').queryByText('Readwise')).toBeNull();
-    expect(column('Destinations').getByText('KOReader')).toBeTruthy();
+    expect(column('Destinations').getByText('WebDAV')).toBeTruthy();
     expect(column('Destinations').getByText('Readwise')).toBeTruthy();
   });
 
   it('shows entries received on the source side and sent on the sink side', async () => {
-    h.connectors = [kosync()];
-    recordFlow({ connector: 'kosync', direction: 'pull', kind: 'progress', count: 7 });
-    recordFlow({ connector: 'kosync', direction: 'push', kind: 'progress', count: 42 });
+    h.connectors = [webdav()];
+    recordFlow({ connector: 'webdav', direction: 'pull', kind: 'progress', count: 7 });
+    recordFlow({ connector: 'webdav', direction: 'push', kind: 'progress', count: 42 });
     await renderPage();
 
     expect(column('Sources').getByText('7')).toBeTruthy();
@@ -78,8 +78,8 @@ describe('DataFlowPage diagram', () => {
   });
 
   it('says which integrations need attention in words', async () => {
-    h.connectors = [kosync(), readwise()];
-    recordConnectionCheck('kosync', { ok: true });
+    h.connectors = [webdav(), readwise()];
+    recordConnectionCheck('webdav', { ok: true });
     recordConnectionCheck('readwise', { ok: true });
     recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', error: 'Bad token' });
     await renderPage();
@@ -87,18 +87,18 @@ describe('DataFlowPage diagram', () => {
     expect(screen.getByText('Working: 1')).toBeTruthy();
     expect(screen.getByText('Needs attention: 1')).toBeTruthy();
     expect(column('Destinations').getByLabelText('Readwise: Needs attention')).toBeTruthy();
-    expect(column('Destinations').getByLabelText('KOReader: Working')).toBeTruthy();
+    expect(column('Destinations').getByLabelText('WebDAV: Working')).toBeTruthy();
   });
 
   it('flags only the side of a two-way integration that failed', async () => {
-    h.connectors = [kosync()];
-    recordConnectionCheck('kosync', { ok: true });
-    recordFlow({ connector: 'kosync', direction: 'pull', kind: 'progress', count: 1 });
-    recordFlow({ connector: 'kosync', direction: 'push', kind: 'progress', error: 'HTTP 500' });
+    h.connectors = [webdav()];
+    recordConnectionCheck('webdav', { ok: true });
+    recordFlow({ connector: 'webdav', direction: 'pull', kind: 'progress', count: 1 });
+    recordFlow({ connector: 'webdav', direction: 'push', kind: 'progress', error: 'HTTP 500' });
     await renderPage();
 
-    expect(column('Sources').getByLabelText('KOReader: Working')).toBeTruthy();
-    expect(column('Destinations').getByLabelText('KOReader: Needs attention')).toBeTruthy();
+    expect(column('Sources').getByLabelText('WebDAV: Working')).toBeTruthy();
+    expect(column('Destinations').getByLabelText('WebDAV: Needs attention')).toBeTruthy();
     expect(screen.getByText('Working: 0')).toBeTruthy();
     expect(screen.getByText('Needs attention: 1')).toBeTruthy();
   });
@@ -113,9 +113,9 @@ describe('DataFlowPage diagram', () => {
 
 describe('DataFlowPage reset', () => {
   const seed = async () => {
-    h.connectors = [kosync()];
-    recordConnectionCheck('kosync', { ok: true });
-    recordFlow({ connector: 'kosync', direction: 'push', kind: 'progress', count: 42 });
+    h.connectors = [webdav()];
+    recordConnectionCheck('webdav', { ok: true });
+    recordFlow({ connector: 'webdav', direction: 'push', kind: 'progress', count: 42 });
     await renderPage();
   };
 
@@ -142,7 +142,7 @@ describe('DataFlowPage reset', () => {
 
 describe('DataFlowPage connection checks', () => {
   it('checks every integration when the page opens', async () => {
-    const first = kosync();
+    const first = webdav();
     const second = readwise();
     h.connectors = [first, second];
     await renderPage();
@@ -153,18 +153,18 @@ describe('DataFlowPage connection checks', () => {
   });
 
   it('does not repeat a check made in the last few minutes', async () => {
-    const connector = kosync();
+    const connector = webdav();
     h.connectors = [connector];
-    recordConnectionCheck('kosync', { ok: true });
+    recordConnectionCheck('webdav', { ok: true });
     await renderPage();
 
     expect(connector.check).not.toHaveBeenCalled();
   });
 
   it('rechecks on request', async () => {
-    const connector = kosync();
+    const connector = webdav();
     h.connectors = [connector];
-    recordConnectionCheck('kosync', { ok: true });
+    recordConnectionCheck('webdav', { ok: true });
     await renderPage();
 
     fireEvent.click(screen.getByRole('button', { name: 'Check All' }));
@@ -206,7 +206,7 @@ describe('DataFlowPage integration details', () => {
   });
 
   it('leaves out other integrations from the history', async () => {
-    recordFlow({ connector: 'kosync', direction: 'push', kind: 'progress', bookTitle: 'Emma' });
+    recordFlow({ connector: 'webdav', direction: 'push', kind: 'progress', bookTitle: 'Emma' });
     await openReadwise();
 
     expect(screen.queryByText('Emma')).toBeNull();

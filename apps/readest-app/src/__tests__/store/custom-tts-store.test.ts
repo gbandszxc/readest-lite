@@ -5,7 +5,6 @@ const { publishReplicaUpsert, publishReplicaDelete } = vi.hoisted(() => ({
   publishReplicaUpsert: vi.fn(),
   publishReplicaDelete: vi.fn(),
 }));
-vi.mock('@/services/sync/replicaPublish', () => ({ publishReplicaUpsert, publishReplicaDelete }));
 
 import { getEnabledCustomTTSServices, useCustomTTSStore } from '@/store/customTTSStore';
 import { useSettingsStore } from '@/store/settingsStore';

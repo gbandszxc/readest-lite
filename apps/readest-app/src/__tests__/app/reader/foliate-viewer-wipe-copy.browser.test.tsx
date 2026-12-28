@@ -109,10 +109,6 @@ vi.mock('@/app/reader/hooks/useMiddleClickAutoscroll', async (importOriginal) =>
   ...(await importOriginal<object>()),
   useMiddleClickAutoscroll: () => null,
 }));
-vi.mock('@/app/reader/hooks/useKOSync', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useKOSync: () => ({}),
-}));
 vi.mock('@/app/reader/hooks/useIframeEvents', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useMouseEvent: () => ({}),
@@ -132,10 +128,6 @@ vi.mock('@/app/reader/hooks/usePagination', async (importOriginal) => ({
 vi.mock('@/app/reader/hooks/useProgressSync', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useProgressSync: () => {},
-}));
-vi.mock('@/app/reader/hooks/useABSProgressSync', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  useABSProgressSync: () => {},
 }));
 vi.mock('@/app/reader/hooks/useProgressAutoSave', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -172,14 +164,6 @@ vi.mock('@/hooks/useUICSS', async (importOriginal) => ({
 vi.mock('@/hooks/useDiscordPresence', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useDiscordPresence: () => {},
-}));
-vi.mock('@/app/reader/hooks/bookOrbitProgressProvider', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  bookOrbitProgressProvider: {},
-}));
-vi.mock('@/app/reader/hooks/grimmoryProgressProvider', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  grimmoryProgressProvider: {},
 }));
 vi.mock('@/app/reader/components/paragraph', async (importOriginal) => ({
   ...(await importOriginal<object>()),

@@ -34,7 +34,6 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => mocks.params,
 }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => mocks.env }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => mocks.translate }));
 vi.mock('@/hooks/useMedianPageDurationSecs', () => ({
   useMedianPageDurationsSecs: () => mocks.durations,

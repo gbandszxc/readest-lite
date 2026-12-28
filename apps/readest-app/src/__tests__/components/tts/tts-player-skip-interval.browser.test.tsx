@@ -52,8 +52,6 @@ vi.mock('@/store/readerProgressStore', () => ({
   getBookProgress: () => null,
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null, token: null }) }));
-vi.mock('@/hooks/useQuotaStats', () => ({ useQuotaStats: () => ({ userProfilePlan: 'free' }) }));
 
 const { default: TTSPlayerSheet } = await import('@/app/reader/components/tts/TTSPlayerSheet');
 await import('@/styles/globals.css');

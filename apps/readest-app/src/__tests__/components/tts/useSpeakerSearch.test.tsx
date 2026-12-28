@@ -20,7 +20,6 @@ vi.mock('@/hooks/useTranslation', () => ({
 }));
 const envConfig = {};
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ envConfig, appService }) }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ token: 'token' }) }));
 vi.mock('@/store/bookDataStore', () => ({
   useBookDataStore: {
     getState: () => ({ getBookData: () => ({ book, bookDoc: { sections: [{}, {}, {}] } }) }),

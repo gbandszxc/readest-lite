@@ -2,16 +2,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-const { generateTextMock, getFromCacheMock, storeInCacheMock, isTauriMock, auth, h } = vi.hoisted(
-  () => ({
-    generateTextMock: vi.fn(),
-    getFromCacheMock: vi.fn(),
-    storeInCacheMock: vi.fn(),
-    isTauriMock: vi.fn(() => false),
-    auth: { token: null as string | null },
-    h: { appService: {} as unknown, destinations: [] as unknown[] },
-  }),
-);
+const { generateTextMock, getFromCacheMock, storeInCacheMock, isTauriMock, h } = vi.hoisted(() => ({
+  generateTextMock: vi.fn(),
+  getFromCacheMock: vi.fn(),
+  storeInCacheMock: vi.fn(),
+  isTauriMock: vi.fn(() => false),
+  h: { appService: {} as unknown, destinations: [] as unknown[] },
+}));
 
 vi.mock('ai', async (importOriginal) => ({
   ...(await importOriginal<typeof import('ai')>()),
@@ -30,16 +27,10 @@ vi.mock('@/services/environment', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/environment')>()),
   isTauriAppPlatform: isTauriMock,
 }));
-vi.mock('@/utils/supabase', () => ({ supabase: { auth: {}, from: vi.fn() } }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ token: auth.token }) }));
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: { getAppService: async () => h.appService } }),
 }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (s: string) => s }));
-vi.mock('@/services/sync/replicaPublish', () => ({
-  publishReplicaUpsert: vi.fn(),
-  publishReplicaDelete: vi.fn(),
-}));
 
 import { useTranslator } from '@/hooks/useTranslator';
 import { useCustomTranslatorStore } from '@/store/customTranslatorStore';
@@ -51,9 +42,6 @@ import {
 } from '@/services/translators';
 import type { CustomTranslator } from '@/types/translation';
 import { cloud, device } from '../services/translators/bookSyncFakes';
-
-const encode = (part: object) => Buffer.from(JSON.stringify(part)).toString('base64url');
-const sessionToken = (claims: object) => `${encode({ alg: 'none' })}.${encode(claims)}.sig`;
 
 const llm: CustomTranslator = {
   id: 'llm',
@@ -79,7 +67,6 @@ describe('custom translators in the registry and useTranslator', () => {
     getFromCacheMock.mockReset().mockResolvedValue(null);
     storeInCacheMock.mockReset().mockResolvedValue(undefined);
     isTauriMock.mockReturnValue(false);
-    auth.token = sessionToken({ plan: 'plus' });
     useCustomTranslatorStore.setState({ translators: [llm, deepl], prompts: [], loaded: true });
   });
 
@@ -91,7 +78,7 @@ describe('custom translators in the registry and useTranslator', () => {
   it('greys out the DeepL type on web and enables it in the app', () => {
     const web = getTranslators().find((t) => t.name === 'custom:dl')!;
     expect(web.disabled).toBe(true);
-    expect(getTranslatorDisplayLabel(web, true, true, (s) => s)).toBe('My DeepL (App only)');
+    expect(getTranslatorDisplayLabel(web, (s) => s)).toBe('My DeepL (App only)');
     isTauriMock.mockReturnValue(true);
     useCustomTranslatorStore.setState({ translators: [llm, { ...deepl, updatedAt: 2 }] });
     expect(getTranslators().find((t) => t.name === 'custom:dl')!.disabled).toBe(false);
@@ -144,28 +131,23 @@ describe('custom translators in the registry and useTranslator', () => {
     expect(result.current.translator!.name.startsWith('custom:')).toBe(false);
   });
 
-  it('marks custom translators premium-only and keeps them from free users', () => {
+  it('keeps custom translators available with no account or plan gate', async () => {
     const custom = getTranslators().find((t) => t.name === 'custom:llm')!;
-    expect(custom.premiumRequired).toBe(true);
-    expect(isTranslatorAvailable(custom, true, true)).toBe(true);
-    expect(isTranslatorAvailable(custom, true, false)).toBe(false);
-    expect(getTranslatorDisplayLabel(custom, true, false, (s) => s)).toBe('My LLM (Premium)');
+    expect('premiumRequired' in custom).toBe(false);
+    expect('authRequired' in custom).toBe(false);
+    expect(isTranslatorAvailable(custom)).toBe(true);
+    expect(getTranslatorDisplayLabel(custom, (s) => s)).toBe('My LLM');
     const builtIn = getTranslators().find((t) => t.name === 'google')!;
-    expect(isTranslatorAvailable(builtIn, true, false)).toBe(true);
-  });
+    expect(isTranslatorAvailable(builtIn)).toBe(true);
 
-  it('falls back to a built-in translator for a free user who picked a custom one', async () => {
-    auth.token = sessionToken({ plan: 'free' });
+    generateTextMock.mockResolvedValue({ text: 'Bonjour' });
     const { result } = renderHook(() => useTranslator({ provider: 'custom:llm' }));
-    await waitFor(() => expect(result.current.translator).toBeDefined());
-    expect(result.current.translator!.name.startsWith('custom:')).toBe(false);
-  });
-
-  it('falls back to a built-in translator when signed out', async () => {
-    auth.token = null;
-    const { result } = renderHook(() => useTranslator({ provider: 'custom:llm' }));
-    await waitFor(() => expect(result.current.translator).toBeDefined());
-    expect(result.current.translator!.name.startsWith('custom:')).toBe(false);
+    await waitFor(() => expect(result.current.translator?.name).toBe('custom:llm'));
+    let out: string[] = [];
+    await act(async () => {
+      out = await result.current.translate(['Hello']);
+    });
+    expect(out).toEqual(['Bonjour']);
   });
 });
 
@@ -192,7 +174,6 @@ describe('translations of a book synced with Book Data', () => {
     generateTextMock.mockReset();
     getFromCacheMock.mockReset().mockResolvedValue(null);
     storeInCacheMock.mockReset().mockResolvedValue(undefined);
-    auth.token = sessionToken({ plan: 'plus' });
     useCustomTranslatorStore.setState({ translators: [llm], prompts: [], loaded: true });
   });
 

@@ -6,13 +6,6 @@ vi.mock('@/services/dictionaries/contextDictionary', async (importOriginal) => (
   ...(await importOriginal<typeof import('@/services/dictionaries/contextDictionary')>()),
   lookupInContext: mocks.lookupInContext,
 }));
-vi.mock('@/utils/access', () => ({
-  getAccessToken: async () => 'token',
-  getSignedInToken: () => 'token',
-  isCustomTranslatorAllowed: () => true,
-  isSelfHosted: () => false,
-}));
-
 import { canAskAIForHint, hintFromAI } from '@/services/vocabulary/hintSources';
 import { useCustomDictionaryStore } from '@/store/customDictionaryStore';
 import { useCustomTranslatorStore } from '@/store/customTranslatorStore';

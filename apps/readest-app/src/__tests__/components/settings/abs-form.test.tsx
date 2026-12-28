@@ -42,14 +42,9 @@ vi.mock('@/hooks/useTranslation', () => ({
 vi.mock('@/utils/settingsSync', () => ({
   broadcastGlobalSettings: vi.fn(),
 }));
-
 // absServerStore publishes replica upserts/deletes from its mutators; not
 // exercised here (no replica sync initialized in jsdom), but the module
 // still imports replicaPublish at load time, same as abs-server-store.test.ts.
-vi.mock('@/services/sync/replicaPublish', () => ({
-  publishReplicaUpsert: vi.fn(),
-  publishReplicaDelete: vi.fn(),
-}));
 
 vi.mock('@/services/audiobookshelf/librarySync', () => ({
   removeAbsServerBooks: mocks.removeAbsServerBooks,
@@ -83,7 +78,7 @@ vi.mock('@/services/audiobookshelf/client', () => ({
 
 import ABSForm from '@/components/settings/integrations/ABSForm';
 import { useLibraryStore } from '@/store/libraryStore';
-import { computeAbsServerContentId } from '@/services/sync/adapters/absServer';
+import { computeAbsServerContentId } from '@/services/audiobookshelf/contentId';
 import { makeAbsFilePath } from '@/utils/audiobook';
 import type { Book } from '@/types/book';
 

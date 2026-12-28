@@ -62,8 +62,6 @@ vi.mock('@/store/readerProgressStore', () => ({
   getBookProgress: () => null,
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null, token: null }) }));
-vi.mock('@/hooks/useQuotaStats', () => ({ useQuotaStats: () => ({ userProfilePlan: 'free' }) }));
 // The library's now-playing bar shows while a Read Aloud session is alive.
 vi.mock('@/services/tts', () => ({
   ttsSessionManager: Object.assign(new EventTarget(), {

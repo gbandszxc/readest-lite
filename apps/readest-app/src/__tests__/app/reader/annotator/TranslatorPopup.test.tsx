@@ -27,7 +27,6 @@ vi.mock('@/store/readerStore', () => ({
 vi.mock('@/helpers/settings', () => ({
   saveViewSettings: (...args: unknown[]) => mockSaveViewSettings(...args),
 }));
-let mockToken: string | null = 'readest-token';
 let mockTranslator: Partial<TranslationProvider> = { name: 'azure', label: 'Azure Translator' };
 // One array per test, not per render: the popup re-derives its provider list
 // in an effect keyed on `translators`, so a fresh array every render would
@@ -36,16 +35,6 @@ let mockTranslators: Partial<TranslationProvider>[] = [mockTranslator];
 
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string) => s,
-}));
-
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ token: mockToken }),
-}));
-
-// The mock tokens are not JWTs, so stand in for the premium check.
-vi.mock('@/utils/access', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/utils/access')>()),
-  isCustomTranslatorAllowed: (token: string | null) => token === 'premium-token',
 }));
 
 vi.mock('@/store/settingsStore', () => ({
@@ -67,8 +56,7 @@ vi.mock('@/hooks/useTranslator', () => ({
 vi.mock('@/services/translators', () => ({
   getTranslators: () => mockTranslators,
   isTranslatorAvailable: () => true,
-  getTranslatorDisplayLabel: (t: TranslationProvider, _hasToken: boolean, hasPremium: boolean) =>
-    t.premiumRequired && !hasPremium ? `${t.label} (Premium)` : t.label,
+  getTranslatorDisplayLabel: (t: TranslationProvider, _: (s: string) => string) => t.label,
 }));
 
 vi.mock('@/components/Popup', () => ({
@@ -94,7 +82,6 @@ const renderPopup = async () => {
 describe('TranslatorPopup error reporting', () => {
   beforeEach(() => {
     mockTranslate.mockReset();
-    mockToken = 'readest-token';
     mockTranslator = { name: 'azure', label: 'Azure Translator' };
     mockTranslators = [mockTranslator];
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -110,8 +97,7 @@ describe('TranslatorPopup error reporting', () => {
     expect(screen.getByText('bing translate failed with status 400')).toBeTruthy();
   });
 
-  it('does not ask a logged-out user to log in when the provider needs no login', async () => {
-    mockToken = null;
+  it('does not ask for a login when a provider fails', async () => {
     mockTranslate.mockRejectedValue(new Error('bing translate failed with status 500'));
     await renderPopup();
 
@@ -122,9 +108,8 @@ describe('TranslatorPopup error reporting', () => {
     expect(screen.getByText('bing translate failed with status 500')).toBeTruthy();
   });
 
-  it('uses a generic error even when the provider requires an account token', async () => {
-    mockToken = null;
-    mockTranslator = { name: 'deepl', label: 'DeepL', authRequired: true };
+  it('shows a provider auth error without any login prompt', async () => {
+    mockTranslator = { name: 'deepl', label: 'DeepL' };
     mockTranslators = [mockTranslator];
     mockTranslate.mockRejectedValue(new Error('Authentication token is required'));
     await renderPopup();
@@ -133,13 +118,13 @@ describe('TranslatorPopup error reporting', () => {
       await screen.findByText('Unable to fetch the translation. Try again later.'),
     ).toBeTruthy();
     expect(screen.queryByText(/Please log in first/)).toBeNull();
+    expect(screen.getByText('Authentication token is required')).toBeTruthy();
   });
 });
 
 describe('TranslatorPopup provider switch', () => {
   beforeEach(() => {
     mockTranslate.mockReset();
-    mockToken = 'readest-token';
     mockTranslator = { name: 'azure', label: 'Azure Translator' };
     mockTranslators = [mockTranslator, { name: 'yandex', label: 'Yandex Translate' }];
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -249,31 +234,11 @@ describe('TranslatorPopup provider list', () => {
   beforeEach(() => {
     mockTranslate.mockReset().mockResolvedValue(['译文']);
     mockTranslator = { name: 'azure', label: 'Azure Translator' };
-    mockTranslators = [
-      mockTranslator,
-      { name: 'custom:x', label: 'Ollama', premiumRequired: true },
-    ];
+    mockTranslators = [mockTranslator, { name: 'custom:x', label: 'Ollama' }];
   });
 
-  it('shows custom translators without a premium label', async () => {
-    mockToken = 'readest-token';
-    const { rerender } = await renderPopup();
-    expect(await screen.findByRole('option', { name: 'Ollama' })).toBeTruthy();
-
-    mockToken = 'premium-token';
-    const { default: TranslatorPopup } = await import(
-      '@/app/reader/components/annotator/TranslatorPopup'
-    );
-    rerender(
-      <TranslatorPopup
-        bookKey='book-1'
-        text='cohort'
-        position={{ point: { x: 0, y: 0 } }}
-        trianglePosition={{ point: { x: 0, y: 0 }, dir: 'up' }}
-        popupWidth={300}
-        popupHeight={200}
-      />,
-    );
+  it('shows custom translators without any account or premium gate', async () => {
+    await renderPopup();
     expect(await screen.findByRole('option', { name: 'Ollama' })).toBeTruthy();
   });
 });

@@ -12,8 +12,6 @@ import type { BookStats } from '@/types/statistics';
 
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (value: string) => value }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ envConfig: {}, appService: {} }) }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
-vi.mock('@/services/sync/syncCategories', () => ({ isSyncCategoryEnabled: () => false }));
 vi.mock('@/store/deviceStore', () => ({
   useDeviceControlStore: () => ({
     acquireBackKeyInterception: vi.fn(),

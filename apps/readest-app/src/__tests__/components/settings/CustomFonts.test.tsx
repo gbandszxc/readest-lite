@@ -28,16 +28,6 @@ vi.mock('@/helpers/settings', async (importOriginal) => ({
 vi.mock('@/services/sync/file/runLibrarySync', () => ({
   runFileFontDownload: vi.fn(async () => true),
 }));
-vi.mock('@/services/sync/replicaBinaryUpload', () => ({
-  queueReplicaBinaryUpload: vi.fn(),
-  queueReplicaBinaryDownload: vi.fn(),
-  queueReplicaBinaryDelete: vi.fn(async () => null),
-}));
-vi.mock('@/services/sync/replicaPublish', () => ({
-  publishReplicaUpsert: vi.fn(),
-  publishReplicaDelete: vi.fn(),
-}));
-
 import CustomFonts from '@/components/settings/CustomFonts';
 import DialogMenu from '@/components/settings/DialogMenu';
 import { useCustomFontStore } from '@/store/customFontStore';

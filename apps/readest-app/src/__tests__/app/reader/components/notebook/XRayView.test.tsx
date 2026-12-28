@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const h = vi.hoisted(() => ({
   xray: null as unknown,
   available: true,
-  selfHosted: false,
   openQuote: vi.fn(),
   openMention: vi.fn(),
   updateXRay: vi.fn(),
@@ -20,10 +19,6 @@ const h = vi.hoisted(() => ({
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (s: string) => s }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ envConfig: h.envConfig }) }));
 vi.mock('@/helpers/settings', () => ({ saveViewSettings: h.saveViewSettings }));
-vi.mock('@/utils/access', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/utils/access')>()),
-  isSelfHosted: () => h.selfHosted,
-}));
 // No layout here: every item is in view.
 vi.mock('react-virtuoso', () => ({
   Virtuoso: ({
@@ -107,7 +102,6 @@ beforeEach(() => {
   xray.add(data);
   h.xray = xray;
   h.available = true;
-  h.selfHosted = false;
   h.spoilerFree = true;
   vi.clearAllMocks();
   h.getBookMentions.mockResolvedValue({ count: 0, mentions: [] });
@@ -325,7 +319,6 @@ describe('XRayView', () => {
   it('says what X-Ray needs when it has no AI service', async () => {
     h.xray = null;
     h.available = false;
-    h.selfHosted = false;
     await renderView();
     expect(screen.queryByRole('button', { name: 'Update X-Ray' })).toBeNull();
     expect(

@@ -15,9 +15,6 @@ vi.mock('@/services/backupService', () => ({
   saveBackupFile: mocks.saveBackupFile,
   restoreFromBackupZip: mocks.restoreFromBackupZip,
 }));
-vi.mock('@/services/sync/replicaSettingsSync', () => ({
-  flushSettingsPublish: mocks.flushSettingsPublish,
-}));
 vi.mock('@/hooks/useFileSelector', () => ({
   useFileSelector: () => ({ selectFiles: mocks.selectFiles }),
 }));

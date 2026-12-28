@@ -43,7 +43,7 @@ vi.mock('@tauri-apps/plugin-http', () => ({
 }));
 
 vi.mock('@/app/opds/utils/opdsReq', () => ({
-  fetchWithAuth: vi.fn(),
+  fetchOPDS: vi.fn(),
 }));
 
 import { getOpenSearch } from 'foliate-js/opds.js';
@@ -65,10 +65,10 @@ import {
   formatContributorName,
 } from '@/app/opds/utils/opdsUtils';
 import type { OPDSBaseLink, OPDSCatalog, OPDSSearch } from '@/types/opds';
-import { fetchWithAuth } from '@/app/opds/utils/opdsReq';
+import { fetchOPDS } from '@/app/opds/utils/opdsReq';
 import { isTauriAppPlatform } from '@/services/environment';
 
-const mockFetchWithAuth = vi.mocked(fetchWithAuth);
+const mockFetchOPDS = vi.mocked(fetchOPDS);
 
 describe('opdsUtils', () => {
   afterEach(() => {
@@ -626,7 +626,7 @@ describe('opdsUtils', () => {
 
   describe('validateOPDSURL', () => {
     beforeEach(() => {
-      mockFetchWithAuth.mockReset();
+      mockFetchOPDS.mockReset();
       // Suppress expected error noise from validation failure tests.
       vi.spyOn(console, 'error').mockImplementation(() => {});
     });
@@ -637,7 +637,7 @@ describe('opdsUtils', () => {
   <title>Test Feed</title>
 </feed>`;
 
-      mockFetchWithAuth.mockResolvedValue({
+      mockFetchOPDS.mockResolvedValue({
         ok: true,
         url: 'https://example.com/opds',
         text: () => Promise.resolve(xmlFeed),
@@ -656,7 +656,7 @@ describe('opdsUtils', () => {
   <title>Single Book</title>
 </entry>`;
 
-      mockFetchWithAuth.mockResolvedValue({
+      mockFetchOPDS.mockResolvedValue({
         ok: true,
         url: 'https://example.com/opds/entry',
         text: () => Promise.resolve(xmlEntry),
@@ -674,7 +674,7 @@ describe('opdsUtils', () => {
   <ShortName>Search</ShortName>
 </OpenSearchDescription>`;
 
-      mockFetchWithAuth.mockResolvedValue({
+      mockFetchOPDS.mockResolvedValue({
         ok: true,
         url: 'https://example.com/search',
         text: () => Promise.resolve(xmlOSD),
@@ -687,7 +687,7 @@ describe('opdsUtils', () => {
     });
 
     it('should return authentication error for 401 status', async () => {
-      mockFetchWithAuth.mockResolvedValue({
+      mockFetchOPDS.mockResolvedValue({
         ok: false,
         status: 401,
         statusText: 'Unauthorized',
@@ -715,7 +715,7 @@ describe('opdsUtils', () => {
         ],
       });
       const answer401 = () =>
-        mockFetchWithAuth.mockResolvedValue({
+        mockFetchOPDS.mockResolvedValue({
           ok: false,
           status: 401,
           statusText: 'Unauthorized',
@@ -739,7 +739,7 @@ describe('opdsUtils', () => {
     });
 
     it('should return error for non-OK HTTP response', async () => {
-      mockFetchWithAuth.mockResolvedValue({
+      mockFetchOPDS.mockResolvedValue({
         ok: false,
         status: 500,
         statusText: 'Internal Server Error',
@@ -760,7 +760,7 @@ describe('opdsUtils', () => {
         publications: [],
       });
 
-      mockFetchWithAuth.mockResolvedValue({
+      mockFetchOPDS.mockResolvedValue({
         ok: true,
         url: 'https://example.com/opds.json',
         text: () => Promise.resolve(jsonFeed),
@@ -775,7 +775,7 @@ describe('opdsUtils', () => {
     it('should return invalid for JSON without OPDS fields', async () => {
       const jsonData = JSON.stringify({ foo: 'bar' });
 
-      mockFetchWithAuth.mockResolvedValue({
+      mockFetchOPDS.mockResolvedValue({
         ok: true,
         url: 'https://example.com/data.json',
         text: () => Promise.resolve(jsonData),
@@ -787,7 +787,7 @@ describe('opdsUtils', () => {
     });
 
     it('should return invalid for non-XML, non-JSON content', async () => {
-      mockFetchWithAuth.mockResolvedValue({
+      mockFetchOPDS.mockResolvedValue({
         ok: true,
         url: 'https://example.com/page',
         text: () => Promise.resolve('Just some plain text'),
@@ -799,7 +799,7 @@ describe('opdsUtils', () => {
     });
 
     it('should handle fetch errors gracefully', async () => {
-      mockFetchWithAuth.mockRejectedValue(new Error('Network error'));
+      mockFetchOPDS.mockRejectedValue(new Error('Network error'));
 
       const result = await validateOPDSURL('https://example.com/opds');
       expect(result.isValid).toBe(false);
@@ -807,7 +807,7 @@ describe('opdsUtils', () => {
     });
 
     it('should handle non-Error exceptions', async () => {
-      mockFetchWithAuth.mockRejectedValue('string error');
+      mockFetchOPDS.mockRejectedValue('string error');
 
       const result = await validateOPDSURL('https://example.com/opds');
       expect(result.isValid).toBe(false);
@@ -818,7 +818,7 @@ describe('opdsUtils', () => {
         navigation: [{ title: 'New', href: '/new' }],
       });
 
-      mockFetchWithAuth.mockResolvedValue({
+      mockFetchOPDS.mockResolvedValue({
         ok: true,
         url: 'https://example.com/opds.json',
         text: () => Promise.resolve(jsonFeed),
@@ -833,7 +833,7 @@ describe('opdsUtils', () => {
     it('should accept an XML feed with leading whitespace and a text/html Content-Type', async () => {
       const xmlFeed = `  \n<feed xmlns="http://www.w3.org/2005/Atom">\n  <title>MEK</title>\n</feed>`;
 
-      mockFetchWithAuth.mockResolvedValue({
+      mockFetchOPDS.mockResolvedValue({
         ok: true,
         url: 'https://bookserver.mek.oszk.hu/all/epub/0',
         text: () => Promise.resolve(xmlFeed),
@@ -849,7 +849,7 @@ describe('opdsUtils', () => {
     it('should accept a feed with trailing junk after </feed> (Firefox strict parse)', async () => {
       const xmlFeed = `\n\n<feed xmlns="http://www.w3.org/2005/Atom">\n  <title>MEK</title>\n</feed>\nWarning: stray PHP output`;
 
-      mockFetchWithAuth.mockResolvedValue({
+      mockFetchOPDS.mockResolvedValue({
         ok: true,
         url: 'https://bookserver.mek.oszk.hu/abc/teljes/C/0',
         text: () => Promise.resolve(xmlFeed),
@@ -867,7 +867,7 @@ describe('opdsUtils', () => {
   <book>Test</book>
 </catalog>`;
 
-      mockFetchWithAuth.mockResolvedValue({
+      mockFetchOPDS.mockResolvedValue({
         ok: true,
         url: 'https://example.com/catalog',
         text: () => Promise.resolve(xmlDoc),
@@ -878,14 +878,14 @@ describe('opdsUtils', () => {
       expect(result.isValid).toBe(false);
     });
 
-    it('should pass auth and custom headers to fetchWithAuth', async () => {
+    it('should pass auth and custom headers to fetchOPDS', async () => {
       const xmlFeed = `<feed xmlns="http://www.w3.org/2005/Atom"><title>Auth Feed</title></feed>`;
       const customHeaders = {
         'CF-Access-Client-Id': 'client-id',
         'CF-Access-Client-Secret': 'client-secret',
       };
 
-      mockFetchWithAuth.mockResolvedValue({
+      mockFetchOPDS.mockResolvedValue({
         ok: true,
         url: 'https://example.com/opds',
         text: () => Promise.resolve(xmlFeed),
@@ -894,7 +894,7 @@ describe('opdsUtils', () => {
 
       await validateOPDSURL('https://example.com/opds', 'user', 'pass', true, customHeaders, true);
 
-      expect(mockFetchWithAuth).toHaveBeenCalledWith(
+      expect(mockFetchOPDS).toHaveBeenCalledWith(
         'https://example.com/opds',
         'user',
         'pass',

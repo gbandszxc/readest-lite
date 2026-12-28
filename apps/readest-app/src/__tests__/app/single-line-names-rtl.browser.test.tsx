@@ -57,12 +57,6 @@ vi.mock('@/app/opds/utils/opdsUtils', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/app/opds/utils/opdsUtils')>()),
   getUnaddedPopularCatalogs: () => mocks.popular,
 }));
-vi.mock('@/services/sync/passphraseGate', () => ({ ensurePassphraseUnlocked: vi.fn() }));
-vi.mock('@/services/sync/syncCategories', () => ({ isCredentialsSyncEnabled: () => false }));
-vi.mock('@/services/sync/replicaPublish', () => ({
-  publishReplicaUpsert: vi.fn(),
-  publishReplicaDelete: vi.fn(),
-}));
 vi.mock('@/services/webBrowser/webBrowser', () => ({ openWebBrowser: vi.fn() }));
 vi.mock('@/services/webBrowser/webBrowserOptions', () => ({
   getWebBrowserOptions: () => ({ labels: {} }),

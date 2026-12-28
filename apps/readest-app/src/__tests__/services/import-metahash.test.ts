@@ -30,13 +30,6 @@ vi.mock('@/libs/document', async () => {
 vi.mock('@/utils/txt', () => ({ TxtToEpubConverter: vi.fn() }));
 vi.mock('@/utils/svg', () => ({ svg2png: vi.fn() }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: vi.fn() }));
-vi.mock('@/libs/storage', () => ({
-  downloadFile: vi.fn(),
-  uploadFile: vi.fn(),
-  deleteFile: vi.fn(),
-  createProgressHandler: vi.fn(),
-  batchGetDownloadUrls: vi.fn(),
-}));
 
 import { BaseAppService } from '@/services/appService';
 import { WebAppService } from '@/services/webAppService';
@@ -1868,24 +1861,6 @@ describe('importBook PDF filename-aware dedup', () => {
       await refreshBookMetadata(fs as unknown as Parameters<typeof refreshBookMetadata>[0], book);
       expect(book.metadata).toMatchObject({ series: 'Paper Moon', seriesIndex: index });
     });
-  });
-
-  it("refreshBookMetadata keeps the book's own KOSync file name (#7864)", async () => {
-    const book = makeBook({
-      hash: 'epub-hash',
-      metadata: { ...PDF_METADATA, kosyncFilename: 'Author - Title.epub' },
-    });
-    const fs = service.getFs();
-    fs.exists.mockResolvedValue(true);
-    fs.openFile.mockResolvedValue(new File(['epub'], 'Test Book.epub'));
-    mockOpen.mockResolvedValue({
-      book: { metadata: { ...PDF_METADATA }, getCover: vi.fn().mockResolvedValue(null) },
-      format: 'EPUB',
-    });
-
-    await refreshBookMetadata(fs as unknown as Parameters<typeof refreshBookMetadata>[0], book);
-
-    expect(book.metadata?.kosyncFilename).toBe('Author - Title.epub');
   });
 
   describe("Refresh Metadata on a catalog's book", () => {

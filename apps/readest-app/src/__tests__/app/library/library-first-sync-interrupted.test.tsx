@@ -42,32 +42,11 @@ const env = vi.hoisted(() => ({ envConfig: {} as Record<string, unknown> }));
 env.envConfig['getAppService'] = async () => appService;
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-const auth = vi.hoisted(() => ({ user: { id: 'u' } }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: env.envConfig, appService }),
 }));
-const syncClient = vi.hoisted(() => ({
-  pullChanges: vi.fn(async (since: number, _t: string, _b?: string, _m?: string, limit = 1000) => {
-    net.pulls.push(since);
-    const rows = net.rows.filter((r) => Date.parse(r.synced_at) > since).slice(0, limit);
-    return { books: rows, configs: null, notes: null };
-  }),
-  pushChanges: vi.fn(async ({ books }: { books: Book[] }) => {
-    for (let i = 0; i < books.length; i += 100) {
-      if (net.pushBatches-- <= 0) throw new Error('Request timed out');
-      for (const { hash } of books.slice(i, i + 100)) {
-        net.pushed.add(hash);
-        net.rows.find((row) => row.book_hash === hash)!.synced_at = new Date().toISOString();
-      }
-    }
-    return { books: [], configs: null, notes: null };
-  }),
-}));
-vi.mock('@/context/SyncContext', () => ({ useSyncContext: () => ({ syncClient }) }));
 const _ = vi.hoisted(() => (s: string) => s);
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => _ }));
-vi.mock('@/services/sync/syncCategories', () => ({ isSyncCategoryEnabled: () => true }));
 vi.mock('@/services/sync/cloudSyncProvider', () => ({
   isReadestCloudEnabled: () => true,
   getActiveFileSyncBackends: () => [],

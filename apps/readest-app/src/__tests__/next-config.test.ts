@@ -2,7 +2,6 @@
 import { globSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import nextConfig from '../../next.config.mjs';
-import { SEND_INBOX_FILE_MAX_BYTES } from '@/services/constants';
 
 /** Next's own `getCloneableBody` fallback (`DEFAULT_BODY_CLONE_SIZE_LIMIT`). */
 const NEXT_DEFAULT_BODY_CLONE_LIMIT = 10 * 1024 * 1024;
@@ -125,7 +124,7 @@ describe('Proxy request body clone limit', () => {
 
     expect(selfHosted.output).toBe('standalone');
     expect(selfHosted.experimental?.proxyClientMaxBodySize).toBeGreaterThanOrEqual(
-      SEND_INBOX_FILE_MAX_BYTES,
+      32 * 1024 * 1024,
     );
     expect(selfHosted.experimental?.proxyClientMaxBodySize).toBeGreaterThan(
       nextConfig.experimental?.proxyClientMaxBodySize as number,

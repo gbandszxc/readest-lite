@@ -21,17 +21,8 @@ const h = vi.hoisted(() => {
   };
 });
 
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: h.user }) }));
 vi.mock('@/app/reader/hooks/useWindowActiveChanged', () => ({
   useWindowActiveChanged: (onChange: (isActive: boolean) => void) => void (h.setActive = onChange),
-}));
-vi.mock('@/hooks/useSync', () => ({
-  useSync: () => ({
-    syncedNotes: null,
-    syncNotes: h.syncNotes,
-    lastSyncedAtNotes: 2000,
-    useSyncInited: true,
-  }),
 }));
 vi.mock('@/store/bookDataStore', () => ({
   ...bookDataStoreHooks(

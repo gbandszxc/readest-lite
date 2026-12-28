@@ -53,12 +53,6 @@ vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (s: string) => 
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: {}, appService }),
 }));
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ user: account.user, token: account.user ? 'token' : null }),
-}));
-vi.mock('@/hooks/useQuotaStats', () => ({
-  useQuotaStats: () => ({ userProfilePlan: account.plan, customizationPurchased: false }),
-}));
 // Android-only hooks (back-key interception) call the native bridge.
 vi.mock('@/utils/bridge', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/utils/bridge')>()),

@@ -19,17 +19,12 @@ const { getItemExpandedMock, refreshOrReloginMock, downloadFileMock, renameMock 
   }),
 );
 
-vi.mock('@/services/sync/replicaPublish', () => ({
-  publishReplicaUpsert: vi.fn(),
-  publishReplicaDelete: vi.fn(),
-}));
 vi.mock('@/services/audiobookshelf/createClient', () => ({
   createAbsClient: () => ({
     getItemExpanded: getItemExpandedMock,
     refreshOrRelogin: refreshOrReloginMock,
   }),
 }));
-vi.mock('@/libs/storage', () => ({ downloadFile: downloadFileMock }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ rename: renameMock }));
 
 const server: ABSServer = {

@@ -41,7 +41,7 @@ vi.mock('@/services/audiobookshelf/offline', async (importOriginal) => ({
   loadAbsOfflineManifest: mocks.loadAbsOfflineManifest,
 }));
 
-vi.mock('@/libs/storage', () => ({ downloadFile: mocks.downloadFile }));
+vi.mock('@/utils/download', () => ({ downloadFile: mocks.downloadFile }));
 
 vi.mock('@tauri-apps/api/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tauri-apps/api/core')>();

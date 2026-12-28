@@ -88,7 +88,9 @@ vi.mock('@/store/readerStore', () => ({
 }));
 
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: () => ({ settings: {} }),
+  useSettingsStore: Object.assign(() => ({ settings: {} }), {
+    getState: () => ({ settings: {} }),
+  }),
 }));
 
 vi.mock('@/services/audiobook/metadata', () => ({
@@ -276,7 +278,7 @@ describe('AudiobookPairingDialog', () => {
   it('offers Add Audio only for a pairing kept on this device', () => {
     h.config.audiobook = {
       ...h.association,
-      source: { kind: 'bookorbit', bookId: 1, tracks: [] },
+      source: { kind: 'audiobookshelf', serverId: 'srv1', itemId: 'item1', tracks: [] },
     };
 
     render(<AudiobookPairingDialog bookKey='book-hash-view' bookDoc={bookDoc} onClose={vi.fn()} />);

@@ -90,14 +90,6 @@ describe('SeriesOffline', () => {
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
   });
 
-  it('still removes finished books that only their own server can give again', async () => {
-    const orbit = book(1, { ...finished, uploadedAt: null });
-    orbit.metadata!.bookOrbitSource = 'bookorbit:ebook:1:2';
-    await open([orbit]);
-    expect(screen.getByRole('button', { name: 'Remove' })).toBeTruthy();
-    expect(screen.queryByRole('combobox', { name: 'Keep next unread' })).toBeNull();
-  });
-
   it('leaves audio kept offline from a media server alone', () => {
     const audio = book(1, { ...finished, format: 'ABS', uploadedAt: null, downloadedAt: null });
     render(

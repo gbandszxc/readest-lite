@@ -28,17 +28,12 @@ vi.mock('@/utils/settingsSync', () => ({
   broadcastGlobalSettings: vi.fn(),
 }));
 
-vi.mock('@/services/sync/replicaSettingsSync', () => ({
-  publishConnectionForget: vi.fn(async () => {}),
-}));
-
 // A Save whose server never answers, to hold it pending.
 vi.mock('@/services/sync/providers/webdav/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/sync/providers/webdav/client')>()),
   checkConnection: vi.fn(() => new Promise(() => {})),
 }));
 
-import { publishConnectionForget } from '@/services/sync/replicaSettingsSync';
 import WebDAVForm from '@/components/settings/integrations/WebDAVForm';
 
 const saved = {
@@ -123,7 +118,7 @@ describe('WebDAV connect form: Forget (#7799)', () => {
   });
 
   test('Save is disabled while a Forget is running', async () => {
-    vi.mocked(publishConnectionForget).mockImplementationOnce(() => new Promise(() => {}));
+    saveSettings.mockImplementationOnce(() => new Promise(() => {}));
     setConnection();
     render(<WebDAVForm />);
 

@@ -26,10 +26,6 @@ vi.mock('@/services/environment', async (importOriginal) => ({
   isTauriAppPlatform: () => supported.value,
 }));
 vi.mock('@tauri-apps/plugin-os', () => ({ type: () => 'ios' }));
-vi.mock('@/services/sync/replicaPublish', () => ({
-  publishReplicaUpsert: vi.fn(),
-  publishReplicaDelete: vi.fn(),
-}));
 
 import { lookupInContext } from '@/services/dictionaries/contextDictionary';
 import { buildCustomTranslator } from '@/services/translators/custom';

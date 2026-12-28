@@ -21,7 +21,6 @@ vi.mock('@/hooks/useTranslation', () => ({
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService: { hasSafeAreaInset: true }, envConfig: {} }),
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/hooks/useDefaultBookshelfCovers', () => ({
   useDefaultBookshelfCovers: () => ({ hideCovers: false }),
 }));

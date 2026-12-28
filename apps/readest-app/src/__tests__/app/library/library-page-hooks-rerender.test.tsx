@@ -16,10 +16,8 @@ const mocks = vi.hoisted(() => ({
   sync: { useSyncInited: false, syncedBooks: null, syncBooks: async () => 0, lastSyncedAtBooks: 0 },
   translate: (s: string) => s,
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => mocks.env }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => mocks.translate }));
-vi.mock('@/hooks/useSync', () => ({ useSync: () => mocks.sync }));
 
 const books: Book[] = Array.from({ length: 8 }, (_, index) => ({
   hash: `${index}`,

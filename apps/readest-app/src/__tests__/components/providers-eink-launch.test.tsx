@@ -29,8 +29,6 @@ vi.mock('@/hooks/useBackgroundTexture', () => ({
 }));
 vi.mock('@/hooks/useSafeAreaInsets', () => ({ useSafeAreaInsets: vi.fn() }));
 vi.mock('@/hooks/useSettingsSync', () => ({ useSettingsSync: vi.fn() }));
-vi.mock('@/services/sync/replicaSettingsSync', () => ({ initSettingsSync: vi.fn() }));
-
 const root = document.documentElement;
 
 // The native shell marks an e-ink device's page before any script of ours runs.

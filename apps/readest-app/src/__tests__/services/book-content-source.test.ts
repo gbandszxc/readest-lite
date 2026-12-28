@@ -8,7 +8,7 @@ import {
   loadBookContent,
 } from '@/services/bookService';
 import { resolveBookContentSource } from '@/services/bookContent';
-import { deleteBook } from '@/services/cloudService';
+import { deleteLocalBook } from '@/services/bookDeletion';
 import { useABSServerStore } from '@/store/absServerStore';
 import { getLocalBookFilename } from '@/utils/book';
 import type { Book } from '@/types/book';
@@ -225,7 +225,7 @@ describe('ABS ebook content source', () => {
   test('Remove Offline Download deletes a download saved under another title (#8765)', async () => {
     const { book, fs } = downloadedUnderServerTitle();
 
-    await deleteBook(fs, book, 'local');
+    await deleteLocalBook(fs, book, 'local');
 
     expect(fs.removeFile).toHaveBeenCalledWith('bookhash/Server Title.abs', 'Books');
     expect(book.absDownloadedAt).toBeNull();

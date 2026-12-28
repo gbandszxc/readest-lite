@@ -11,20 +11,18 @@ vi.mock('@/services/environment', () => ({
   getNodeAPIBaseUrl: () => '/node-api',
 }));
 
-vi.mock('@/libs/storage', () => ({
+vi.mock('@/utils/download', () => ({
   downloadFile: vi.fn().mockResolvedValue({}),
 }));
 
 vi.mock('@/app/opds/utils/opdsReq', () => ({
   probeAuth: vi.fn().mockResolvedValue(null),
-  needsProxy: vi.fn(() => false),
-  getProxiedURL: vi.fn((url: string) => url),
 }));
 
 import { md5 } from 'js-md5';
 import { applyOPDSCover, getOPDSCoverHref, getOPDSImageCacheFilename } from '@/services/opds/cover';
-import { downloadFile } from '@/libs/storage';
-import { probeAuth, getProxiedURL, needsProxy } from '@/app/opds/utils/opdsReq';
+import { downloadFile } from '@/utils/download';
+import { probeAuth } from '@/app/opds/utils/opdsReq';
 
 const createMockAppService = (coverBytes = new Uint8Array([1, 2, 3]).buffer) =>
   ({
@@ -91,8 +89,6 @@ describe('applyOPDSCover', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(downloadFile).mockResolvedValue({});
-    vi.mocked(needsProxy).mockReturnValue(false);
-    vi.mocked(getProxiedURL).mockImplementation((url: string) => url);
     vi.mocked(probeAuth).mockResolvedValue(null);
   });
 
@@ -162,26 +158,6 @@ describe('applyOPDSCover', () => {
           Authorization: 'Basic dXNlcjpwYXNz',
           'X-Token': 'secret',
         }),
-      }),
-    );
-  });
-
-  it('sends the credential to the web proxy as a header, not in the proxied URL', async () => {
-    vi.mocked(needsProxy).mockReturnValue(true);
-    vi.mocked(probeAuth).mockResolvedValue('Basic dXNlcjpwYXNz');
-
-    await applyOPDSCover({
-      appService: createMockAppService(),
-      book: createBook(),
-      coverUrl: 'https://cwa.example.com/cover/1',
-      username: 'user',
-      password: 'pass',
-    });
-
-    expect(vi.mocked(getProxiedURL).mock.calls.flat()).not.toContain('Basic dXNlcjpwYXNz');
-    expect(downloadFile).toHaveBeenCalledWith(
-      expect.objectContaining({
-        headers: expect.objectContaining({ Authorization: 'Basic dXNlcjpwYXNz' }),
       }),
     );
   });

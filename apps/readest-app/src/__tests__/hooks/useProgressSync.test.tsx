@@ -79,18 +79,6 @@ vi.mock('@/app/reader/utils/feedUpdate', () => ({
   awaitsFeedUpdate: h.awaitsFeedUpdate,
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ user: h.user }),
-}));
-
-vi.mock('@/hooks/useSync', () => ({
-  useSync: () => ({
-    syncedConfigs: h.state.syncedConfigs,
-    syncConfigs: h.syncConfigsMock,
-    syncBooks: h.syncBooksMock,
-  }),
-}));
-
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string) => s,
 }));

@@ -38,24 +38,12 @@ const syncState = vi.hoisted(() => ({
   lastSyncedAtBooks: 1000,
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ user: { id: 'user-1' } }),
-}));
-
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: {}, appService }),
 }));
 
-vi.mock('@/context/SyncContext', () => ({
-  useSyncContext: () => ({ syncClient: {} }),
-}));
-
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (text: string) => text,
-}));
-
-vi.mock('@/hooks/useSync', () => ({
-  useSync: () => syncState,
 }));
 
 vi.mock('@/services/sync/cloudSyncProvider', () => ({

@@ -65,22 +65,8 @@ vi.mock('@/context/EnvContext', () => ({
   }),
 }));
 
-vi.mock('@/context/AuthContext', () => ({
-  useAuth: () => ({ token: platform.token, user: null }),
-}));
-
-vi.mock('@/utils/access', () => ({
-  getSignedInToken: () => platform.token,
-  isCustomTranslatorAllowed: () => platform.premium,
-  isSelfHosted: () => false,
-}));
-
 vi.mock('@/hooks/useFileSelector', () => ({
   useFileSelector: () => ({ selectFiles: mocks.selectFiles }),
-}));
-
-vi.mock('@/services/sync/replicaBinaryUpload', () => ({
-  queueDictionaryBinaryUpload: vi.fn(),
 }));
 
 const LOCKED_TITLE = 'Disable System Dictionary first to change this.';

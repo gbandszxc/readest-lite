@@ -75,7 +75,6 @@ const renderDetails = (authors: string[], clickable = true, dir = 'ltr') => {
           metadata={metadata}
           fileSize={1024}
           onDelete={vi.fn()}
-          onDeleteCloudBackup={vi.fn()}
           onDeleteLocalCopy={vi.fn()}
           onMetadataValueClick={clickable ? vi.fn() : undefined}
         />
