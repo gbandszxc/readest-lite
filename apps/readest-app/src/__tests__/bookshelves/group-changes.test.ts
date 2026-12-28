@@ -36,14 +36,18 @@ const groupJournalKeys = () =>
   Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index)!).filter(
     (key) => key.startsWith('readest.bookshelf.group-change.v1:'),
   );
-const snapshot = () => ({
+type Snapshot = {
+  settings: SystemSettings;
+  entries: (readonly [string, string])[];
+};
+const snapshot = (): Snapshot => ({
   settings: JSON.parse(JSON.stringify(useSettingsStore.getState().settings)) as SystemSettings,
   entries: Array.from({ length: localStorage.length }, (_, index) => {
     const key = localStorage.key(index)!;
     return [key, localStorage.getItem(key)!] as const;
   }),
 });
-const restart = (saved: ReturnType<typeof snapshot>) => {
+const restart = (saved: Snapshot) => {
   localStorage.clear();
   saved.entries.forEach(([key, value]) => localStorage.setItem(key, value));
   useSettingsStore.setState({ settings: saved.settings });
@@ -96,7 +100,7 @@ const interruptMove = async (
   after: BookshelfDefinition[],
   book: Book,
 ) => {
-  let pending: ReturnType<typeof snapshot> | undefined;
+  let pending: Snapshot | undefined;
   save.mockImplementationOnce(async () => {
     pending = snapshot();
     throw new Error('process terminated');
@@ -238,7 +242,7 @@ describe('saving group membership and shelf order together', () => {
     true,
   ])('recovers both sides after termination at the library-write boundary (membership written: %s)', async (written) => {
     let persisted = [{ ...original }];
-    let interrupted: ReturnType<typeof snapshot> | undefined;
+    let interrupted: Snapshot | undefined;
     save.mockImplementationOnce(async (books) => {
       if (written) persisted = structuredClone(books);
       interrupted = snapshot();
@@ -274,7 +278,7 @@ describe('saving group membership and shelf order together', () => {
   });
 
   it('retains a newer same-order rearrangement baseline and independent scopes during recovery', async () => {
-    let interrupted: ReturnType<typeof snapshot> | undefined;
+    let interrupted: Snapshot | undefined;
     save.mockImplementationOnce(async () => {
       interrupted = snapshot();
       throw new Error('process terminated');
@@ -345,7 +349,7 @@ describe('saving group membership and shelf order together', () => {
     const originalStamp =
       useSettingsStore.getState().settings.bookshelves!.rows['default']?.fields_jsonb['definition']
         ?.t;
-    let interrupted: ReturnType<typeof snapshot> | undefined;
+    let interrupted: Snapshot | undefined;
     save.mockImplementationOnce(async () => {
       interrupted = snapshot();
       throw new Error('process terminated');
@@ -455,7 +459,7 @@ describe('saving group membership and shelf order together', () => {
 
   it('leaves another account’s pending move untouched and allows its owner to recover later', async () => {
     localStorage.setItem('user', JSON.stringify({ id: 'owner' }));
-    let interrupted: ReturnType<typeof snapshot> | undefined;
+    let interrupted: Snapshot | undefined;
     save.mockImplementationOnce(async () => {
       interrupted = snapshot();
       throw new Error('process terminated');
@@ -479,7 +483,7 @@ describe('saving group membership and shelf order together', () => {
     useSettingsStore.setState({
       settings: { ...DEFAULT_SYSTEM_SETTINGS, replicaDeviceId: 'device-1' } as SystemSettings,
     });
-    let interrupted: ReturnType<typeof snapshot> | undefined;
+    let interrupted: Snapshot | undefined;
     save.mockImplementationOnce(async () => {
       interrupted = snapshot();
       throw new Error('process terminated');
@@ -489,6 +493,28 @@ describe('saving group membership and shelf order together', () => {
     );
     restart(interrupted!);
     localStorage.setItem('user', JSON.stringify({ id: 'first-account' }));
+    expect((await recoverBookshelfGroupChanges(env, [original]))[0]?.groupName).toBe('B');
+    expect(groupJournalKeys()).toEqual([]);
+  });
+
+  it('recovers a move journaled under the legacy user id after the device gains a replicaDeviceId', async () => {
+    localStorage.setItem('user', JSON.stringify({ id: 'legacy-owner' }));
+    let interrupted: Snapshot | undefined;
+    save.mockImplementationOnce(async () => {
+      interrupted = snapshot();
+      throw new Error('process terminated');
+    });
+    await expect(saveBookshelfGroupChanges(env, base, draft, [changed])).rejects.toThrow(
+      'process terminated',
+    );
+    const journal = interrupted!.entries.find(([key]) =>
+      key.startsWith('readest.bookshelf.group-change.v1:'),
+    );
+    expect(JSON.parse(journal![1]).account).toBe('legacy-owner');
+    restart(interrupted!);
+    useSettingsStore.setState({
+      settings: { ...useSettingsStore.getState().settings, replicaDeviceId: 'device-1' },
+    });
     expect((await recoverBookshelfGroupChanges(env, [original]))[0]?.groupName).toBe('B');
     expect(groupJournalKeys()).toEqual([]);
   });

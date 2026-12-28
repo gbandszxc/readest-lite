@@ -29,21 +29,11 @@ import CustomTTSServices from './CustomTTSServices';
 import TTSVoicesPage from './TTSVoicesPage';
 import TTSHighlightStyleEditor, { TTSHighlightStyle } from './theme/TTSHighlightStyleEditor';
 
-// Set when the voice library closes, to the engine it had on show, so coming
-// back reopens it instead of this panel. It lives for this app run only, like
-// SettingsDialog's savedScroll: a full page load closes Settings anyway.
-let returnToVoices: string | null = null;
-
 const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
   const [showCustomServices, setShowCustomServices] = useState(false);
-  const [returnTo, setReturnTo] = useState(() => returnToVoices);
-  const [showVoices, setShowVoices] = useState(returnTo !== null);
-  // Spent on this mount: a later open of Settings starts on this panel again.
-  useEffect(() => {
-    returnToVoices = null;
-  }, []);
+  const [showVoices, setShowVoices] = useState(false);
   const customServices = useCustomTTSStore((s) => s.services);
   const [voiceLibrary, setVoiceLibrary] = useState<VoiceLibrary | null>(null);
   const [defaultVoiceName, setDefaultVoiceName] = useState<string | null>(null);
@@ -226,13 +216,9 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
           library={voiceLibrary}
           lang={voiceLang}
           bookKey={bookKey || null}
-          onBack={() => {
-            // The restored visit is over: the next one starts on every engine.
-            setReturnTo(null);
-            setShowVoices(false);
-          }}
+          onBack={() => setShowVoices(false)}
           onDefaultChange={refreshDefaultVoiceName}
-          initialSection={returnTo ?? ''}
+          initialSection=''
         />
       </div>
     );

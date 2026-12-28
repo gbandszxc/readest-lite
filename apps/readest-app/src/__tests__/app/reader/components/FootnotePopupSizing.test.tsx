@@ -45,7 +45,6 @@ vi.mock('@/store/themeStore', () => ({
 vi.mock('@/store/customFontStore', () => ({
   useCustomFontStore: () => ({ getLoadedFonts: () => [], loadUsedFonts: async () => {} }),
 }));
-vi.mock('../hooks/useFoliateEvents', () => ({ useFoliateEvents: () => {} }));
 vi.mock('@/app/reader/hooks/useFoliateEvents', () => ({ useFoliateEvents: () => {} }));
 // The popup's stylesheet is beside the point here; these tests are about the box.
 vi.mock('@/utils/style', () => ({

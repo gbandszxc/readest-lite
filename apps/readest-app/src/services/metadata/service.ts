@@ -23,6 +23,7 @@ export class MetadataService {
 
   async search(request: SearchRequest): Promise<MetadataResult[]> {
     const allResults: MetadataResult[] = [];
+    const errors: unknown[] = [];
 
     const promises = this.providers.map(async (provider) => {
       try {
@@ -30,7 +31,7 @@ export class MetadataService {
         return results || [];
       } catch (error) {
         console.warn(`Provider ${provider.name} failed:`, error);
-        return [];
+        throw error;
       }
     });
 
@@ -39,8 +40,14 @@ export class MetadataService {
     responses.forEach((response) => {
       if (response.status === 'fulfilled') {
         allResults.push(...response.value);
+      } else {
+        errors.push(response.reason);
       }
     });
+
+    if (errors.length > 0 && errors.length === responses.length) {
+      throw new AggregateError(errors, 'All metadata providers failed');
+    }
 
     return allResults.sort((a, b) => b.confidence - a.confidence);
   }

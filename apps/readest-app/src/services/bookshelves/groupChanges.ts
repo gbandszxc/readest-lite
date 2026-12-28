@@ -3,7 +3,7 @@ import type { BookshelfDefinition, BookshelfState } from '@/types/bookshelf';
 import type { EnvConfigType } from '@/services/environment';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { getLocalUserId } from '@/services/deviceIdentity';
+import { getLegacyUserId, getLocalUserId } from '@/services/deviceIdentity';
 import { pickFresherGroup } from '@/utils/book';
 import { saveBookshelfDraft } from './persistence';
 import { readBookshelves } from './state';
@@ -215,6 +215,7 @@ export const recoverBookshelfGroupChanges = (env: EnvConfigType, books: Book[]) 
     const latest = useLibraryStore.getState().library;
     let library = latest !== openingLibrary ? latest : books;
     const records: { key: string; change: GroupChange }[] = [];
+    const accounts = new Set([account(), getLegacyUserId()]);
     for (let index = 0; index < localStorage.length; index++) {
       const key = localStorage.key(index);
       if (!key?.startsWith(PREFIX)) continue;
@@ -226,7 +227,7 @@ export const recoverBookshelfGroupChanges = (env: EnvConfigType, books: Book[]) 
           Array.isArray(change.before) &&
           Array.isArray(change.after) &&
           Array.isArray(change.books) &&
-          (!change.account || change.account === account())
+          (!change.account || accounts.has(change.account))
         )
           records.push({ key, change });
       } catch {
