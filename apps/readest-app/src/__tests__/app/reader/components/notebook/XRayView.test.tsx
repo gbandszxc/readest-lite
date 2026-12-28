@@ -322,17 +322,15 @@ describe('XRayView', () => {
     expect(screen.getByText('X-Ray reads the whole book, spoilers included.')).toBeTruthy();
   });
 
-  // Readest Cloud's AI asks for a session; a self-hosted server has none.
-  it.each([
-    [false, 'Sign in to use it.'],
-    [true, 'Add an OpenAI-compatible service in AI Services to use it.'],
-  ])('says what X-Ray needs when it has no AI (self-hosted: %s)', async (selfHosted, hint) => {
+  it('says what X-Ray needs when it has no AI service', async () => {
     h.xray = null;
     h.available = false;
-    h.selfHosted = selfHosted;
+    h.selfHosted = false;
     await renderView();
     expect(screen.queryByRole('button', { name: 'Update X-Ray' })).toBeNull();
-    expect(screen.getByText(hint)).toBeTruthy();
+    expect(
+      screen.getByText('Add an OpenAI-compatible service in AI Services to use it.'),
+    ).toBeTruthy();
   });
 });
 

@@ -5,7 +5,7 @@ import ModalPortal from '@/components/ModalPortal';
 import { useTranslation } from '@/hooks/useTranslation';
 import { SectionTitle } from '@/components/settings/primitives';
 
-interface KOSyncConflictResolverProps {
+interface SyncConflictResolverProps {
   // Only what the prompt shows, so a Hardcover pull can ask the same way.
   details: { local: { preview: string }; remote: { device?: string; preview: string } } | null;
   onResolveWithLocal: () => void;
@@ -13,7 +13,7 @@ interface KOSyncConflictResolverProps {
   onClose: () => void;
 }
 
-const KOSyncConflictResolver: React.FC<KOSyncConflictResolverProps> = ({
+const SyncConflictResolver: React.FC<SyncConflictResolverProps> = ({
   details,
   onResolveWithLocal,
   onResolveWithRemote,
@@ -25,7 +25,7 @@ const KOSyncConflictResolver: React.FC<KOSyncConflictResolverProps> = ({
 
   const remoteDeviceName = details.remote.device || _('another device');
 
-  // A pull can find a conflict while a top-layer modal is open (Sync Info's
+  // A sync pull can find a conflict while a top-layer modal is open (Sync Info's
   // File Name, Settings' Checksum Method), so the prompt opens in that layer too.
   return (
     <ModalPortal showOverlay={false}>
@@ -90,4 +90,4 @@ const KOSyncConflictResolver: React.FC<KOSyncConflictResolverProps> = ({
   );
 };
 
-export default KOSyncConflictResolver;
+export default SyncConflictResolver;

@@ -101,7 +101,6 @@ const renderView = (extra?: Partial<React.ComponentProps<typeof BookDetailView>>
         metadata={null}
         fileSize={1024}
         onDelete={vi.fn()}
-        onDeleteCloudBackup={vi.fn()}
         onDeleteLocalCopy={vi.fn()}
         {...extra}
       />
@@ -133,54 +132,23 @@ describe('BookDetailView delete dropdown layout', () => {
   });
 });
 
-describe('BookDetailView More menu (Goodreads + Share)', () => {
+describe('BookDetailView More menu', () => {
   const openMore = (container: HTMLElement) => {
     const toggle = container.querySelector('button[aria-label="More Actions"]');
     expect(toggle).toBeTruthy();
     fireEvent.click(toggle!);
   };
 
-  it('folds Goodreads and Share into the hamburger menu', () => {
-    const { container, getByText } = renderView({ onShare: vi.fn(), shareEnabled: true });
+  it('folds Goodreads and Export into the hamburger menu and offers no Share or Upload', () => {
+    const { container, getByText } = renderView({ onExport: vi.fn() });
     // Goodreads is no longer a standalone icon button outside the menu.
     expect(container.querySelector('button[aria-label="More Actions"]')).toBeTruthy();
     openMore(container);
     expect(getByText('Search on Goodreads')).toBeTruthy();
-    expect(getByText('Share Book')).toBeTruthy();
-  });
-
-  it('enables Share and calls onShare when the book is shareable', () => {
-    const onShare = vi.fn();
-    const { container, getByText } = renderView({ onShare, shareEnabled: true });
-    openMore(container);
-    const shareButton = getByText('Share Book').closest('button');
-    expect(shareButton).toBeTruthy();
-    expect(shareButton!.disabled).toBe(false);
-    fireEvent.click(shareButton!);
-    expect(onShare).toHaveBeenCalledTimes(1);
-  });
-
-  it('disables Share when not shareable (logged out or no local file)', () => {
-    const onShare = vi.fn();
-    const { container, getByText } = renderView({ onShare, shareEnabled: false });
-    openMore(container);
-    const shareButton = getByText('Share Book').closest('button');
-    expect(shareButton!.disabled).toBe(true);
-    fireEvent.click(shareButton!);
-    expect(onShare).not.toHaveBeenCalled();
-  });
-
-  it('offers no Upload or Share for an imported M4B (#9153)', () => {
-    const { container, queryByText, queryByTitle } = renderView({
-      book: makeBook({ format: 'M4B', uploadedAt: null }),
-      onUpload: vi.fn(),
-      onShare: vi.fn(),
-      shareEnabled: true,
-    });
-    openMore(container);
-    expect(queryByText('Search on Goodreads')).toBeTruthy();
-    expect(queryByText('Share Book')).toBeNull();
-    expect(queryByTitle('Upload to Cloud')).toBeNull();
+    expect(getByText('Export Book')).toBeTruthy();
+    expect(within(container).queryByText('Share Book')).toBeNull();
+    expect(container.querySelector('[title="Upload to Cloud"]')).toBeNull();
+    expect(container.querySelector('[title="Download from Cloud"]')).toBeNull();
   });
 
   it('keeps Export in the More menu and calls onExport when the file exists', () => {
@@ -206,7 +174,7 @@ describe('BookDetailView More menu (Goodreads + Share)', () => {
 });
 
 describe('BookDetailView delete dropdown (purge folded into the confirm alert)', () => {
-  it('no longer offers a Purge Data action and keeps the three remove options', () => {
+  it('no longer offers a Purge Data or cloud-only action and keeps local remove options', () => {
     const { container, queryByText } = renderView();
     const toggle = container.querySelector('button[aria-label="Delete Book Options"]');
     fireEvent.click(toggle!);
@@ -214,7 +182,7 @@ describe('BookDetailView delete dropdown (purge folded into the confirm alert)',
     // standalone menu item.
     expect(queryByText('Purge Data')).toBeNull();
     expect(queryByText('Remove from Cloud & Device')).toBeTruthy();
-    expect(queryByText('Remove from Cloud Only')).toBeTruthy();
+    expect(queryByText('Remove from Cloud Only')).toBeNull();
     expect(queryByText('Remove from Device Only')).toBeTruthy();
   });
 });
@@ -443,17 +411,17 @@ describe('BookDetailView offline Audiobookshelf download (#6256)', () => {
       ...overrides,
     });
 
-  it('offers the download with a Premium badge for users who need to upgrade', () => {
+  it('offers the download without a Premium badge', () => {
     const onDownloadOffline = vi.fn();
     const { getByRole, getByText } = renderView({
       book: absBook(),
       onDownloadOffline,
-      offlinePremiumLabel: 'Premium',
     });
 
     fireEvent.click(getByRole('button', { name: /Download for Offline/ }));
     expect(onDownloadOffline).toHaveBeenCalledTimes(1);
-    expect(getByText('Premium')).toBeTruthy();
+    expect(getByRole('button', { name: 'Download for Offline' })).toBeTruthy();
+    expect(screen.queryByText('Premium')).toBeNull();
   });
 
   it('swaps the download for Remove from Device Only once the book is on the device', () => {

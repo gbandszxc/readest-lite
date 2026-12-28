@@ -9,8 +9,8 @@ vi.mock('@/context/EnvContext', () => {
   return { useEnv: () => env };
 });
 vi.mock('@/utils/access', () => ({
-  getSignedInToken: () => 'token',
-  getAccessToken: async () => 'token',
+  getSignedInToken: () => null,
+  getAccessToken: async () => null,
   isCustomTranslatorAllowed: () => true,
   isSelfHosted: () => access.selfHosted,
 }));
@@ -67,11 +67,11 @@ afterEach(() => {
 });
 
 describe('adding an AI service', () => {
-  it("leaves a reader who asked Readest Cloud's AI on it, with their other settings", async () => {
-    expect(asked()).toEqual(['Readest Cloud AI', 'Readest Cloud AI']);
+  it('selects the first own service without touching dictionary settings', async () => {
+    expect(asked()).toEqual([undefined, undefined]);
     await add();
-    expect(asked()).toEqual(['Readest Cloud AI', 'Readest Cloud AI']);
-    expect(savedSettings()).toEqual({ ...saved, contextTranslatorId: 'readest-cloud' });
+    expect(asked()).toEqual(['Mine', 'Mine']);
+    expect(savedSettings()).toBe(saved);
   });
 
   it('keeps a service chosen right after adding it', async () => {
@@ -84,13 +84,13 @@ describe('adding an AI service', () => {
     expect(getAIService('dictionary')?.name).toBe('Mine');
   });
 
-  it("has kept Readest Cloud's AI by the time the service is saved", async () => {
+  it('does not write an explicit dictionary choice when adding the first service', async () => {
     const atSave: unknown[] = [];
     saveCustomTranslators.mockImplementationOnce(async () => {
       atSave.push(savedSettings().contextTranslatorId, ...asked());
     });
     await add();
-    expect(atSave).toEqual(['readest-cloud', 'Readest Cloud AI', 'Readest Cloud AI']);
+    expect(atSave).toEqual([undefined, 'Mine', 'Mine']);
   });
 
   it('leaves a reader who asked a service of their own on that one', async () => {

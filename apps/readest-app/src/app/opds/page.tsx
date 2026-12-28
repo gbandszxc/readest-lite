@@ -6,7 +6,6 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { isOPDSCatalog, getPublication, getFeed, getOpenSearch } from 'foliate-js/opds.js';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
 import { isTauriAppPlatform, isWebAppPlatform } from '@/services/environment';
 import { recordFlow } from '@/services/sync/dataFlow/log';
 import { downloadFile } from '@/libs/storage';
@@ -19,7 +18,6 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { saveSysSettings } from '@/helpers/settings';
 import { useCustomOPDSStore } from '@/store/customOPDSStore';
 import { computeOpdsCatalogContentId } from '@/services/sync/adapters/opdsCatalog';
-import { queueOPDSBookUploads } from '@/services/opds/cloudUpload';
 import { useTransferManager } from '@/hooks/useTransferQueue';
 import { useTheme } from '@/hooks/useTheme';
 import { useLibrary } from '@/hooks/useLibrary';
@@ -120,7 +118,6 @@ export default function BrowserPage() {
   const _ = useTranslation();
   const router = useRouter();
   const { appService, envConfig } = useEnv();
-  const { user } = useAuth();
   const { libraryLoaded } = useLibrary();
   // Subscribe to library so the publication detail page can detect copies
   // already imported (shown as "Open & Read" instead of "Download"), and
@@ -819,9 +816,6 @@ export default function BrowserPage() {
                 console.error('OPDS: failed to update source map:', sourceMapError);
               }
             }
-            if (book) {
-              queueOPDSBookUploads(!!user, useSettingsStore.getState().settings, [book]);
-            }
             // importBook appended to the store's own array: hand back a new
             // one so useLibraryFileSync sees the import (#7464).
             setLibrary([...library]);
@@ -844,7 +838,6 @@ export default function BrowserPage() {
       }
     },
     [
-      user,
       state.baseURL,
       appService,
       libraryLoaded,

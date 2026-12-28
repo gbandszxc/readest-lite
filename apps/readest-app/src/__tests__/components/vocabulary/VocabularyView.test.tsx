@@ -1443,37 +1443,13 @@ describe('VocabularyView Anki link', () => {
     dispatch.mockRestore();
   });
 
-  it('does not pull on open without access, or for a free account', async () => {
+  it('does not pull on open without access', async () => {
     anki.ankiStatus.mockResolvedValue({ installed: true, granted: false });
-    renderWithMenu();
-    await syncButton();
-    await settle();
-    cleanup();
-    anki.ankiStatus.mockResolvedValue({ installed: true, granted: true });
-    account.plan = 'free';
     renderWithMenu();
     await syncButton();
     await settle();
     expect(anki.ankiListDecks).not.toHaveBeenCalled();
     expect(anki.ankiRequestPermission).not.toHaveBeenCalled();
-  });
-
-  it('pulls once on open when the plan arrives after AnkiDroid answers', async () => {
-    account.plan = undefined;
-    const view = renderWithMenu();
-    await syncButton();
-    await settle();
-    expect(anki.ankiListDecks).not.toHaveBeenCalled();
-    account.plan = 'plus';
-    for (let i = 0; i < 2; i++) {
-      view.rerender(
-        <DropdownProvider>
-          <VocabularyView />
-        </DropdownProvider>,
-      );
-      await settle();
-    }
-    expect(anki.ankiListDecks).toHaveBeenCalledTimes(1);
   });
 
   it('reads AnkiDroid status again on every sync', async () => {
@@ -1488,18 +1464,18 @@ describe('VocabularyView Anki link', () => {
     expect(anki.ankiStatus).toHaveBeenCalledTimes(3);
   });
 
-  it('sends a free account to the plans page instead of syncing', async () => {
+  it('syncs without an account or Premium badge', async () => {
     account.plan = 'free';
     renderWithMenu();
     const sync = await syncButton();
     expect(sync.textContent).not.toContain('Premium');
     fireEvent.click(sync);
-    expect(push).toHaveBeenCalledWith(expect.stringContaining('/user?redirect='));
+    await waitFor(() => expect(anki.ankiAddNotes).toHaveBeenCalled());
+    expect(push).not.toHaveBeenCalled();
     openMenu('More');
-    expect(screen.getByRole('menuitem', { name: /Import Anki Deck/ }).textContent).toContain(
+    expect(screen.getByRole('menuitem', { name: /Import Anki Deck/ }).textContent).not.toContain(
       'Premium',
     );
-    expect(anki.ankiStatus).toHaveBeenCalledTimes(1);
   });
 
   it('imports a deck from the menu, bringing a mature new word in as Mastered', async () => {
@@ -1578,14 +1554,14 @@ describe('VocabularyView Anki link', () => {
     expect((saveFile.mock.calls[0] as unknown as [string])[0]).toBe('readest-vocabulary-anki.txt');
   });
 
-  it('gates the Anki file export behind premium', () => {
+  it('exports the Anki file without an account or premium gate', async () => {
     appService.isAndroidApp = false;
     account.plan = 'free';
     renderWithMenu();
     openMenu('Export');
     fireEvent.click(screen.getByRole('menuitem', { name: /Export to Anki/ }));
-    expect(push).toHaveBeenCalledWith(expect.stringContaining('/user?redirect='));
-    expect(saveFile).not.toHaveBeenCalled();
+    await waitFor(() => expect(saveFile).toHaveBeenCalled());
+    expect(push).not.toHaveBeenCalled();
   });
 
   it('reads the Readest deck together with its subdecks', async () => {
@@ -1599,33 +1575,6 @@ describe('VocabularyView Anki link', () => {
     fireEvent.click(await syncButton());
     await waitFor(() => expect(anki.ankiReadDeck).toHaveBeenCalledTimes(2));
     expect(anki.ankiReadDeck).toHaveBeenLastCalledWith([7, 8], true);
-  });
-
-  it('lets an entitled account sync while its plan is still loading', async () => {
-    account.plan = undefined;
-    const quota = await import('@/hooks/useQuotaStats');
-    const spy = vi
-      .spyOn(quota, 'useQuotaStats')
-      .mockReturnValue({ userProfilePlan: undefined, customizationPurchased: true } as never);
-    renderWithMenu();
-    fireEvent.click(await syncButton());
-    await waitFor(() => expect(anki.ankiAddNotes).toHaveBeenCalled());
-    spy.mockRestore();
-  });
-
-  it('lets a signed-out reader on a self-hosted server use it', async () => {
-    vi.stubEnv('NEXT_PUBLIC_SELF_HOSTED', 'true');
-    account.user = null;
-    account.plan = undefined;
-    renderWithMenu();
-    fireEvent.click(await syncButton());
-    await waitFor(() => expect(anki.ankiAddNotes).toHaveBeenCalled());
-    expect(push).not.toHaveBeenCalled();
-    openMenu('More');
-    expect(screen.getByRole('menuitem', { name: /Import Anki Deck/ }).textContent).not.toContain(
-      'Premium',
-    );
-    vi.unstubAllEnvs();
   });
 });
 

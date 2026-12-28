@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { MdClose, MdSearch } from 'react-icons/md';
 import { PiSpinner } from 'react-icons/pi';
-import { useAuth } from '@/context/AuthContext';
-import { useAppRouter } from '@/hooks/useAppRouter';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useVoicePreview } from '@/hooks/useVoicePreview';
 import { getBookProgress } from '@/store/readerProgressStore';
@@ -11,7 +9,6 @@ import { MULTILINGUAL_LANG } from '@/services/tts/types';
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import type { VoiceLibrary } from '@/services/tts/voiceLibrary';
 import { getPagePreviewText, getSampleText } from '@/services/tts/voicePreviewText';
-import { navigateToLogin, navigateToProfile } from '@/utils/nav';
 import VoiceList, { getVoiceLanguageName } from '@/components/tts/VoiceList';
 import { BoxedList, SettingsRow, SettingsSelect } from './primitives';
 import SubPageHeader from './SubPageHeader';
@@ -25,11 +22,10 @@ interface TTSVoicesPageProps {
   bookKey: string | null;
   onBack: () => void;
   onDefaultChange: () => void;
-  // The engine to show at first ('' for all of them): the one on show before a
-  // sign-in round trip.
+  // The engine to show at first ('' for all of them): the one on show before
+  // the page closed.
   initialSection: string;
-  // Runs just before the page leaves for sign-in or the plans page (a locked
-  // voice, or a Readest Voice preview signed out), with the engine on show.
+  // Runs just before the page closes, with the engine on show.
   onLeave: (section: string) => void;
 }
 
@@ -50,8 +46,6 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
   onLeave,
 }) => {
   const _ = useTranslation();
-  const router = useAppRouter();
-  const { user } = useAuth();
   const [lang, setLang] = useState(initialLang);
   const [groups, setGroups] = useState<TTSVoicesGroup[] | null>(null);
   const [section, setSection] = useState(initialSection);
@@ -107,12 +101,6 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
     TTSUtils.setDefaultVoice(group.engine, lang, voice.id);
     setDefaultVoice({ engine: group.engine, voiceId: voice.id });
     onDefaultChange();
-  };
-
-  const handleUpgrade = () => {
-    onLeave(activeSection);
-    if (user) navigateToProfile(router);
-    else navigateToLogin(router);
   };
 
   const handleLangChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
@@ -195,7 +183,6 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
             query={query}
             selected={defaultVoice}
             onSelect={handleSelect}
-            onUpgrade={handleUpgrade}
             preview={preview}
           />
         ) : (

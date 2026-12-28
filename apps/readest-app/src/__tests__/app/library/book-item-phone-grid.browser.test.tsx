@@ -3,8 +3,6 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { page } from 'vitest/browser';
 import type { Book } from '@/types/book';
 import BookItem from '@/app/library/components/BookItem';
-import { useSettingsStore } from '@/store/settingsStore';
-import type { SystemSettings } from '@/types/settings';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: null }) }));
@@ -18,7 +16,6 @@ await import('@/styles/globals.css');
 
 afterEach(() => {
   cleanup();
-  useSettingsStore.setState({ settings: {} as SystemSettings });
 });
 
 const book: Book = {
@@ -53,44 +50,15 @@ const textBlock = (container: HTMLElement) =>
   container.querySelector('.book-item')!.lastElementChild as HTMLElement;
 
 // #8822: on a phone the grid card gives its title the line the two small
-// buttons used. The cloud state moves onto the cover as a badge that uploads or
-// downloads the book; Book Details stays in long press and the select bar.
+// buttons used. Book Details stays in long press and the select bar.
 describe('a book card in a phone grid', () => {
-  it('shows the cloud state as a badge on the cover instead of buttons under the title', async () => {
+  it('shows no cloud badge or cloud action on the cover', async () => {
     await page.viewport(390, 844);
-    const { container } = renderBook();
+    renderBook();
 
     expect(screen.queryByRole('button', { name: 'Show Book Details' })).toBeNull();
-    // One Upload Book: the badge, not a second button in the row.
-    const button = screen.getByRole('button', { name: 'Upload Book' });
-    expect(button.title).toBe('Only on this device');
-    const badge = button.querySelector('.book-cloud-badge')!;
-    const cover = container.querySelector('.bookitem-main')!.getBoundingClientRect();
-    const box = badge.getBoundingClientRect();
-    expect(box.width).toBe(20);
-    expect(box.right).toBeLessThanOrEqual(cover.right);
-    expect(box.bottom).toBeLessThanOrEqual(cover.bottom);
-  });
-
-  it('says a book that is not downloaded is only in the cloud', async () => {
-    await page.viewport(390, 844);
-    renderBook({ uploadedAt: 1 });
-
-    expect(screen.getByRole('button', { name: 'Download Book' }).title).toBe('Only in the cloud');
-  });
-
-  it.each([
-    ['in the cloud and on this device', { uploadedAt: 1, downloadedAt: 1 }, false],
-    ['local with Readest Cloud off', {}, true],
-  ] as const)('shows no badge for a book %s', async (_label, props, cloudOff) => {
-    await page.viewport(390, 844);
-    if (cloudOff) {
-      useSettingsStore.setState({
-        settings: { readestCloud: { enabled: false } } as SystemSettings,
-      });
-    }
-    renderBook(props);
-
+    expect(screen.queryByRole('button', { name: 'Upload Book' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Download Book' })).toBeNull();
     expect(screen.queryByTitle(/^Only /)).toBeNull();
   });
 
@@ -108,19 +76,12 @@ describe('a book card in a phone grid', () => {
     expect(screen.queryByTitle(/^Only /)).toBeNull();
   });
 
-  // An Audiobookshelf ebook streams from its server: it is not only on this
-  // device, and once downloaded for offline use its row shows the pin.
+  // An Audiobookshelf ebook streams from its server; once downloaded for
+  // offline use its row shows the pin.
   const absEbook: Partial<Book> = {
     format: 'ABS',
     metadata: { title: book.title, author: book.author, absMediaType: 'ebook' },
   } as Partial<Book>;
-
-  it('gives an Audiobookshelf ebook no cloud badge', async () => {
-    await page.viewport(390, 844);
-    renderBook(absEbook);
-
-    expect(screen.queryByTitle(/^Only /)).toBeNull();
-  });
 
   it("shows an unread Audiobookshelf ebook's offline pin", async () => {
     await page.viewport(390, 844);
@@ -229,12 +190,12 @@ describe('a book card in a phone grid', () => {
     expect(row.checkVisibility(), 'row shown').toBe(visible);
   });
 
-  it('keeps the buttons and no badge on a tablet', async () => {
+  it('keeps Show Book Details and no cloud badge on a tablet', async () => {
     await page.viewport(768, 1024);
     renderBook();
 
     expect(screen.getByRole('button', { name: 'Show Book Details' })).toBeTruthy();
-    const button = screen.getByRole('button', { name: 'Upload Book' });
-    expect(button.closest('.bookitem-main'), 'badge on the cover').toBeNull();
+    expect(screen.queryByRole('button', { name: 'Upload Book' })).toBeNull();
+    expect(screen.queryByTitle(/^Only /)).toBeNull();
   });
 });

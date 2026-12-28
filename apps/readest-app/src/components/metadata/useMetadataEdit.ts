@@ -248,13 +248,9 @@ export const useMetadataEdit = (metadata: BookMetadata | null, tags: string[]) =
       setShowSourceSelection(true);
     } catch (error) {
       console.error('Failed to retrieve metadata:', error);
-      // The search runs on Readest's server, for signed-in accounts only.
       eventDispatcher.dispatch('toast', {
         type: 'error',
-        message:
-          error instanceof Error && error.message === 'Not authenticated'
-            ? _('Please log in to continue')
-            : _('Failed to retrieve metadata'),
+        message: _('Failed to retrieve metadata'),
       });
     } finally {
       setSearchLoading(false);

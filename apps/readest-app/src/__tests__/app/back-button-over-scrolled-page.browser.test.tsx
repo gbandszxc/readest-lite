@@ -1,13 +1,11 @@
 /**
- * The Back button of the sign-in and Hardcover connect pages stays on top of the
- * page body when the body scrolls under the fixed header, measured with a real
- * hit test.
+ * The Back button of the Hardcover connect page stays on top of the page body
+ * when the body scrolls under the fixed header, measured with a real hit test.
  *
- * Both pages put the header in a `fixed z-10` box and the body in a `z-20` flex
+ * The page puts the header in a `fixed z-10` box and the body in a `z-20` flex
  * item of the same scroll container. A flex item's z-index applies without
  * positioning, so the body stacked above the header: once it scrolled under the
- * header, taps on Back landed on the body and did nothing. On a Kindle (536x724)
- * the sign-in form scrolls, and a user tapped Back a dozen times without leaving.
+ * header, taps on Back landed on the body and did nothing.
  */
 
 import { cleanup, render } from '@testing-library/react';
@@ -126,16 +124,7 @@ vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({ listen: vi.fn() }),
   getAllWindows: () => Promise.resolve([]),
 }));
-vi.mock('@/app/auth/utils/appleIdAuth', () => ({ getAppleIdAuth: vi.fn() }));
-vi.mock('@/app/auth/utils/nativeAuth', () => ({
-  authWithCustomTab: vi.fn(),
-  authWithSafari: vi.fn(),
-}));
 vi.mock('@/components/WindowButtons', () => ({ default: () => null }));
-// A sign-in form taller than the Kindle's 724px, as the real one is there.
-vi.mock('@/app/auth/components/AuthPanel', () => ({
-  default: () => <div data-testid='form' style={{ height: 1200, width: '100%' }} />,
-}));
 vi.mock('@/hooks/useEnsureSettingsLoaded', () => ({ useEnsureSettingsLoaded: () => true }));
 vi.mock('@/services/hardcover/hardcoverConnection', () => ({
   stashHardcoverReturnTarget: vi.fn(),
@@ -146,7 +135,6 @@ vi.mock('@/services/hardcover/hardcoverOAuth', () => ({
   pollDeviceToken: () => new Promise(() => {}),
 }));
 
-import AuthPage from '@/app/auth/page';
 import HardcoverConnectPage from '@/app/hardcover/connect/page';
 
 /** Scrolls the page body to its end and names what a tap on Back would hit. */
@@ -173,12 +161,6 @@ afterEach(() => {
 });
 
 describe('Back over a scrolled page body', () => {
-  test('sign-in at the Kindle size (536x724): Back takes the tap', async () => {
-    await page.viewport(536, 724);
-    const { container } = render(<AuthPage />);
-    expect(await tapBackAfterScrolling(container)).toBe('Go Back');
-  });
-
   test('Hardcover connect on a phone held sideways (360x420): Back takes the tap', async () => {
     await page.viewport(360, 420);
     const { container, findByText } = render(<HardcoverConnectPage />);

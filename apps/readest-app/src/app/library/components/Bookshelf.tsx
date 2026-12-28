@@ -20,13 +20,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useMedianPageDurationsSecs } from '@/hooks/useMedianPageDurationSecs';
 import { useBookshelfDate } from '@/hooks/useBookshelfDate';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
-import {
-  navigateToLibrary,
-  navigateToLogin,
-  navigateToProfile,
-  navigateToReader,
-  showReaderWindow,
-} from '@/utils/nav';
+import { navigateToLibrary, navigateToReader, showReaderWindow } from '@/utils/nav';
 import {
   bookshelfStreamKeys,
   canRemoveFromDeviceOnly,
@@ -92,16 +86,14 @@ import BookshelfItem from './BookshelfItem';
 import { BookshelfDragDrop, BookshelfDragItem, type BookshelfDrop } from './BookshelfDragDrop';
 import { useBookshelfSelectionBox } from '../hooks/useBookshelfSelectionBox';
 import SelectModeActions from './SelectModeActions';
-import ShareBookDialog from './ShareBookDialog';
 import { createCollectionPack, READEST_PACK_MIME } from '@/services/pack/packService';
-import { useAuth } from '@/context/AuthContext';
 import GroupingModal from './GroupingModal';
 import TaggingModal from './TaggingModal';
 import SetStatusAlert from './SetStatusAlert';
 import { useOpenBook } from '../hooks/useOpenBook';
 import LibrarySearchResults from './LibrarySearchResults';
 import { getTTSCacheConfig } from '@/services/tts/providers/bookCacheStore';
-import { isLibraryAudioAllowed, isLibraryAudioBook } from '@/services/tts/libraryAudio';
+import { isLibraryAudioBook } from '@/services/tts/libraryAudio';
 import { useTTSDownloadStore } from '@/store/ttsDownloadStore';
 
 const LibraryAudioDialog = dynamic(() => import('./LibraryAudioDialog'));
@@ -672,10 +664,8 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     // off to Mail / Messages / WeChat / AirDrop / etc. Backed by
     // tauri-plugin-sharekit via appService.saveFile({ share: true }).
     //
-    // This is intentionally distinct from the per-item "Share Book"
-    // context menu, which uploads the book to the readest backend and
-    // generates a public link. "Send" is offline file egress; "Share
-    // Book" is remote collaboration. They share zero infra.
+    // "Send" is offline file egress through the OS share sheet; it does not
+    // use Readest servers or remote sync.
     //
     // Linux has no system share sheet, and Windows is intentionally
     // disabled (issue #4343 — WebView2's native share UI blocks the main
@@ -918,31 +908,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     };
   }, []);
 
-  const { user, token } = useAuth();
-  const [shareDialogBook, setShareDialogBook] = useState<Book | null>(null);
   const [audioBooks, setAudioBooks] = useState<Book[]>([]);
-
-  useEffect(() => {
-    const handleShareIntent = (event: CustomEvent) => {
-      const book = (event.detail as { book?: Book } | undefined)?.book;
-      if (!book) return;
-      if (!user) {
-        // Logged-out users can't share their own files; route through the
-        // login flow instead. The /auth route preserves a return path.
-        eventDispatcher.dispatch('toast', {
-          type: 'info',
-          message: _('Sign in to share books'),
-          timeout: 2500,
-        });
-        return;
-      }
-      setShareDialogBook(book);
-    };
-    eventDispatcher.on('show-share-dialog', handleShareIntent);
-    return () => {
-      eventDispatcher.off('show-share-dialog', handleShareIntent);
-    };
-  }, [user, _]);
 
   // OverlayScrollbars + Virtuoso integration: Virtuoso manages its own
   // scroller; OverlayScrollbars wraps it for overlay scrollbar rendering.
@@ -1030,15 +996,12 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     return filteredBooks.filter((book) => ids.has(book.hash) && isLibraryAudioBook(book));
   }, [isSelectMode, selectedBooks, sortedBookshelfItems, filteredBooks]);
 
-  const canDownloadAudio = isLibraryAudioAllowed(token);
   const audioManagerOpen = useTTSDownloadStore((s) => s.managerOpen);
   const setAudioManagerOpen = useTTSDownloadStore((s) => s.setManagerOpen);
 
   const openOfflineAudio = () => {
     handleSetSelectMode(false);
-    if (canDownloadAudio) setAudioBooks(audioSelection);
-    else if (user) navigateToProfile(router);
-    else navigateToLogin(router);
+    setAudioBooks(audioSelection);
   };
 
   const statusBook =
@@ -1075,15 +1038,13 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     const books = downloadableBooks;
     if (books.length === 0 && absOfflineBooks.length === 0) return;
     handleSetSelectMode(false);
-    // The library page owns the premium gate (useAbsOfflineDownload).
     if (absOfflineBooks.length > 0) {
       eventDispatcher.dispatch('abs-offline-download', { books: absOfflineBooks });
     }
     if (books.length === 0) return;
-    // One summary up front rather than a toast per book: the Readest Cloud
-    // path returns as soon as each book is queued, but a file backend
-    // actually fetches them, and either way the user needs immediate feedback
-    // that the batch started.
+    // One summary up front rather than a toast per book: a file backend
+    // fetches them, and the user needs immediate feedback that the batch
+    // started.
     eventDispatcher.dispatch('toast', {
       type: 'info',
       timeout: 2000,
@@ -1499,7 +1460,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({
           onCancel={() => handleSetSelectMode(false)}
         />
       )}
-      {canDownloadAudio && audioBooks.length > 0 && (
+      {audioBooks.length > 0 && (
         <ModalPortal showOverlay={false}>
           <LibraryAudioDialog books={audioBooks} onClose={() => setAudioBooks([])} />
         </ModalPortal>
@@ -1508,15 +1469,11 @@ const Bookshelf: React.FC<BookshelfProps> = ({
         <ModalPortal showOverlay={false}>
           <AudioDownloadsDialog
             onClose={() => setAudioManagerOpen(false)}
-            onOpenBook={
-              canDownloadAudio
-                ? (book) => {
-                    if (!isLibraryAudioBook(book)) return;
-                    setAudioManagerOpen(false);
-                    setAudioBooks([book]);
-                  }
-                : undefined
-            }
+            onOpenBook={(book) => {
+              if (!isLibraryAudioBook(book)) return;
+              setAudioManagerOpen(false);
+              setAudioBooks([book]);
+            }}
           />
         </ModalPortal>
       )}
@@ -1595,11 +1552,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
           onFinishSeriesRange={finishSeriesRange}
         />
       )}
-      <ShareBookDialog
-        isOpen={!!shareDialogBook}
-        book={shareDialogBook}
-        onClose={() => setShareDialogBook(null)}
-      />
     </div>
   );
 };

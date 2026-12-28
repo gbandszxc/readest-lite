@@ -11,7 +11,7 @@ import {
   WebDAVConnectResult,
 } from '@/services/sync/providers/webdav/client';
 import { buildWebDAVConnectSettings } from '@/services/sync/providers/webdav/connectSettings';
-import { SectionTitle } from '../primitives';
+import { BoxedList, SettingsInput, SettingsRow } from '../primitives';
 import FileSyncForm from './FileSyncForm';
 import WebDAVBrowsePane from './WebDAVBrowsePane';
 import { forgetCloudProviderConnection, persistCloudProviderEnabled } from './cloudSync';
@@ -37,15 +37,9 @@ const formatConnectError = (_: TranslationFunc, result: WebDAVConnectResult): st
 };
 
 /**
- * WebDAV provider panel, embedded in the Integrations WebDAV sub-page (which
- * owns the header). Two states:
- *
- * - **Active** (`webdav.enabled`): the shared {@link FileSyncForm} sync controls
- *   + the {@link WebDAVBrowsePane} + a Disconnect button.
- * - **Inactive**: the URL/credentials form (pre-filled from saved settings, so a
- *   previously-configured server reconnects in one click). Connecting turns
- *   WebDAV on; every other provider is left exactly as it was (#5062). Forget
- *   removes the saved server here and in Readest Cloud (#7799).
+ * WebDAV sync panel, embedded in the Integrations WebDAV Sync sub-page (which
+ * owns the header). Shows the connection form (with Test Connection and Save),
+ * then the sync controls + optional server browser when a connection is active.
  */
 const WebDAVForm: React.FC = () => {
   const _ = useTranslation();
@@ -60,13 +54,15 @@ const WebDAVForm: React.FC = () => {
   const [username, setUsername] = useState(stored?.username || '');
   const [password, setPassword] = useState(stored?.password || '');
   const [rootPath, setRootPath] = useState(stored?.rootPath || '/');
-  const [isConnecting, setIsConnecting] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isTesting, setIsTesting] = useState(false);
   const [isForgetting, setIsForgetting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [showBrowse, setShowBrowse] = useState(false);
 
   // Drop the drafts once the saved connection is gone, whether this window,
   // another window or another device forgot it: useState keeps its initial
-  // values, and Connect would otherwise save the forgotten server again.
+  // values, and Save would otherwise persist the forgotten server again.
   useEffect(() => {
     if (hasSavedConnection) return;
     setUrl('');
@@ -74,11 +70,30 @@ const WebDAVForm: React.FC = () => {
     setPassword('');
     setRootPath('/');
     setShowPassword(false);
+    setShowBrowse(false);
   }, [hasSavedConnection]);
 
-  const handleConnect = async () => {
+  const handleTest = async () => {
     if (!url || !username) return;
-    setIsConnecting(true);
+    setIsTesting(true);
+    const result = await checkConnection(
+      { serverUrl: url, username, password },
+      normalizeRootPath(rootPath),
+    );
+    setIsTesting(false);
+    if (result.success) {
+      eventDispatcher.dispatch('toast', { type: 'info', message: _('Connection successful') });
+    } else {
+      eventDispatcher.dispatch('toast', {
+        type: 'error',
+        message: `${_('Failed to connect')}: ${formatConnectError(_, result)}`,
+      });
+    }
+  };
+
+  const handleSave = async () => {
+    if (!url || !username) return;
+    setIsSaving(true);
     const normalizedRoot = normalizeRootPath(rootPath);
     const result = await checkConnection({ serverUrl: url, username, password }, normalizedRoot);
     if (!result.success) {
@@ -86,13 +101,9 @@ const WebDAVForm: React.FC = () => {
         type: 'error',
         message: `${_('Failed to connect')}: ${formatConnectError(_, result)}`,
       });
-      setIsConnecting(false);
+      setIsSaving(false);
       return;
     }
-    // Build the WebDAV connect settings (preserves deviceId / sub-toggles), then
-    // switch WebDAV on. Every other provider is left untouched (#5062).
-    // persistCloudProviderEnabled owns activation, persistence, and the
-    // cross-window provider broadcast.
     await persistCloudProviderEnabled(envConfig, 'webdav', true, (s) => ({
       ...s,
       webdav: buildWebDAVConnectSettings(s.webdav, {
@@ -102,13 +113,11 @@ const WebDAVForm: React.FC = () => {
         rootPath: normalizedRoot,
       }),
     }));
-    setIsConnecting(false);
+    setIsSaving(false);
     eventDispatcher.dispatch('toast', { type: 'info', message: _('Connected') });
   };
 
   const handleDisconnect = async () => {
-    // Switch WebDAV off only — other providers keep syncing. Credentials stay
-    // so a later reconnect is one click.
     await persistCloudProviderEnabled(envConfig, 'webdav', false);
     setShowPassword(false);
     eventDispatcher.dispatch('toast', { type: 'info', message: _('Disconnected') });
@@ -117,11 +126,10 @@ const WebDAVForm: React.FC = () => {
   const handleForget = async () => {
     const confirmed = await appService?.ask(
       _(
-        'Forget this WebDAV server? Its address and login are removed from this device, from Readest Cloud and from your other devices that are not connected to it. Files on the server are not touched.',
+        'Forget this WebDAV server? Its address and login are removed from this device. Files on the server are not touched.',
       ),
     );
     if (!confirmed) return;
-    // Connect waits: a server saved before the Forget's upload went out would race it.
     setIsForgetting(true);
     try {
       await forgetCloudProviderConnection(envConfig, 'webdav');
@@ -137,151 +145,168 @@ const WebDAVForm: React.FC = () => {
     await saveSettings(envConfig, next);
   };
 
-  if (isActive) {
-    return (
-      <div className='space-y-5'>
-        <FileSyncForm kind='webdav' stored={stored} persist={persistWebdav} />
-
-        <WebDAVBrowsePane settings={stored} onUpdateSettings={persistWebdav} />
-
-        <div className='flex justify-end'>
-          <button
-            type='button'
-            onClick={handleDisconnect}
-            className={clsx(
-              'eink-bordered',
-              'h-10 rounded-lg px-4 text-sm font-medium',
-              'text-error hover:bg-error/10',
-              'transition-colors duration-150',
-              'focus-visible:ring-error/40 focus-visible:outline-hidden focus-visible:ring-2',
-            )}
-          >
-            {_('Disconnect')}
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const busy = isSaving || isTesting || isForgetting;
+  const canSubmit = !!url && !!username && !busy;
 
   return (
-    <form
-      className='space-y-4'
-      onSubmit={(e) => {
-        e.preventDefault();
-        handleConnect();
-      }}
-    >
-      <div className='space-y-1.5'>
-        <SectionTitle as='label' htmlFor='webdav-server-url' className='block'>
-          {_('Server URL')}
-        </SectionTitle>
-        <input
-          id='webdav-server-url'
-          type='text'
-          placeholder='https://dav.example.com'
-          dir='ltr'
-          className='input eink-bordered settings-content h-11 w-full focus:outline-hidden rtl:text-right'
-          spellCheck='false'
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-        />
-      </div>
-
-      <div className='space-y-1.5'>
-        <SectionTitle as='label' htmlFor='webdav-username' className='block'>
-          {_('Username')}
-        </SectionTitle>
-        <input
-          id='webdav-username'
-          type='text'
-          placeholder={_('Your Username')}
-          className='input eink-bordered settings-content h-11 w-full focus:outline-hidden'
-          spellCheck='false'
-          value={username}
-          onChange={(e) => setUsername(e.target.value)}
-          autoComplete='username'
-        />
-      </div>
-
-      <div className='space-y-1.5'>
-        <SectionTitle as='label' htmlFor='webdav-password' className='block'>
-          {_('Password')}
-        </SectionTitle>
-        <div className='relative'>
-          <input
-            id='webdav-password'
-            type={showPassword ? 'text' : 'password'}
-            placeholder={_('Your Password')}
-            className='input eink-bordered settings-content h-11 w-full pe-11 focus:outline-hidden'
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete='current-password'
-          />
-          <button
-            type='button'
-            onClick={() => setShowPassword((v) => !v)}
-            className={clsx(
-              'absolute end-2 top-1/2 -translate-y-1/2',
-              'flex h-8 w-8 items-center justify-center rounded-sm',
-              'text-base-content/60 hover:text-base-content',
-              'hover:bg-base-200/60 transition-colors duration-150',
-              'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
-            )}
-            aria-label={showPassword ? _('Hide password') : _('Show password')}
-            title={showPassword ? _('Hide password') : _('Show password')}
-            tabIndex={-1}
-          >
-            {showPassword ? (
-              <MdVisibilityOff className='h-4 w-4' />
-            ) : (
-              <MdVisibility className='h-4 w-4' />
-            )}
-          </button>
-        </div>
-      </div>
-
-      <div className='space-y-1.5'>
-        <SectionTitle as='label' htmlFor='webdav-root' className='block'>
-          {_('Root Directory')}
-        </SectionTitle>
-        <input
-          id='webdav-root'
-          type='text'
-          placeholder='/'
-          dir='ltr'
-          className='input eink-bordered settings-content h-11 w-full focus:outline-hidden rtl:text-right'
-          spellCheck='false'
-          value={rootPath}
-          onChange={(e) => setRootPath(e.target.value)}
-        />
-      </div>
-
-      <div className='flex items-center justify-end gap-2 pt-1'>
-        {hasSavedConnection && (
-          <button
-            type='button'
-            onClick={handleForget}
-            // A pending Connect would save the server again after a Forget.
-            disabled={isConnecting}
-            className='text-error me-auto min-h-11 min-w-11 cursor-pointer text-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50'
-          >
-            {_('Forget')}
-          </button>
-        )}
-        <button
-          type='submit'
-          disabled={isConnecting || isForgetting || !url || !username}
-          className={clsx(
-            'btn btn-contrast',
-            'h-10 min-h-10 rounded-lg border-0 px-5 text-sm font-medium',
-            'focus-visible:ring-base-content/40 focus-visible:outline-hidden focus-visible:ring-2',
-            isConnecting && 'opacity-60',
-          )}
+    <div className='space-y-5'>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSave();
+        }}
+      >
+        <BoxedList
+          title={_('Connection')}
+          data-setting-id='settings.integrations.webdav.connection'
         >
-          {isConnecting ? <span className='loading loading-spinner loading-sm' /> : _('Connect')}
-        </button>
-      </div>
-    </form>
+          <SettingsRow label={_('Server URL')}>
+            <SettingsInput
+              id='webdav-server-url'
+              aria-label={_('Server URL')}
+              type='text'
+              placeholder='https://dav.example.com'
+              dir='ltr'
+              className='rtl:text-right'
+              spellCheck='false'
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          </SettingsRow>
+          <SettingsRow label={_('Username')}>
+            <SettingsInput
+              id='webdav-username'
+              aria-label={_('Username')}
+              type='text'
+              placeholder={_('Your Username')}
+              spellCheck='false'
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete='username'
+            />
+          </SettingsRow>
+          <SettingsRow label={_('Password')}>
+            <SettingsInput
+              id='webdav-password'
+              aria-label={_('Password')}
+              type={showPassword ? 'text' : 'password'}
+              placeholder={_('Your Password')}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete='current-password'
+            />
+            <button
+              type='button'
+              onClick={() => setShowPassword((v) => !v)}
+              className={clsx(
+                'text-base-content/60 hover:text-base-content',
+                'hover:bg-base-200/60 flex h-9 w-9 shrink-0 items-center justify-center rounded-md',
+                'transition-colors duration-150',
+                'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+              )}
+              aria-label={showPassword ? _('Hide password') : _('Show password')}
+              title={showPassword ? _('Hide password') : _('Show password')}
+            >
+              {showPassword ? (
+                <MdVisibilityOff className='h-4 w-4' />
+              ) : (
+                <MdVisibility className='h-4 w-4' />
+              )}
+            </button>
+          </SettingsRow>
+          <SettingsRow label={_('Root Path')}>
+            <SettingsInput
+              id='webdav-root'
+              aria-label={_('Root Path')}
+              type='text'
+              placeholder='/'
+              dir='ltr'
+              className='rtl:text-right'
+              spellCheck='false'
+              value={rootPath}
+              onChange={(e) => setRootPath(e.target.value)}
+            />
+          </SettingsRow>
+          <div className='flex flex-wrap items-center justify-end gap-2 pe-4 py-3'>
+            {hasSavedConnection && (
+              <button
+                type='button'
+                onClick={() => void handleForget()}
+                disabled={busy}
+                className={clsx(
+                  'text-error me-auto min-h-11 min-w-11 cursor-pointer text-sm',
+                  'focus-visible:outline-2 focus-visible:outline-offset-2',
+                  'disabled:cursor-not-allowed disabled:opacity-50',
+                )}
+              >
+                {_('Forget')}
+              </button>
+            )}
+            <button
+              type='button'
+              onClick={() => void handleTest()}
+              disabled={!url || !username || busy}
+              className={clsx(
+                'btn btn-ghost eink-bordered h-10 min-h-10 rounded-lg px-4 text-sm font-medium',
+                busy && 'opacity-60',
+              )}
+            >
+              {isTesting ? (
+                <span className='loading loading-spinner loading-sm' />
+              ) : (
+                _('Test Connection')
+              )}
+            </button>
+            <button
+              type='submit'
+              disabled={!canSubmit}
+              className={clsx(
+                'btn btn-contrast',
+                'h-10 min-h-10 rounded-lg border-0 px-5 text-sm font-medium',
+                'focus-visible:ring-base-content/40 focus-visible:outline-hidden focus-visible:ring-2',
+                isSaving && 'opacity-60',
+              )}
+            >
+              {isSaving ? <span className='loading loading-spinner loading-sm' /> : _('Save')}
+            </button>
+          </div>
+        </BoxedList>
+      </form>
+
+      {isActive && (
+        <>
+          <FileSyncForm
+            kind='webdav'
+            stored={stored}
+            persist={persistWebdav}
+            footer={
+              <>
+                <button
+                  type='button'
+                  onClick={() => setShowBrowse((v) => !v)}
+                  aria-expanded={showBrowse}
+                  className='btn btn-ghost eink-bordered h-9 min-h-9 rounded-lg px-3 text-sm font-medium'
+                >
+                  {_('Browse server')}
+                </button>
+                <button
+                  type='button'
+                  onClick={() => void handleDisconnect()}
+                  disabled={busy}
+                  className={clsx(
+                    'btn btn-ghost eink-bordered text-error h-9 min-h-9 rounded-lg px-3 text-sm font-medium',
+                    busy && 'opacity-60',
+                  )}
+                >
+                  {_('Disconnect')}
+                </button>
+              </>
+            }
+          />
+          {showBrowse && <WebDAVBrowsePane settings={stored} onUpdateSettings={persistWebdav} />}
+        </>
+      )}
+    </div>
   );
 };
 

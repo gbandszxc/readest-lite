@@ -3,15 +3,12 @@ import { StrictMode, type FC } from 'react';
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-const { replace, dispatch, exchangeCode, requestTokens, persistCloudProviderEnabled } = vi.hoisted(
-  () => ({
-    replace: vi.fn(),
-    dispatch: vi.fn(),
-    exchangeCode: vi.fn(),
-    requestTokens: vi.fn(),
-    persistCloudProviderEnabled: vi.fn(),
-  }),
-);
+const { replace, dispatch, exchangeCode, requestTokens } = vi.hoisted(() => ({
+  replace: vi.fn(),
+  dispatch: vi.fn(),
+  exchangeCode: vi.fn(),
+  requestTokens: vi.fn(),
+}));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ envConfig: {} }) }));
@@ -23,47 +20,17 @@ vi.mock('@/services/sync/providers/oauth/tokenEndpoint', async (importOriginal) 
   exchangeCode,
   requestTokens,
 }));
-vi.mock('@/services/sync/providers/gdrive/WebDriveAuth', () => ({
-  WebDriveAuth: class {
-    accountLabel = async () => 'reader@example.com';
-  },
-}));
-vi.mock('@/services/sync/providers/onedrive/onedriveAuth', () => ({
-  resolveOneDriveAccountLabel: async () => 'reader@example.com',
-}));
 vi.mock('@/services/neodb', () => ({
   NeoDBClient: class {
     getMe = async () => ({ username: 'reader' });
   },
 }));
 vi.mock('@/services/anilist', () => ({ connectAniList: async () => {} }));
-vi.mock('@/components/settings/integrations/cloudSync', () => ({
-  persistCloudProviderEnabled,
-}));
-
 import { useSettingsStore } from '@/store/settingsStore';
-import GDriveCallback from '@/app/gdrive-callback/page';
-import OneDriveCallback from '@/app/onedrive-callback/page';
 import NeoDBCallback from '@/app/neodb-callback/page';
 import AniListCallback from '@/app/anilist-callback/page';
 
 const pages: { name: string; Page: FC; url: string; stash: Record<string, string> }[] = [
-  {
-    name: '/gdrive-callback',
-    Page: GDriveCallback,
-    url: '/gdrive-callback#access_token=a&expires_in=3600&state=s1',
-    stash: { gdrive_web_oauth_state: 's1', gdrive_web_oauth_return: '/library' },
-  },
-  {
-    name: '/onedrive-callback',
-    Page: OneDriveCallback,
-    url: '/onedrive-callback?code=c1&state=s1',
-    stash: {
-      onedrive_web_oauth_state: 's1',
-      onedrive_web_oauth_verifier: 'v1',
-      onedrive_web_oauth_return: '/library',
-    },
-  },
   {
     name: '/neodb-callback',
     Page: NeoDBCallback,
@@ -90,7 +57,6 @@ const pages: { name: string; Page: FC; url: string; stash: Record<string, string
 beforeEach(() => {
   exchangeCode.mockResolvedValue({ accessToken: 'a', refreshToken: 'r', expiresAt: 0 });
   requestTokens.mockResolvedValue({ accessToken: 'a' });
-  persistCloudProviderEnabled.mockResolvedValue({});
   useSettingsStore.setState({ settings: { version: 1 }, saveSettings: vi.fn() } as never);
 });
 

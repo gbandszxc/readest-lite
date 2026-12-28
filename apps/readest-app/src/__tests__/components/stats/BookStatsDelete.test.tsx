@@ -171,19 +171,6 @@ describe('Statistics by Book', () => {
     expect(sync.deleteBookStats).not.toHaveBeenCalled();
   });
 
-  it('deletes on every device through the sync server when stats sync is on', async () => {
-    sync.user = { id: 'u' };
-    fakeDb([entry('a', 'Dune', 600)]);
-    await openBooksPage();
-    await screen.findByText('Dune');
-    await deleteFromPage(0);
-    const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText(/removed from all your devices/)).toBeTruthy();
-    fireEvent.click(within(alert).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(sync.deleteBookStats).toHaveBeenCalled());
-    expect(sync.deleteBookStats.mock.calls[0]![1]?.constructor.name).toBe('SyncClient');
-  });
-
   it('keeps the book and says so when the deletion fails', async () => {
     fakeDb([entry('a', 'Dune', 600)]);
     sync.deleteBookStats.mockRejectedValue(new Error('offline'));
@@ -203,27 +190,6 @@ describe('Statistics by Book', () => {
     );
     expect(screen.queryByRole('alert')).toBeNull();
     expect(screen.getByText('Dune')).toBeTruthy();
-  });
-
-  it('adds the books the dialog’s pull brings in while the page is open', async () => {
-    sync.user = { id: 'u' };
-    const books = [entry('a', 'Dune', 600)];
-    fakeDb(books);
-    let finishPull = () => {};
-    sync.pullStats.mockImplementation(
-      () =>
-        new Promise<void>((resolve) => {
-          finishPull = () => {
-            books.push(entry('b', 'Foundation', 300));
-            resolve();
-          };
-        }),
-    );
-    await openBooksPage();
-    expect(await screen.findByText('Dune')).toBeTruthy();
-    expect(screen.queryByText('Foundation')).toBeNull();
-    await act(async () => finishPull());
-    expect(await screen.findByText('Foundation')).toBeTruthy();
   });
 
   it('says the list failed to load rather than that there are no statistics', async () => {

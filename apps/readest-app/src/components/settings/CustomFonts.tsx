@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import React, { useRef, useState } from 'react';
-import { MdAdd, MdDelete, MdOutlineCloudDownload, MdOutlineFolder } from 'react-icons/md';
+import { MdAdd, MdDelete, MdOutlineDownload, MdOutlineFolder } from 'react-icons/md';
 import { IoMdCloseCircleOutline } from 'react-icons/io';
 import { useEnv } from '@/context/EnvContext';
 import { useReaderStore } from '@/store/readerStore';
@@ -13,10 +13,6 @@ import { getFontNameFamily } from '@/hooks/useFontPreviews';
 import { isTauriAppPlatform } from '@/services/environment';
 import { saveSysSettings, saveViewSettings } from '@/helpers/settings';
 import { CustomFont, mountCustomFont } from '@/styles/fonts';
-import {
-  queueReplicaBinaryDownload,
-  queueReplicaBinaryUpload,
-} from '@/services/sync/replicaBinaryUpload';
 import { runFileFontDownload } from '@/services/sync/file/runLibrarySync';
 import { eventDispatcher } from '@/utils/event';
 import { getFilename } from '@/utils/path';
@@ -142,7 +138,6 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
             if (!isTauriAppPlatform()) {
               mountCustomFont(document, await loadFont(envConfig, customFont.id));
             }
-            if (appService) void queueReplicaBinaryUpload('font', customFont, appService);
           }
         }
       } finally {
@@ -199,7 +194,7 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
   // The faces this device lacks. A listed face can also be here as the user's
   // own import of another file, which leaves nothing to download (#9441).
   // The name alone can't tell: some fonts name every weight alike.
-  const getCloudFonts = (family: FontFamily) =>
+  const getMissingFonts = (family: FontFamily) =>
     family.fonts.filter(
       (font) =>
         font.unavailable &&
@@ -219,18 +214,16 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
 
   const handleSelectFamily = async (family: FontFamily) => {
     // Synced fonts download on demand: fetch every missing weight of the
-    // family, then select it — the download handler mounts the faces. A file
-    // sync backend goes first (#7793): a font that came through one may not be
-    // in Readest Cloud, while queuing a Readest Cloud download can't tell.
-    const cloudFonts = getCloudFonts(family);
+    // family from a file sync backend, then select it — the download handler
+    // mounts the faces.
+    const missingFonts = getMissingFonts(family);
     const selection = ++latestSelection.current;
-    if (cloudFonts.length > 0) {
+    if (missingFonts.length > 0) {
       setFileDownload({ family: family.name, selection });
       const queued = await Promise.all(
-        cloudFonts.map(
+        missingFonts.map(
           async (font) =>
             (await runFileFontDownload(envConfig, font)) ||
-            (await queueReplicaBinaryDownload('font', font)) ||
             // Listed before its backend's Sync Custom Fonts was turned off (#7965).
             (await runFileFontDownload(envConfig, font, true)),
         ),
@@ -359,8 +352,8 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
         )}
 
         {availableFamilies.map((family) => {
-          const isCloudOnly = getCloudFonts(family).length > 0;
-          const isDownloading = isCloudOnly && isFamilyDownloading(family);
+          const isMissing = getMissingFonts(family).length > 0;
+          const isDownloading = isMissing && isFamilyDownloading(family);
           return (
             <div
               role='none'
@@ -384,10 +377,10 @@ const CustomFonts: React.FC<CustomFontsProps> = ({ bookKey, onBack }) => {
                     className='loading loading-spinner loading-xs text-base-content/60 shrink-0'
                   />
                 ) : (
-                  isCloudOnly && (
-                    <MdOutlineCloudDownload
+                  isMissing && (
+                    <MdOutlineDownload
                       role='img'
-                      aria-label={_('Download from Cloud')}
+                      aria-label={_('Download Font')}
                       className='text-base-content/60 h-4 w-4 shrink-0'
                     />
                   )

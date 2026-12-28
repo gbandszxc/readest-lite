@@ -288,13 +288,13 @@ describe('Book Details: Merge', () => {
         .map((c) => c.closest('label')!.textContent),
     ).toEqual([expect.stringMatching(/^Dune10m · /), expect.stringMatching(/^Emma1m · /)]);
     fireEvent.click(within(dialog).getByRole('checkbox', { name: /^Dune/ }));
-    expect(within(dialog).getByText(/on all your devices/)).toBeTruthy();
+    expect(within(dialog).getByText(/on this device/)).toBeTruthy();
     fireEvent.click(mergeButton());
 
     // on the book's page and in Book Details under it
     await waitFor(() => expect(screen.getAllByText('3h 30m')).toHaveLength(2));
     const [, client, sources, target] = sync.mergeBookStats.mock.calls[0]!;
-    expect(client.constructor.name).toBe('SyncClient');
+    expect(client).toBeNull();
     expect(sources).toEqual([{ bookMd5: 'old', title: 'Dune', authors: 'Author' }]);
     // the target keeps its statistics' title and authors
     expect(target).toEqual({ bookMd5: 'new', title: 'Dune', authors: 'Author' });

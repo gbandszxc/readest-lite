@@ -45,7 +45,6 @@ vi.mock('@/app/library/hooks/useOpenBook', () => ({ useOpenBook: () => ({ openBo
 vi.mock('overlayscrollbars-react', () => ({
   useOverlayScrollbars: () => [() => {}, () => undefined],
 }));
-vi.mock('@/app/library/components/ShareBookDialog', () => ({ default: () => null }));
 vi.mock('@/app/library/components/SelectModeActions', () => ({ default: () => null }));
 vi.mock('@/app/library/components/BookshelfItem', () => ({
   default: ({

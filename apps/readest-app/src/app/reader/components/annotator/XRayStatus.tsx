@@ -12,7 +12,6 @@ import {
   useXRayStore,
 } from '@/services/xray/xrayService';
 import { inQuotes, type XRayQuote } from '@/services/xray/types';
-import { isSelfHosted } from '@/utils/access';
 import { useBookXRay } from '../../hooks/useBookXRay';
 
 const MENTIONS = 5;
@@ -119,16 +118,15 @@ const XRayUpdateButton: React.FC<{ bookKey: string }> = ({ bookKey }) => {
 /** In place of an X-Ray entry, and of an empty X-Ray tab: what the book says, and the update. */
 const XRayStatus: React.FC<{ bookKey: string; word?: string }> = ({ bookKey, word }) => {
   const _ = useTranslation();
+  const aiAvailable = isXRayAvailable();
   const xray = useBookXRay(bookKey);
   const spoilerFree = useXRaySpoilerFree(bookKey);
   if (xray === undefined) return null;
   return (
     <div className='flex min-h-full flex-col items-center justify-center gap-4 px-4 py-3 text-center'>
       <p className='not-eink:opacity-70 text-sm'>
-        {!isXRayAvailable()
-          ? isSelfHosted()
-            ? _('Add an OpenAI-compatible service in AI Services to use it.')
-            : _('Sign in to use it.')
+        {!aiAvailable
+          ? _('Add an OpenAI-compatible service in AI Services to use it.')
           : !spoilerFree
             ? xray
               ? _('No X-Ray match found.')
@@ -137,7 +135,7 @@ const XRayStatus: React.FC<{ bookKey: string; word?: string }> = ({ bookKey, wor
               ? _('No X-Ray match found up to your current location.')
               : _('X-Ray uses only what you have read.')}
       </p>
-      {isXRayAvailable() && <XRayUpdateButton bookKey={bookKey} />}
+      {aiAvailable && <XRayUpdateButton bookKey={bookKey} />}
       {/* Below the update, which a popup would otherwise put out of sight. */}
       {word && <XRayMentionList bookKey={bookKey} names={[word]} />}
     </div>

@@ -147,13 +147,14 @@ describe('TTSVoicesPage', () => {
     expect(TTSUtils.getDefaultVoice('en')?.voiceId).toBe('en-GB-OliverNeural');
   });
 
-  it('a voice the plan lacks can be previewed but leads to the plans to be chosen', async () => {
+  it('a disabled voice cannot be selected or previewed without any upgrade redirect', async () => {
     renderPage();
-    fireEvent.click(await screen.findByText('Ethan'));
-    expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/user/));
+    const ethan = (await screen.findByText('Ethan')).closest('button') as HTMLButtonElement;
+    expect(ethan.disabled).toBe(true);
+    fireEvent.click(ethan);
+    expect(state.push).not.toHaveBeenCalled();
     expect(TTSUtils.getDefaultVoice('en')).toBeNull();
-    fireEvent.click(screen.getByLabelText('Preview Ethan'));
-    await waitFor(() => expect(state.play).toHaveBeenCalled());
+    expect(screen.queryByLabelText('Preview Ethan')).toBeNull();
   });
 
   it('from the library, a preview reads a sample in the voice’s own language', async () => {
@@ -307,14 +308,14 @@ describe('TTSVoicesPage', () => {
     expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true');
   });
 
-  it('reports the engine on show when it leaves, and starts on the one it is given', async () => {
-    const onLeave = vi.fn();
-    renderPage({ onLeave });
+  it('starts on the engine it is given and keeps disabled voices unselectable', async () => {
+    renderPage();
     await screen.findByText('Heart');
     pickEngine('Readest Voice');
     const shown = engineSelect().value;
-    fireEvent.click(screen.getByText('Ethan'));
-    expect(onLeave).toHaveBeenCalledWith(shown);
+    const ethan = screen.getByText('Ethan').closest('button') as HTMLButtonElement;
+    expect(ethan.disabled).toBe(true);
+    expect(ethan.textContent).not.toContain('Pro');
     cleanup();
 
     renderPage({ initialSection: shown });

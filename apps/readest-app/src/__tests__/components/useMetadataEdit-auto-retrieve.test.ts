@@ -14,9 +14,8 @@ const { useMetadataEdit } = await import('@/components/metadata/useMetadataEdit'
 const metadata = { title: 'Book', author: 'Author', language: 'en' } as BookMetadata;
 const tags: string[] = [];
 
-// Auto-Retrieve searches through Readest's server, which needs a signed-in
-// account. A failed search used to end with only a console error, so the
-// button spun and stopped with nothing on screen.
+// Auto-Retrieve searches through the metadata server; failures show a toast
+// rather than leaving the button spinning with nothing on screen.
 describe('useMetadataEdit Auto-Retrieve failure', () => {
   const dispatch = vi.spyOn(eventDispatcher, 'dispatch');
 
@@ -32,14 +31,14 @@ describe('useMetadataEdit Auto-Retrieve failure', () => {
     return result;
   };
 
-  it('asks a signed-out user to log in', async () => {
+  it('reports a failed retrieval without asking for an account', async () => {
     getAccessToken.mockResolvedValue(null);
 
     const result = await retrieve();
 
     expect(dispatch).toHaveBeenCalledWith('toast', {
       type: 'error',
-      message: 'Please log in to continue',
+      message: 'Failed to retrieve metadata',
     });
     expect(result.current.searchLoading).toBe(false);
     expect(result.current.showSourceSelection).toBe(false);

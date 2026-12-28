@@ -24,19 +24,19 @@ interface SelectModeActionsProps {
   safeAreaBottom: number;
   // When false (Linux desktop, Windows desktop, web) the Send button is
   // hidden entirely — those platforms can't surface a system share sheet
-  // so the affordance would be misleading. Note: this is *file send* (hands
-  // the book file to the OS share sheet), distinct from "Share Book" in
-  // the per-item context menu, which generates a remote share link.
+  // so the affordance would be misleading. This is file send (hands
+  // the book file to the OS share sheet).
   sendEnabled?: boolean;
-  // False when nothing in the selection can be pulled from the cloud — every
-  // selected book is either already on this device or was never uploaded.
+  // False when nothing in the selection needs to be fetched from a file sync
+  // backend — every selected book is either already on this device or has no
+  // synced copy.
   canDownload?: boolean;
   onOpen: () => void;
   onGroup: () => void;
   onTag: () => void;
   onDetails: () => void;
   onStatus: () => void;
-  // Queues every cloud-only book in the selection, groups included (#5244).
+  // Queues every synced-only book in the selection, groups included (#5244).
   onDownload: () => void;
   onOfflineAudio?: () => void;
   // The macOS / iPad share popover is anchored to the selected book's

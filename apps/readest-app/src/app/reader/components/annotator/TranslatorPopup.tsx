@@ -6,12 +6,10 @@ import { useEnv } from '@/context/EnvContext';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { saveViewSettings } from '@/helpers/settings';
-import { useAuth } from '@/context/AuthContext';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useTranslator } from '@/hooks/useTranslator';
 import { TRANSLATOR_LANGS } from '@/services/constants';
-import { isCustomTranslatorAllowed } from '@/utils/access';
 import {
   UseTranslatorOptions,
   getTranslatorDisplayLabel,
@@ -59,7 +57,6 @@ const TranslatorPopup: React.FC<TranslatorPopupProps> = ({
   onDismiss,
 }) => {
   const _ = useTranslation();
-  const { token } = useAuth();
   const { envConfig } = useEnv();
   const { getViewSettings } = useReaderStore();
   const { settings, setSettings } = useSettingsStore();
@@ -79,7 +76,7 @@ const TranslatorPopup: React.FC<TranslatorPopupProps> = ({
   // diagnosed from the popup itself (#5823).
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
   const book = useBookDataStore((s) => s.getBookData(bookKey)?.book);
-  const { translate, translator, translators } = useTranslator({
+  const { translate, translators } = useTranslator({
     provider,
     sourceLang,
     targetLang,
@@ -102,7 +99,7 @@ const TranslatorPopup: React.FC<TranslatorPopupProps> = ({
   const handleProviderChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const requestedProvider = event.target.value;
     const availableTranslators = getTranslators().filter((t) =>
-      isTranslatorAvailable(t, !!token, isCustomTranslatorAllowed(token)),
+      isTranslatorAvailable(t, true, true),
     );
     const selectedTranslator =
       availableTranslators.find((t) => t.name === requestedProvider) || availableTranslators[0]!;
@@ -114,15 +111,14 @@ const TranslatorPopup: React.FC<TranslatorPopupProps> = ({
   };
 
   useEffect(() => {
-    const hasPremium = isCustomTranslatorAllowed(token);
     const availableProviders = translators.map((t) => ({
       name: t.name,
-      label: getTranslatorDisplayLabel(t, !!token, hasPremium, _),
-      disabled: !!t.disabled || (!!t.premiumRequired && !hasPremium),
+      label: getTranslatorDisplayLabel(t, true, true, _),
+      disabled: !!t.disabled,
     }));
     setProviders(availableProviders);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [translators, token]);
+  }, [translators]);
 
   useEffect(() => {
     // A request outlives a switch of provider, language or text; its late
@@ -152,14 +148,8 @@ const TranslatorPopup: React.FC<TranslatorPopupProps> = ({
       } catch (err) {
         if (cancelled) return;
         console.error(err);
-        // Only blame a missing login when this provider actually needs one;
-        // Azure/Google/Yandex run without a Readest account in the app.
-        if (translator?.authRequired && !token) {
-          setError(_('Unable to fetch the translation. Please log in first and try again.'));
-        } else {
-          setError(_('Unable to fetch the translation. Try again later.'));
-          setErrorDetail(err instanceof Error ? err.message : String(err));
-        }
+        setError(_('Unable to fetch the translation. Try again later.'));
+        setErrorDetail(err instanceof Error ? err.message : String(err));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -170,7 +160,7 @@ const TranslatorPopup: React.FC<TranslatorPopupProps> = ({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [text, token, sourceLang, targetLang, provider, translate]);
+  }, [text, sourceLang, targetLang, provider, translate]);
 
   return (
     <div>

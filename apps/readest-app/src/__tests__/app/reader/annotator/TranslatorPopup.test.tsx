@@ -122,7 +122,7 @@ describe('TranslatorPopup error reporting', () => {
     expect(screen.getByText('bing translate failed with status 500')).toBeTruthy();
   });
 
-  it('asks for a login only when the provider requires one', async () => {
+  it('uses a generic error even when the provider requires an account token', async () => {
     mockToken = null;
     mockTranslator = { name: 'deepl', label: 'DeepL', authRequired: true };
     mockTranslators = [mockTranslator];
@@ -130,10 +130,9 @@ describe('TranslatorPopup error reporting', () => {
     await renderPopup();
 
     expect(
-      await screen.findByText(
-        'Unable to fetch the translation. Please log in first and try again.',
-      ),
+      await screen.findByText('Unable to fetch the translation. Try again later.'),
     ).toBeTruthy();
+    expect(screen.queryByText(/Please log in first/)).toBeNull();
   });
 });
 
@@ -256,10 +255,10 @@ describe('TranslatorPopup provider list', () => {
     ];
   });
 
-  it('relabels custom translators when the session gains premium', async () => {
+  it('shows custom translators without a premium label', async () => {
     mockToken = 'readest-token';
     const { rerender } = await renderPopup();
-    expect(await screen.findByRole('option', { name: 'Ollama (Premium)' })).toBeTruthy();
+    expect(await screen.findByRole('option', { name: 'Ollama' })).toBeTruthy();
 
     mockToken = 'premium-token';
     const { default: TranslatorPopup } = await import(

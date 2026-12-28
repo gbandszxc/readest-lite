@@ -135,7 +135,6 @@ const renderSidebar = (
     onClose: vi.fn(),
     onTogglePin: vi.fn(),
     handleBookDelete: vi.fn(),
-    handleBookUpload: vi.fn(),
     handleBookMetadataUpdate: vi.fn(),
     ...props,
   };
@@ -214,16 +213,6 @@ describe('pinned Book Details sidebar (#7908)', () => {
     expect(screen.queryByText('Save')).toBeNull();
   });
 
-  it('keeps the details shown after an upload', async () => {
-    const { props } = renderSidebar(bookA);
-
-    fireEvent.click(await screen.findByTitle('Upload to Cloud'));
-
-    expect(props.handleBookUpload).toHaveBeenCalledExactlyOnceWith(bookA);
-    expect(props.onClose).not.toHaveBeenCalled();
-    expect(screen.getByText('Book A')).toBeTruthy();
-  });
-
   it("goes back to the shelf's first book when the shown one is deleted from the shelf", async () => {
     useLibraryStore.setState({ currentBookshelf: [bookA, bookB] });
     renderSidebar(bookA);
@@ -272,19 +261,11 @@ describe('pinned Book Details sidebar (#7908)', () => {
     appSvc.getBookFileSize.mockResolvedValue(1024);
   });
 
-  it('reads the file again after a download, for Export and Share', async () => {
-    appSvc.getBookFileSize.mockResolvedValue(null as unknown as number);
-    const handleBookDownload = vi.fn(async () => {
-      appSvc.getBookFileSize.mockResolvedValue(1024);
-    });
-    renderSidebar({ ...bookA, uploadedAt: 1 }, { handleBookDownload });
-    fireEvent.click(await screen.findByTitle('Download from Cloud'));
-    const sizeReads = appSvc.getBookFileSize.mock.calls.length;
-
-    expect(handleBookDownload).toHaveBeenCalledOnce();
-    await waitFor(() => expect(appSvc.getBookFileSize.mock.calls.length).toBe(sizeReads + 1));
-    expect(screen.getByText('Book A')).toBeTruthy();
-    appSvc.getBookFileSize.mockResolvedValue(1024);
+  it('offers no Upload or Download from Cloud action', async () => {
+    renderSidebar({ ...bookA, uploadedAt: 1 });
+    await screen.findByText('Book A');
+    expect(screen.queryByTitle('Upload to Cloud')).toBeNull();
+    expect(screen.queryByTitle('Download from Cloud')).toBeNull();
   });
 });
 

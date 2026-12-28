@@ -180,6 +180,25 @@ test('renders Sync Custom Fonts checked by default and persists toggle changes',
   expect(persist).toHaveBeenCalledWith({ syncFonts: false });
 });
 
+test('renders Sync Reading Progress and Sync Annotations & Bookmarks checked by default and persists toggles', () => {
+  const persist = vi.fn(async () => {});
+  render(<FileSyncForm kind='webdav' stored={stored} persist={persist} />);
+
+  const progress = screen.getByRole('checkbox', {
+    name: /Sync Reading Progress/,
+  }) as HTMLInputElement;
+  const notes = screen.getByRole('checkbox', {
+    name: /Sync Annotations & Bookmarks/,
+  }) as HTMLInputElement;
+  expect(progress.checked).toBe(true);
+  expect(notes.checked).toBe(true);
+
+  fireEvent.click(progress);
+  expect(persist).toHaveBeenCalledWith({ syncProgress: false });
+  fireEvent.click(notes);
+  expect(persist).toHaveBeenCalledWith({ syncNotes: false });
+});
+
 test('Sync now skips custom font sync when syncFonts is false', async () => {
   render(
     <FileSyncForm

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { useAuth } from '@/context/AuthContext';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { assignVoices, withGenders } from '@/services/tts/assignVoices';
@@ -51,7 +50,6 @@ export const useSpeakerSearch = (
 ): SpeakerSearch | undefined => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
-  const { token } = useAuth();
   const [running, setRunning] = useState<{ scope: Scope; controller: AbortController } | null>(
     null,
   );
@@ -62,7 +60,7 @@ export const useSpeakerSearch = (
 
   // Shows the service chosen here at once.
   useCustomDictionaryStore((state) => state.settings.speakerTranslatorId);
-  const ai = getSpeakerAI(token);
+  const ai = getSpeakerAI();
   // Without Read Aloud, there is nothing to cancel it with.
   const canRun = !!ai && isActive;
   useEffect(() => {
@@ -168,7 +166,7 @@ export const useSpeakerSearch = (
   });
   return {
     service: ai,
-    services: getSpeakerAIs(token),
+    services: getSpeakerAIs(),
     onChooseService: (speakerTranslatorId) => {
       const { setContextOptions, saveCustomDictionaries } = useCustomDictionaryStore.getState();
       setContextOptions({ speakerTranslatorId });

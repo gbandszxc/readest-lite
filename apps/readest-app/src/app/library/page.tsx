@@ -35,8 +35,6 @@ import { ingestFile } from '@/services/ingestService';
 import { saveBookMetadataEdit } from '@/services/bookMetadataEdit';
 import { eventDispatcher } from '@/utils/event';
 import { transferManager } from '@/services/transferManager';
-import { purgeCloudBookData } from '@/services/purgeCloudBookData';
-import { isReadestCloudStorageActive } from '@/services/sync/cloudSyncProvider';
 import { getFilename, getFolderImportGroupName, joinScannedPath } from '@/utils/path';
 import {
   extractCollectionPack,
@@ -50,7 +48,6 @@ import { impactFeedback } from '@tauri-apps/plugin-haptics';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useShallow } from 'zustand/react/shallow';
@@ -68,7 +65,6 @@ import { useBookTransferActions } from './hooks/useBookTransferActions';
 import { useAbsOfflineDownload } from './hooks/useAbsOfflineDownload';
 import { useAutoImportFolders } from './hooks/useAutoImportFolders';
 import { isBookDetailsPinned, useCanPinBookDetails } from './hooks/useBookTap';
-import { useInboxDrainer } from '@/hooks/useInboxDrainer';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { useTransferStore } from '@/store/transferStore';
 import { useBackgroundTexture } from '@/hooks/useBackgroundTexture';
@@ -77,8 +73,6 @@ import { useAppUrlIngress } from '@/hooks/useAppUrlIngress';
 import { useOpenWithBooks } from '@/hooks/useOpenWithBooks';
 import { useOpenLaunchLinks } from '@/hooks/useOpenLaunchLinks';
 import { useHomeScreenWidgets } from '@/hooks/useHomeScreenWidgets';
-import { useOpenShareLink } from '@/hooks/useOpenShareLink';
-import { useOpenDeviceLink } from '@/hooks/useOpenDeviceLink';
 import { useClipUrlIngress } from '@/hooks/useClipUrlIngress';
 import { useWebBrowserDownloads } from '@/hooks/useWebBrowserDownloads';
 import { useKeyDownActions } from '@/hooks/useKeyDownActions';
@@ -248,7 +242,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   const router = useAppRouter();
   const { envConfig, appService } = useEnv();
   const appShellVisible = useAppShellVisible();
-  const { token, user } = useAuth();
   const {
     library: libraryBooks,
     libraryLoaded: libraryLoadedFromDisk,
@@ -439,8 +432,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   useOpenWithBooks();
   useOpenLaunchLinks();
   useHomeScreenWidgets();
-  useOpenShareLink();
-  useOpenDeviceLink();
   useClipUrlIngress();
   useWebBrowserDownloads();
   useTransferManager(libraryLoaded);
@@ -453,7 +444,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   // parity with useBooksSync. No-op when no provider is enabled.
   useLibraryFileSync();
   useLibraryRefresh(scroller, pullLibrary);
-  useInboxDrainer();
   const { isDragging } = useDragDropImport();
   useShortcuts({
     onToggleFullscreen: () => {
@@ -665,9 +655,9 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
                       transient: false,
                       groupId,
                       groupName,
-                      forceUpload: !!appService.isMobile && !!user,
+                      forceUpload: false,
                     },
-                    { appService, settings, isLoggedIn: !!user },
+                    { appService, settings, isLoggedIn: false },
                   );
                   if (book && bookIds.length === 0) {
                     bookIds.push(book.hash);
@@ -685,17 +675,14 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           }
 
           const temp = appService.isMobile ? false : !settings.autoImportBooksOnOpen;
-          // A file shared into Readest on mobile (the OS share-sheet) is a
-          // "Send to Readest" capture — force it to the cloud so it syncs to
-          // every device. Desktop "open with" honors the book sync toggle.
           const book = await ingestFile(
             {
               file,
               books: libraryBooks,
               transient: temp,
-              forceUpload: !!appService.isMobile && !!user,
+              forceUpload: false,
             },
-            { appService, settings, isLoggedIn: !!user },
+            { appService, settings, isLoggedIn: false },
           );
           if (book) {
             bookIds.push(book.hash);
@@ -805,20 +792,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   useEffect(() => {
     if (isInitiating.current) return;
     isInitiating.current = true;
-
-    const initLogin = async () => {
-      const appService = await envConfig.getAppService();
-      const settings = await appService.loadSettings();
-      if (token && user) {
-        if (!settings.keepLogin) {
-          settings.keepLogin = true;
-          setSettings(settings);
-          saveSettings(envConfig, settings);
-        }
-      } else if (settings.keepLogin) {
-        router.push('/auth');
-      }
-    };
 
     // Reuse the in-store library only when it was actually loaded from disk.
     // Gating on `length > 0` was unsafe: a transient "Open with" entry made the
@@ -930,7 +903,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       });
     };
 
-    initLogin().catch((error) => console.error('Failed to initialize login:', error));
     initLibrary().catch(recoverFromInitFailure);
     return () => {
       setCheckOpenWithBooks(false);
@@ -1143,7 +1115,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
             groupName: resolvedGroupName,
             booknotes: selectedFile.booknotes,
           },
-          { appService, settings: liveSettings, isLoggedIn: !!user, appBooksPrefix },
+          { appService, settings: liveSettings, isLoggedIn: false, appBooksPrefix },
         );
         if (!book) return null;
         successfulImports.push(book.title);
@@ -1335,13 +1307,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       };
 
       try {
-        // Purge also erases the book's synced progress and notes, or the next
-        // open pulls them straight back (#6532). It runs first: if the network
-        // step fails, nothing irreversible has happened locally yet.
-        if (deleteAction === 'purge' && user) {
-          await purgeCloudBookData(book.hash);
-        }
-
         // Handle local deletion immediately. Purge mirrors 'both' (tombstone +
         // queued cloud delete) but hands 'purge' to deleteBook, which also wipes
         // the entire Books/<hash>/ folder (config/nav/cover) — issue #4615.
@@ -1370,15 +1335,8 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
         // ("Remove from Cloud Only" is not offered for those providers — see
         // BookDetailModal.)
         if (deleteAction === 'cloud' || deleteAction === 'both' || deleteAction === 'purge') {
-          if (isReadestCloudStorageActive(useSettingsStore.getState().settings)) {
-            const transferId = transferManager.queueDelete(book, 1, true);
-            if (!transferId) {
-              throw new Error('Failed to queue cloud deletion');
-            }
-          } else {
-            book.uploadedAt = null;
-            await updateBook(envConfig, book);
-          }
+          book.uploadedAt = null;
+          await updateBook(envConfig, book);
         }
 
         eventDispatcher.dispatch('toast', {
@@ -1409,8 +1367,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   // Audiobookshelf offline downloads (#6256): the shelf's context menu asks
   // through events so the handlers need not be threaded through every shelf.
   // Removing the copy is "Remove from Device Only".
-  const { handleBookOfflineDownload, handleBooksOfflineDownload, offlinePremiumLabel } =
-    useAbsOfflineDownload();
+  const { handleBookOfflineDownload, handleBooksOfflineDownload } = useAbsOfflineDownload();
   const offlineHandlersRef = useRef({
     download: handleBooksOfflineDownload,
     remove: handleBookDelete('local'),
@@ -1436,7 +1393,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   }, []);
 
   const handleUpdateMetadata = (book: Book, metadata: BookMetadata, tags: string[]) =>
-    saveBookMetadataEdit(envConfig, book, metadata, tags, !!user);
+    saveBookMetadataEdit(envConfig, book, metadata, tags, false);
 
   const handleMetadataValueClick = (type: MetadataValueType, value: string) => {
     const groupBy = {
@@ -2163,20 +2120,11 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     onTogglePin: canPinDetails ? handleToggleDetailsPin : undefined,
     // Pinned with none picked, the shelf's first book is shown: editing it picks it.
     onEditMetadata: setShowDetailsBook,
-    handleBookUpload,
-    handleBookDownload,
     handleBookDelete: handleBookDelete('both'),
-    // Readest storage only. A third-party provider mirrors the library, so
-    // removing just its cloud copy is not expressible: the next sync would
-    // upload the still-local book straight back (#5084).
-    handleBookDeleteCloudBackup: isReadestCloudStorageActive(settings)
-      ? handleBookDelete('cloud')
-      : undefined,
     handleBookDeleteLocalCopy: handleBookDelete('local'),
     handleBookPurge: handleBookDelete('purge'),
     handleBookMetadataUpdate: handleUpdateMetadata,
     handleBookOfflineDownload: isTauriAppPlatform() ? handleBookOfflineDownload : undefined,
-    offlinePremiumLabel,
     onMetadataValueClick: handleMetadataValueClick,
   };
   // The pinned Book Details sits on the end edge and takes its safe-area inset from the shelf.

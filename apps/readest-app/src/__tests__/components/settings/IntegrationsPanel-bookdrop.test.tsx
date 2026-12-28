@@ -25,7 +25,15 @@ vi.mock('@/hooks/useQuotaStats', () => ({
 }));
 vi.mock('@/store/settingsStore', () => {
   const store = () => ({
-    settings: {},
+    settings: {
+      webdav: {
+        enabled: true,
+        serverUrl: 'https://dav.example.com',
+        username: 'alice',
+        password: 'secret',
+        rootPath: '/',
+      },
+    },
     requestedSubPage: null,
     setRequestedSubPage: vi.fn(),
   });
@@ -112,7 +120,7 @@ describe('IntegrationsPanel Data Flow icon', () => {
   });
 
   it('turns into a count of what needs attention', () => {
-    recordFlow({ connector: 'localsend', direction: 'push', kind: 'books', error: 'Reset' });
+    recordFlow({ connector: 'webdav', direction: 'push', kind: 'books', error: 'Reset' });
     render(<IntegrationsPanel />);
 
     const icon = within(heading()).getByRole('button', {

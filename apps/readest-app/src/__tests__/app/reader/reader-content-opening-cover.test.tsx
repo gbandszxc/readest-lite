@@ -42,7 +42,6 @@ vi.mock('@/app/reader/components/BooksGrid', () => ({ default: () => null }));
 vi.mock('@/components/localsend/LocalSendManager', () => ({ default: () => null }));
 vi.mock('@/components/settings/SettingsDialog', () => ({ default: () => null }));
 vi.mock('@/components/metadata', () => ({ BookDetailModal: () => null }));
-vi.mock('@/app/library/components/ShareBookDialog', () => ({ default: () => null }));
 
 import ReaderContent from '@/app/reader/components/ReaderContent';
 import { useBookDataStore } from '@/store/bookDataStore';

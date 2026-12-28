@@ -4,9 +4,7 @@ import { PiSpinner, PiArrowsClockwise } from 'react-icons/pi';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useCustomTranslatorStore } from '@/store/customTranslatorStore';
-import { useCustomDictionaryStore } from '@/store/customDictionaryStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { getAIService, READEST_CLOUD_AI } from '@/services/dictionaries/providers/contextProvider';
 import { buildCustomTranslator } from '@/services/translators/custom';
 import { isOnDeviceLLMSupported } from '@/services/translators/custom/onDevice';
 import { getOnDeviceLLMStatus } from '@/utils/bridge';
@@ -122,18 +120,6 @@ const CustomTranslatorEditor: React.FC<CustomTranslatorEditorProps> = ({
     }
   };
 
-  /** Without a choice, features ask the reader's own first service: keep them on Readest Cloud's. */
-  const stayOnReadestCloud = () => {
-    useCustomDictionaryStore.getState().setContextTranslatorId(READEST_CLOUD_AI);
-    // The dictionaries' other settings may not be loaded, so set only this one.
-    const { settings, setSettings } = useSettingsStore.getState();
-    const dictionarySettings = {
-      ...settings.dictionarySettings,
-      contextTranslatorId: READEST_CLOUD_AI,
-    };
-    setSettings({ ...settings, dictionarySettings });
-  };
-
   const handleSave = () => {
     const store = useCustomTranslatorStore.getState();
     const cleaned: Draft = {
@@ -145,9 +131,6 @@ const CustomTranslatorEditor: React.FC<CustomTranslatorEditorProps> = ({
       temperature: isLLM ? draft.temperature : undefined,
       thinking: isOpenAI ? draft.thinking : undefined,
     };
-    if (!translator && isLLM && getAIService('dictionary')?.id === READEST_CLOUD_AI) {
-      stayOnReadestCloud();
-    }
     if (translator) store.updateTranslator(translator.id, cleaned);
     else store.addTranslator(cleaned);
     void store.saveCustomTranslators(envConfig);

@@ -24,23 +24,17 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useFileSelector } from '@/hooks/useFileSelector';
 import { useCustomDictionaryStore } from '@/store/customDictionaryStore';
 import {
   ensureCustomTranslatorsLoaded,
+  getLLMTranslators,
   useCustomTranslatorStore,
 } from '@/store/customTranslatorStore';
-import { isSelfHosted } from '@/utils/access';
 import { eventDispatcher } from '@/utils/event';
 import { evictProvider, isSystemDictionaryEnabled } from '@/services/dictionaries/registry';
-import {
-  chooseContextService,
-  getAIService,
-  getAIServices,
-  READEST_CLOUD_AI,
-} from '@/services/dictionaries/providers/contextProvider';
+import { chooseContextService } from '@/services/dictionaries/providers/contextProvider';
 import { BUILTIN_PROVIDER_IDS } from '@/services/dictionaries/types';
 import {
   getLookupApps,
@@ -308,20 +302,17 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // The Context Dictionary and X-Ray each ask an AI service: Readest Cloud's
-  // or, where the plan allows them, one of the user's own (#5544).
+  // The Context Dictionary and X-Ray each ask the reader's own AI service.
   // Subscribing to the services re-renders the rows when one is added or
   // removed.
-  const { token } = useAuth();
-  useCustomTranslatorStore((s) => s.translators);
   const [showAIServices, setShowAIServices] = useState(false);
-  const aiServices = getAIServices(token);
-  const ownServices = aiServices.filter((s) => s.id !== READEST_CLOUD_AI);
-  const contextService = getAIService('dictionary', token);
-  const xrayService = getAIService('xray', token);
-  const aiAvailable = aiServices.length > 0;
-  // Only the reader's own services take over from one another.
-  const canRetryXRay = xrayService?.id !== READEST_CLOUD_AI && ownServices.length > 1;
+  useCustomTranslatorStore((s) => s.translators);
+  const ownServices = getLLMTranslators();
+  const contextService =
+    ownServices.find((s) => s.id === settings.contextTranslatorId) ?? ownServices[0];
+  const xrayService = ownServices.find((s) => s.id === settings.xrayTranslatorId) ?? contextService;
+  const aiAvailable = ownServices.length > 0;
+  const canRetryXRay = !!xrayService && ownServices.length > 1;
   const prompts = useCustomTranslatorStore((s) => s.prompts).filter((p) => !p.deletedAt);
   const contextPromptId =
     settings.contextPromptId === 'custom' || prompts.some((p) => p.id === settings.contextPromptId)
@@ -495,9 +486,7 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
           disabled: !aiAvailable,
           reason: aiAvailable
             ? undefined
-            : isSelfHosted()
-              ? _('Add an OpenAI-compatible service in AI Services to use it.')
-              : _('Sign in to use it.'),
+            : _('Add an OpenAI-compatible service in AI Services to use it.'),
         });
         continue;
       }
@@ -934,15 +923,9 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
         <BoxedList
           className='mt-4'
           title={_('Context Dictionary')}
-          description={`${
-            contextService?.id !== READEST_CLOUD_AI
-              ? _(
-                  'Explains the selected text as it is used in the passage, in your translation target language.',
-                )
-              : _(
-                  'Explains the selected text as it is used in the passage, in your translation target language, using Readest Cloud AI.',
-                )
-          } ${_(
+          description={`${_(
+            'Explains the selected text as it is used in the passage, in your translation target language.',
+          )} ${_(
             'Turn it on above to ask with every lookup, or add the Context Dictionary tool to the selection toolbar to ask only when you tap it.',
           )}`}
         >
@@ -951,7 +934,7 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
               <SettingsSelect
                 value={contextService.id}
                 onChange={handleContextTranslatorChange}
-                options={aiServices.map((t) => ({ value: t.id, label: t.name }))}
+                options={ownServices.map((t) => ({ value: t.id, label: t.name }))}
                 ariaLabel={_('AI Service')}
               />
             </SettingsRow>
@@ -1024,15 +1007,9 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
         <BoxedList
           className='mt-4'
           title={_('X-Ray')}
-          description={`${
-            xrayService?.id !== READEST_CLOUD_AI
-              ? _(
-                  'Collects the characters, places and events you have read about, without spoilers, using your AI service.',
-                )
-              : _(
-                  'Collects the characters, places and events you have read about, without spoilers, using Readest Cloud AI.',
-                )
-          } ${_(
+          description={`${_(
+            'Collects the characters, places and events you have read about, without spoilers, using your AI service.',
+          )} ${_(
             'Turn it on above to show it with every lookup, or add the X-Ray tool to the selection toolbar to show it only when you tap it.',
           )}${
             canRetryXRay
@@ -1048,7 +1025,7 @@ const CustomDictionaries: React.FC<CustomDictionariesProps> = ({ onBack }) => {
                   setContextOptions({ xrayTranslatorId: event.target.value });
                   void saveCustomDictionaries(envConfig);
                 }}
-                options={aiServices.map((t) => ({ value: t.id, label: t.name }))}
+                options={ownServices.map((t) => ({ value: t.id, label: t.name }))}
                 ariaLabel={`${_('X-Ray')}: ${_('AI Service')}`}
               />
             </SettingsRow>

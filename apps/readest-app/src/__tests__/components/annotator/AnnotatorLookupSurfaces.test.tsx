@@ -219,6 +219,14 @@ vi.mock('@/services/dictionaries/systemDictionary', async (importOriginal) => ({
   isSystemDictionarySupported: () => h.systemDictionarySupported,
   invokeSystemDictionary: h.invokeSystemDictionary,
 }));
+vi.mock('@/services/dictionaries/providers/contextProvider', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/dictionaries/providers/contextProvider')>()),
+  isAIAvailable: () => h.token !== null,
+}));
+vi.mock('@/services/xray/xrayService', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/xray/xrayService')>()),
+  isXRayAvailable: () => h.token !== null,
+}));
 
 vi.mock('@/store/vocabularyStore', () => ({
   useVocabularyStore: {

@@ -1,8 +1,6 @@
 import clsx from 'clsx';
 import React, { useState } from 'react';
 import {
-  MdOutlineCloudDownload,
-  MdOutlineCloudUpload,
   MdOutlineDelete,
   MdOutlineDownloadForOffline,
   MdOutlineEdit,
@@ -32,8 +30,6 @@ import {
   getContributorNames,
   seriesLabel,
 } from '@/utils/book';
-import { isFeedBook } from '@/services/rss/feedBookUrl';
-import { isBookOrbitSyncedBook } from '@/services/bookorbit/librarySync';
 import { saveSysSettings } from '@/helpers/settings';
 import BookCover from '@/components/BookCover';
 import BookCoverViewer, { useBookCoverViewer } from '@/components/BookCoverViewer';
@@ -49,22 +45,15 @@ interface BookDetailViewProps {
   book: Book;
   metadata: BookMetadata | null;
   fileSize: number | null;
-  shareEnabled?: boolean;
   onEdit?: () => void;
   onRefreshMetadata?: () => void;
   onRefreshCover?: () => void;
   onDelete?: () => void;
-  onDeleteCloudBackup?: () => void;
   onDeleteLocalCopy?: () => void;
   onPreview?: () => void;
-  onDownload?: () => void;
-  onUpload?: () => void;
-  onShare?: () => void;
   onExport?: () => void;
   /** Download an Audiobookshelf book for offline use (#6256). */
   onDownloadOffline?: () => void;
-  /** Set when the offline download needs an upgrade; shown as a badge. */
-  offlinePremiumLabel?: string;
   onMetadataValueClick?: (type: MetadataValueType, value: string) => void;
 }
 
@@ -72,20 +61,14 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
   book,
   metadata,
   fileSize,
-  shareEnabled,
   onEdit,
   onRefreshMetadata,
   onRefreshCover,
   onDelete,
-  onDeleteCloudBackup,
   onDeleteLocalCopy,
   onPreview,
-  onDownload,
-  onUpload,
-  onShare,
   onExport,
   onDownloadOffline,
-  offlinePremiumLabel,
   onMetadataValueClick,
 }) => {
   const _ = useTranslation();
@@ -160,8 +143,8 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
     </div>
   );
 
-  // Export and Share both read the book file off disk; `fileSize` is only
-  // non-null when getBookFileSize could actually open the local copy.
+  // Export reads the book file off disk; `fileSize` is only non-null when
+  // getBookFileSize could actually open the local copy.
   const hasLocalFile = fileSize !== null;
 
   const toggleSeriesCollapse = () => {
@@ -220,22 +203,6 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                 <MdOutlineEdit className='hover:fill-blue-500' />
               </button>
             )}
-            {(book.uploadedAt || isBookOrbitSyncedBook(book)) && onDownload && (
-              <button onClick={onDownload} title={_('Download from Cloud')}>
-                <MdOutlineCloudDownload className='fill-base-content' />
-              </button>
-            )}
-            {/* A feed book is fileless — there is nothing to push (#5307). An
-                imported M4B stays on the device (#9153). */}
-            {book.downloadedAt &&
-              !isFeedBook(book) &&
-              !isBookOrbitSyncedBook(book) &&
-              book.format !== 'M4B' &&
-              onUpload && (
-                <button onClick={onUpload} title={_('Upload to Cloud')}>
-                  <MdOutlineCloudUpload className='fill-base-content' />
-                </button>
-              )}
             {onDownloadOffline && !book.absDownloadedAt && (
               <button
                 onClick={onDownloadOffline}
@@ -244,9 +211,6 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                 className='flex items-center gap-1'
               >
                 <MdOutlineDownloadForOffline className='fill-base-content' />
-                {offlinePremiumLabel && (
-                  <span className='badge badge-sm badge-ghost'>{offlinePremiumLabel}</span>
-                )}
               </button>
             )}
             {onDelete && (
@@ -268,18 +232,6 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                     label={_('Remove from Cloud & Device')}
                     onClick={onDelete}
                   />
-                  {/* Offered only where a cloud-only removal means something: a
-                      third-party provider mirrors the library, so it would just
-                      re-upload the still-local book on its next sync (#5084). */}
-                  {onDeleteCloudBackup && (
-                    <MenuItem
-                      noIcon
-                      transient
-                      label={_('Remove from Cloud Only')}
-                      onClick={onDeleteCloudBackup}
-                      disabled={!book.uploadedAt}
-                    />
-                  )}
                   <MenuItem
                     noIcon
                     transient
@@ -329,20 +281,6 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                     label={_('Refresh Cover')}
                     disabled={!hasLocalFile}
                     onClick={onRefreshCover}
-                  />
-                )}
-                {onShare && book.format !== 'M4B' && (
-                  <MenuItem
-                    noIcon
-                    transient
-                    label={_('Share Book')}
-                    disabled={!shareEnabled}
-                    tooltip={
-                      shareEnabled
-                        ? undefined
-                        : _('Sign in and make the book available to share it')
-                    }
-                    onClick={onShare}
                   />
                 )}
                 {onExport && (

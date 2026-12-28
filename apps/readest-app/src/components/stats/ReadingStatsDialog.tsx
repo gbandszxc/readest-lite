@@ -2,12 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import { MdCalendarMonth, MdChecklist, MdMenuBook } from 'react-icons/md';
 import Dialog from '@/components/Dialog';
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { StatisticsDb } from '@/services/statistics/statisticsDb';
 import { useLibraryStore } from '@/store/libraryStore';
 import type { AppService } from '@/types/system';
-import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
 import { getDailySeconds, getStreaks, toDateKey } from '@/services/statistics/readingStats';
 import {
   getDailySpeeds,
@@ -114,7 +112,6 @@ interface ReadingStatsContentProps {
 const ReadingStatsContent: React.FC<ReadingStatsContentProps> = ({ page, onPage }) => {
   const _ = useTranslation();
   const { appService } = useEnv();
-  const { user } = useAuth();
   const [stats, setStats] = useState<ReadingStats | null>(null);
   const [failed, setFailed] = useState(false);
   // Statistics by Book is checking entries to merge or delete (#7812).
@@ -154,20 +151,6 @@ const ReadingStatsContent: React.FC<ReadingStatsContentProps> = ({ page, onPage 
     StatisticsDb.open(appService)
       .then(async (db) => {
         await load(db);
-        // Only an open book pulls stats, so from the library this device may
-        // not have the account's other devices yet: show what's here, then pull.
-        if (user && isSyncCategoryEnabled('stats')) {
-          // Loaded here so the menus that import this dialog don't pull the
-          // sync client (and its API base URL) into their module graph.
-          const [{ SyncClient }, { pullStats }] = await Promise.all([
-            import('@/libs/sync'),
-            import('@/services/statistics/statsSync'),
-          ]);
-          await pullStats(db, new SyncClient()).catch((err) =>
-            console.warn('Failed to pull reading stats:', err),
-          );
-          await load(db);
-        }
       })
       .catch((err) => {
         console.error('Failed to load reading stats:', err);
@@ -176,7 +159,7 @@ const ReadingStatsContent: React.FC<ReadingStatsContentProps> = ({ page, onPage 
     return () => {
       cancelled = true;
     };
-  }, [appService, user]);
+  }, [appService]);
 
   if (failed) {
     return (

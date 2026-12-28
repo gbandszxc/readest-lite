@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import TTSChaptersView from '@/app/reader/components/tts/TTSChaptersView';
 import { useTTSDownloads } from '@/app/reader/hooks/useTTSDownloads';
 import Dialog from '@/components/Dialog';
-import { useAuth } from '@/context/AuthContext';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { openLibraryAudio } from '@/services/tts/libraryAudio';
@@ -12,7 +11,6 @@ import type { Book } from '@/types/book';
 const BookChapters = ({ book }: { book: Book }) => {
   const _ = useTranslation();
   const { appService } = useEnv();
-  const { user } = useAuth();
   const isEink = useSettingsStore((s) => s.settings.globalViewSettings.isEink);
   const [audio, setAudio] = useState<Awaited<ReturnType<typeof openLibraryAudio>> | null>(null);
   const [failed, setFailed] = useState(false);
@@ -25,7 +23,7 @@ const BookChapters = ({ book }: { book: Book }) => {
     setFailed(false);
     setAudio(null);
     let cancelled = false;
-    const opening = openLibraryAudio(appService, book, !!user?.id);
+    const opening = openLibraryAudio(appService, book, false);
     opening
       .then((result) => {
         if (!cancelled) setAudio(result);
@@ -41,7 +39,7 @@ const BookChapters = ({ book }: { book: Book }) => {
         () => {},
       );
     };
-  }, [appService, book, user?.id]);
+  }, [appService, book]);
 
   if (failed) return <p role='alert'>{_('TTS not available for this page')}</p>;
   if (!audio) return <p role='status'>{_('Loading...')}</p>;

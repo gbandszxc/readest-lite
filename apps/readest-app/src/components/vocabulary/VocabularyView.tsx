@@ -194,7 +194,6 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
   ];
 
   const exportAs = async (format: 'csv' | 'anki') => {
-    if (format === 'anki' && !anki.guardFileExport()) return;
     const content =
       format === 'csv' ? toCsv(shown) : toAnkiText(shown, await anki.fileExportEntries(shown));
     const filename = format === 'csv' ? 'readest-vocabulary.csv' : 'readest-vocabulary-anki.txt';
@@ -250,9 +249,6 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
                 onClick={() => void anki.openImport()}
               >
                 {_('Import from Anki')}
-                {anki.premiumBadge && (
-                  <span className='badge badge-sm badge-ghost'>{anki.premiumBadge}</span>
-                )}
               </button>
             )}
           </>
@@ -339,7 +335,6 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
             />
             <MenuItem
               label={_('Export to Anki')}
-              description={anki.premiumBadge}
               Icon={PiCardsThree}
               transient
               disabled={!shown.length}
@@ -348,7 +343,6 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
             {anki.available && (
               <MenuItem
                 label={_('Import Anki Deck...')}
-                description={anki.premiumBadge}
                 Icon={PiDownloadSimple}
                 transient
                 onClick={() => void anki.openImport()}
@@ -357,7 +351,6 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
             {anki.available && (
               <MenuItem
                 label={_('Anki Card Profiles...')}
-                description={anki.premiumBadge}
                 Icon={PiCards}
                 transient
                 onClick={() => void anki.openProfiles()}
@@ -366,7 +359,6 @@ const VocabularyView: React.FC<VocabularyViewProps> = ({ onOpenBook }) => {
             {/* Everywhere: the file export puts the entries on its cards too. */}
             <MenuItem
               label={_('Dictionary for Anki Cards...')}
-              description={anki.premiumBadge}
               Icon={PiBookOpenText}
               transient
               onClick={() => void anki.openEntryPicker()}

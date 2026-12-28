@@ -3,8 +3,6 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { page } from 'vitest/browser';
 import type { Book } from '@/types/book';
 import BookItem from '@/app/library/components/BookItem';
-import { useSettingsStore } from '@/store/settingsStore';
-import type { SystemSettings } from '@/types/settings';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: null }) }));
@@ -62,34 +60,25 @@ const renderBook = (mode: 'grid' | 'list' = 'grid') =>
 
 describe("the actions under a book's title", () => {
   // A phone grid has no buttons under the title (#8822), so these run wider.
-  it('drops the iconless upload button when Readest Cloud is off', async () => {
+  it('offers Show Book Details and no cloud upload button', async () => {
     await page.viewport(1024, 768);
-    useSettingsStore.setState({
-      settings: { readestCloud: { enabled: false } } as SystemSettings,
-    });
     renderBook();
     expect(screen.queryByRole('button', { name: 'Upload Book' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Show Book Details' })).toBeTruthy();
   });
 
-  it('give each action a 44px hit area that does not reach into the next one', async () => {
+  it('gives the remaining action a 44px hit area', async () => {
     await page.viewport(1024, 768);
     renderBook();
     const details = hitArea(screen.getByRole('button', { name: 'Show Book Details' }));
-    const upload = hitArea(screen.getByRole('button', { name: 'Upload Book' }));
 
     expect(details.width).toBeGreaterThanOrEqual(44);
     expect(details.height).toBeGreaterThanOrEqual(44);
-    expect(upload.width).toBeGreaterThanOrEqual(44);
-    expect(upload.height).toBeGreaterThanOrEqual(44);
-    expect(details.right, 'details hit area ends before upload starts').toBeLessThanOrEqual(
-      upload.left + 0.5,
-    );
   });
 
   it('keeps the whole 44px targets inside a list row on a phone', () => {
     renderBook('list');
-    for (const name of ['Show Book Details', 'Upload Book']) {
+    for (const name of ['Show Book Details']) {
       const button = screen.getByRole('button', { name });
       const area = hitArea(button);
       const box = button.getBoundingClientRect();
@@ -135,12 +124,10 @@ describe("the actions under a book's title", () => {
     );
     const edge = container.firstElementChild!.getBoundingClientRect().right + 0.5;
     const title = screen.getByRole('heading', { name: long.title });
-    const upload = screen.getByRole('button', { name: 'Upload Book' });
     expect(
       container.querySelector('.book-item')!.getBoundingClientRect().right,
     ).toBeLessThanOrEqual(edge);
     expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(edge);
-    expect(upload.getBoundingClientRect().right).toBeLessThanOrEqual(edge);
   });
 
   // The row no longer clips, so its status line has to fit: an On hold book
@@ -165,9 +152,10 @@ describe("the actions under a book's title", () => {
         />
       </div>,
     );
+    const details = screen.getByRole('button', { name: 'Show Book Details' });
     const edge = container.firstElementChild!.getBoundingClientRect().right + 0.5;
-    const upload = screen.getByRole('button', { name: 'Upload Book' });
-    expect(upload.getBoundingClientRect().right, 'Upload Book end').toBeLessThanOrEqual(edge);
-    expect(hitArea(upload).right, 'Upload Book target end').toBeLessThanOrEqual(edge + 16);
+    expect(details.getBoundingClientRect().right, 'Show Book Details end').toBeLessThanOrEqual(
+      edge,
+    );
   });
 });

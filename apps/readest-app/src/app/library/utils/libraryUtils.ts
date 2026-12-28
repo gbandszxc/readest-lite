@@ -1387,9 +1387,6 @@ export type BookContextMenuItemId =
   | 'showDetails'
   | 'showInFinder'
   | 'searchGoodreads'
-  | 'download'
-  | 'upload'
-  | 'share'
   | 'sendNearby'
   | 'offlineDownload'
   | 'offlineRemove'
@@ -1535,25 +1532,10 @@ export const getBookContextMenuItemIds = (
     ids.push('clearStatus');
   }
   ids.push('showDetails', 'showInFinder', 'searchGoodreads');
-  // A feed book has no file to move: every transfer action would fail, and the
-  // share dialog uploads before it can hand out a link (issue #5307).
-  if (!isFeedBook(book)) {
-    if (book.uploadedAt && !book.downloadedAt) ids.push('download');
-    // A BookOrbit book stays out of cloud storage: the server holds the file.
-    // So does an imported M4B, until syncing audio is decided (#8770).
-    if (
-      !book.uploadedAt &&
-      book.downloadedAt &&
-      !isBookOrbitSyncedBook(book) &&
-      !isAudiobook(book)
-    ) {
-      ids.push('upload');
-    }
-    // Share is offered for any local-or-uploaded book; the dialog uploads first
-    // if the book hasn't been pushed yet.
-    if ((book.downloadedAt || book.uploadedAt) && !isAudiobook(book)) ids.push('share');
-    // LocalSend needs the file on this device; cloud-only books are excluded.
-    if (opts?.localSend && (book.downloadedAt || book.filePath)) ids.push('sendNearby');
+  // A feed book has no file to send (issue #5307). LocalSend needs the file on
+  // this device; cloud-only books are excluded.
+  if (!isFeedBook(book) && opts?.localSend && (book.downloadedAt || book.filePath)) {
+    ids.push('sendNearby');
   }
   // Keep an Audiobookshelf book's media on the device (#6256); needs a native
   // filesystem, so the caller enables it on Tauri only.

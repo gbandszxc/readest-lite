@@ -1,7 +1,5 @@
 import { useMemo } from 'react';
-import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
-import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
 import { useLibraryStore } from '@/store/libraryStore';
 import type { BookStats, StatBook } from '@/types/statistics';
 import { formatDate } from '@/utils/book';
@@ -38,11 +36,8 @@ export const useBookStatsEntries = () => {
   return { describe, inLibrary };
 };
 
-/** Whether a change to the statistics reaches every device: stats sync is on. */
-export const useStatsSynced = () => {
-  const { user } = useAuth();
-  return !!user && isSyncCategoryEnabled('stats');
-};
+/** Local-only statistics: there is no account sync channel anymore. */
+export const useStatsSynced = () => false;
 
 /**
  * Loaded on use, so the menus that import the stats dialog don't pull the

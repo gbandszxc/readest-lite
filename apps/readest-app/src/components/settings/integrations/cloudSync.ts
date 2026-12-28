@@ -1,10 +1,8 @@
 /**
- * Re-export shim: the activation helpers moved to the services layer
- * (`src/services/sync/cloudSyncActivation.ts`) so service modules never
- * import from components. Existing component-side imports keep working.
+ * Re-export shim for the WebDAV connect/forget helpers. The activation logic
+ * lives in the services layer; the UI keeps its own narrow import surface.
  */
 export {
-  withCloudProviderEnabled,
   persistCloudProviderEnabled,
   forgetCloudProviderConnection,
 } from '@/services/sync/cloudSyncActivation';

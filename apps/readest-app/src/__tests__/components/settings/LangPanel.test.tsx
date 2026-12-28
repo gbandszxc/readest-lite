@@ -172,9 +172,8 @@ const sessionToken = (claims: object) => `${encode({ alg: 'none' })}.${encode(cl
 const getCustomTranslatorsRow = () =>
   screen.getByText('Custom Translators').closest('button') as HTMLButtonElement;
 
-// Custom translators are a premium feature: free and signed-out readers see the
-// row with a Premium badge that routes to the upgrade page or sign-in.
-describe('LangPanel — Custom Translators premium gate', () => {
+// Custom translators are local BYOK services; no account or plan gate.
+describe('LangPanel — Custom Translators', () => {
   beforeEach(() => {
     state.token = null;
     state.user = null;
@@ -185,29 +184,7 @@ describe('LangPanel — Custom Translators premium gate', () => {
     cleanup();
   });
 
-  it('sends a signed-out reader to sign in', () => {
-    render(<LangPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
-
-    expect(getCustomTranslatorsRow().textContent).toContain('Premium');
-    fireEvent.click(getCustomTranslatorsRow());
-    expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/auth\?redirect=/));
-  });
-
-  it('sends a free user to the plans page', () => {
-    state.token = sessionToken({ plan: 'free' });
-    state.user = { id: 'u' };
-
-    render(<LangPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
-
-    fireEvent.click(getCustomTranslatorsRow());
-    expect(state.push).toHaveBeenCalledWith(expect.stringMatching(/^\/user\?redirect=/));
-    expect(screen.queryByText('Add DeepL Translator')).toBeNull();
-  });
-
-  it('opens the sub-page for a subscriber', () => {
-    state.token = sessionToken({ plan: 'plus' });
-    state.user = { id: 'u' };
-
+  it('opens the sub-page without premium or sign-in', () => {
     render(<LangPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
 
     expect(getCustomTranslatorsRow().textContent).not.toContain('Premium');

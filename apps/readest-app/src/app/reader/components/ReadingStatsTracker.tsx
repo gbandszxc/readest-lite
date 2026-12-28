@@ -5,7 +5,6 @@ import { getBookProgress, useBookProgress } from '@/store/readerProgressStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
 import { StatisticsDb } from '@/services/statistics/statisticsDb';
 import { TrackerCore, type FlushedEvent } from '@/services/statistics/trackerCore';
 import {
@@ -17,15 +16,6 @@ import {
 import { pageFromFraction } from '@/services/statistics/ttsStatsRecorder';
 import { getBookHashFromKey, ttsSessionManager } from '@/services/tts/TTSSessionManager';
 import { DEFAULT_STATS_TRACKING_CONFIG, type ReadingSpeedSample } from '@/types/statistics';
-import { SyncClient } from '@/libs/sync';
-import { BookOrbitClient } from '@/services/bookorbit/BookOrbitClient';
-import { pushStatsToBookOrbit } from '@/services/bookorbit/statsPush';
-import { GrimmoryClient, grimmoryAccountKey } from '@/services/grimmory/GrimmoryClient';
-import { GrimmorySyncStore } from '@/services/grimmory/GrimmorySyncStore';
-import { pushStatsToGrimmory } from '@/services/grimmory/statsPush';
-import { pushStats, pullStats } from '@/services/statistics/statsSync';
-import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
-import { useSettingsStore } from '@/store/settingsStore';
 import { eventDispatcher } from '@/utils/event';
 import type { BookProgress } from '@/types/book';
 import { getBookLangCode } from '@/utils/book';
@@ -57,7 +47,6 @@ export default function ReadingStatsTracker({ bookKey }: { bookKey: string }) {
   const progress = useBookProgress(bookKey);
   // booksData is keyed by book id = bookKey.split('-')[0].
   const getBookData = useBookDataStore((s) => s.getBookData);
-  const { user } = useAuth();
   const coreRef = useRef(new TrackerCore(DEFAULT_STATS_TRACKING_CONFIG));
   const [speedTracker] = useState(() => new ReadingSpeedTracker());
   // A page left for another window isn't timed (#9681). Focus moving between the
@@ -75,7 +64,6 @@ export default function ReadingStatsTracker({ bookKey }: { bookKey: string }) {
   // WASM can take minutes to load.
   const dbOpenRef = useRef<Promise<StatisticsDb | null>>(Promise.resolve(null));
   const idleRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const pushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // While this book is being read aloud, TtsStatsRecorder owns the clock and
   // this tracker stands down — otherwise TTS auto-follow's relocations would
   // bill the same wall-clock a second time. Seeded from the manager rather than
@@ -108,64 +96,6 @@ export default function ReadingStatsTracker({ bookKey }: { bookKey: string }) {
   const authors = book?.author ?? '';
   const bookLanguage = getBookLangCode(bookData?.bookDoc?.metadata?.language);
 
-  const syncEnabled = () => !!user && isSyncCategoryEnabled('stats');
-
-  // BookOrbit stats push needs no Readest account — only the integration.
-  const bookOrbitStatsPush = (db: StatisticsDb): Promise<unknown> | undefined => {
-    const { settings } = useSettingsStore.getState();
-    const bookorbit = settings.bookorbit;
-    if (
-      !bookorbit.enabled ||
-      !bookorbit.syncStats ||
-      !bookorbit.serverUrl ||
-      !bookorbit.username ||
-      !bookorbit.userkey
-    ) {
-      return undefined;
-    }
-    return pushStatsToBookOrbit(db, new BookOrbitClient(bookorbit));
-  };
-
-  // Sessions go to Grimmory only for books matched there by the reader's pass.
-  const grimmoryStatsPush = (db: StatisticsDb, closing: boolean) => {
-    const { settings } = useSettingsStore.getState();
-    const grimmory = settings.grimmory;
-    if (
-      !appService ||
-      !grimmory.enabled ||
-      !grimmory.syncStats ||
-      !grimmory.serverUrl ||
-      !grimmory.username ||
-      !grimmory.password
-    ) {
-      return undefined;
-    }
-    return pushStatsToGrimmory({
-      db,
-      client: new GrimmoryClient(grimmory),
-      store: new GrimmorySyncStore(appService),
-      account: grimmoryAccountKey(grimmory),
-      now: nowSec(),
-      readingHash: closing ? undefined : bookMd5,
-    });
-  };
-
-  const pushToAllTargets = (db: StatisticsDb, closing = false) => {
-    if (syncEnabled()) runBestEffort(pushStats(db, new SyncClient()));
-    const bookOrbitPush = bookOrbitStatsPush(db);
-    if (bookOrbitPush) runBestEffort(bookOrbitPush);
-    const grimmoryPush = grimmoryStatsPush(db, closing);
-    if (grimmoryPush) runBestEffort(grimmoryPush);
-  };
-
-  const schedulePush = () => {
-    if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
-    pushTimerRef.current = setTimeout(() => {
-      const db = dbRef.current;
-      if (db) pushToAllTargets(db);
-    }, 10_000);
-  };
-
   useEffect(() => {
     if (!appService) return;
     let cancelled = false;
@@ -175,7 +105,6 @@ export default function ReadingStatsTracker({ bookKey }: { bookKey: string }) {
       opening.then((db) => {
         if (cancelled) return;
         dbRef.current = db;
-        if (syncEnabled()) runBestEffort(pullStats(db, new SyncClient()));
       }),
     );
     return () => {
@@ -196,7 +125,6 @@ export default function ReadingStatsTracker({ bookKey }: { bookKey: string }) {
         { bookMd5, title, authors },
         speed.length ? events.map((e, i) => (i === last ? { ...e, speed } : e)) : events,
       );
-      schedulePush();
     } catch (err) {
       // The statistics DB can be closed mid-write on app/tab teardown
       // ("database ... not loaded", Sentry READEST-6). Best-effort: log and
@@ -370,14 +298,8 @@ export default function ReadingStatsTracker({ bookKey }: { bookKey: string }) {
   useEffect(() => {
     return () => {
       if (idleRef.current) clearTimeout(idleRef.current);
-      if (pushTimerRef.current) clearTimeout(pushTimerRef.current);
       speedTracker.reset();
-      runBestEffort(
-        persist(coreRef.current.onClose(nowSec())).then(() => {
-          if (dbRef.current) pushToAllTargets(dbRef.current, true);
-          return undefined;
-        }),
-      );
+      runBestEffort(persist(coreRef.current.onClose(nowSec())));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookMd5]);

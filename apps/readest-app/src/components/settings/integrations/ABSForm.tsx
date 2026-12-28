@@ -31,8 +31,7 @@ const isValidAbsUrl = (url: string): boolean => /^https?:\/\//i.test(url);
 /**
  * Audiobookshelf integration sub-page. Supports multiple servers, each shown
  * as a row in a boxed list; tapping a row opens that server's management
- * view (rename, library picker, sync now, remove). Mirrors KOSyncForm's
- * connect flow for the single-server empty state.
+ * view (rename, library picker, sync now, remove).
  */
 const ABSForm: React.FC<ABSFormProps> = ({ onBack }) => {
   const _ = useTranslation();

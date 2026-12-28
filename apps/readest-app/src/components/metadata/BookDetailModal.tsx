@@ -1,27 +1,20 @@
 import clsx from 'clsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useRouter } from 'next/navigation';
 
 import { Book } from '@/types/book';
 import { getBookWithUpdatedMetadata } from '@/utils/book';
 import { markMetadataEdits } from '@/utils/metadataEdits';
 import { BookMetadata } from '@/libs/document';
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useMetadataEdit } from './useMetadataEdit';
 import { DeleteAction } from '@/types/system';
 import { eventDispatcher } from '@/utils/event';
-import { navigateToLogin } from '@/utils/nav';
 import { isAbsOfflineCapable } from '@/utils/audiobook';
 import { isWebAppPlatform } from '@/services/environment';
-import {
-  getActiveFileSyncBackends,
-  isReadestCloudStorageActive,
-} from '@/services/sync/cloudSyncProvider';
 import DeleteConfirmAlert from '@/components/DeleteConfirmAlert';
 import Dialog from '@/components/Dialog';
 import BookDetailView, { type MetadataValueType } from './BookDetailView';
@@ -46,10 +39,7 @@ export interface BookDetailModalProps {
   /** An edit begins: the library picks its book, so the edit outlasts a change of shelf or window. */
   onEditMetadata?: (book: Book) => void;
   onPreview?: (book: Book) => void;
-  handleBookDownload?: (book: Book, options?: { redownload?: boolean; queued?: boolean }) => void;
-  handleBookUpload?: (book: Book) => void;
   handleBookDelete?: (book: Book) => void;
-  handleBookDeleteCloudBackup?: (book: Book) => void;
   handleBookDeleteLocalCopy?: (book: Book) => void;
   handleBookPurge?: (book: Book) => void;
   handleBookMetadataUpdate?: (
@@ -58,13 +48,12 @@ export interface BookDetailModalProps {
     tags: string[],
   ) => void | Promise<void>;
   handleBookOfflineDownload?: (book: Book) => void;
-  offlinePremiumLabel?: string;
   onMetadataValueClick?: (type: MetadataValueType, value: string) => void;
 }
 
 // Purge is no longer a standalone menu action — it is an opt-in toggle on the
-// standard ('both') delete confirmation, so the menu only triggers these three.
-type DeleteMenuAction = Exclude<DeleteAction, 'purge'>;
+// standard ('both') delete confirmation.
+type DeleteMenuAction = Exclude<DeleteAction, 'purge' | 'cloud'>;
 
 interface DeleteConfig {
   title: string;
@@ -82,21 +71,15 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
   onTogglePin,
   onEditMetadata,
   onPreview,
-  handleBookDownload,
-  handleBookUpload,
   handleBookDelete,
-  handleBookDeleteCloudBackup,
   handleBookDeleteLocalCopy,
   handleBookPurge,
   handleBookMetadataUpdate,
   handleBookOfflineDownload,
-  offlinePremiumLabel,
   onMetadataValueClick,
 }) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
-  const { user } = useAuth();
-  const router = useRouter();
   const { settings } = useSettingsStore();
   const { safeAreaInsets } = useThemeStore();
   const [activeDeleteAction, setActiveDeleteAction] = useState<DeleteMenuAction | null>(null);
@@ -138,11 +121,6 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
       message: _('Are you sure to delete the selected book?'),
       handler: handleBookDelete,
       showPurgeToggle: !!handleBookPurge,
-    },
-    cloud: {
-      title: _('Confirm Deletion'),
-      message: _('Are you sure to delete the cloud backup of the selected book?'),
-      handler: handleBookDeleteCloudBackup,
     },
     local: {
       title: _('Confirm Deletion'),
@@ -193,7 +171,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
     onEditMetadata?.(book);
   };
 
-  // Pinned, the panel stays as a local copy comes or goes: read what Export and Share can use.
+  // Pinned, the panel stays as a local copy comes or goes: read what Export can use.
   const refreshFileSize = async () => {
     if (!isPinned) return;
     const appService = await envConfig.getAppService();
@@ -313,16 +291,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
   };
 
   const handleDelete = () => handleDeleteAction('both');
-  const handleDeleteCloudBackup = () => handleDeleteAction('cloud');
   const handleDeleteLocalCopy = () => handleDeleteAction('local');
-
-  const handleShare = () => {
-    // Close this modal first, then hand off to the share dialog hosted by
-    // Bookshelf (it owns the login gate + ShareBookDialog). Mirrors how the
-    // bookshelf context menu dispatches the same event.
-    dismiss();
-    eventDispatcher.dispatch('show-share-dialog', { book });
-  };
 
   const handleBookExport = async () => {
     setIsLoading(true);
@@ -342,41 +311,10 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
     }, 0);
   };
 
-  const handleRedownload = async () => {
-    dismiss();
-    if (handleBookDownload) {
-      await handleBookDownload(book, { redownload: true, queued: false });
-      await refreshFileSize();
-    }
-  };
-
   const handleOfflineDownload = () => {
     dismiss();
     handleBookOfflineDownload?.(book);
   };
-
-  const handleReupload = async () => {
-    dismiss();
-    // As the Upload button under a book's title did: on a phone this is now
-    // the only Upload, and a signed-out upload to Readest Cloud would only
-    // fail. A file backend (WebDAV on a self-hosted build) needs no account.
-    if (
-      !user &&
-      isReadestCloudStorageActive(settings) &&
-      getActiveFileSyncBackends(settings).length === 0
-    ) {
-      navigateToLogin(router);
-      return;
-    }
-    if (handleBookUpload) {
-      handleBookUpload(book);
-    }
-  };
-
-  // Sharing uploads the book to the Readest backend and mints a public link, so
-  // it needs a signed-in user and a resolvable on-disk file. `fileSize` is only
-  // non-null when getBookFileSize could actually open the local file.
-  const shareEnabled = !!user && fileSize !== null;
 
   const currentDeleteConfig = activeDeleteAction ? deleteConfigs[activeDeleteAction] : null;
 
@@ -410,7 +348,6 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
           book={displayBook}
           metadata={bookMeta}
           fileSize={fileSize}
-          shareEnabled={shareEnabled}
           onEdit={handleBookMetadataUpdate ? handleEditMetadata : undefined}
           onRefreshMetadata={
             handleBookMetadataUpdate && appService && !isLoading ? handleRefreshMetadata : undefined
@@ -421,19 +358,14 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
               : undefined
           }
           onDelete={handleBookDelete ? handleDelete : undefined}
-          onDeleteCloudBackup={handleBookDeleteCloudBackup ? handleDeleteCloudBackup : undefined}
           onDeleteLocalCopy={handleBookDeleteLocalCopy ? handleDeleteLocalCopy : undefined}
           onPreview={onPreview ? () => onPreview(displayBook) : undefined}
-          onDownload={handleBookDownload ? handleRedownload : undefined}
-          onUpload={handleBookUpload ? handleReupload : undefined}
-          onShare={handleShare}
           onExport={handleBookExport}
           onDownloadOffline={
             handleBookOfflineDownload && isAbsOfflineCapable(book)
               ? handleOfflineDownload
               : undefined
           }
-          offlinePremiumLabel={offlinePremiumLabel}
           onMetadataValueClick={onMetadataValueClick}
         />
       )}

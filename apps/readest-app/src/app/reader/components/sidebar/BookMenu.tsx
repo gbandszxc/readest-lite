@@ -134,15 +134,12 @@ const BookMenu: React.FC<BookMenuProps> = ({
     setProofreadRulesVisibility(true);
     setIsDropdownOpen?.(false);
   };
-  // `provider` addresses one sync backend: KOSync, BookOrbit and Grimmory sync
-  // progress through the same hook and would otherwise all answer.
-  type ProgressProvider = 'kosync' | 'bookorbit' | 'grimmory';
-  const handlePullKOSync = (provider: ProgressProvider) => () => {
-    eventDispatcher.dispatch('pull-kosync', { bookKey: sideBarBookKey, provider });
+  const handlePushFileSync = () => {
+    eventDispatcher.dispatch('push-file-sync', { bookKey: sideBarBookKey });
     setIsDropdownOpen?.(false);
   };
-  const handlePushKOSync = (provider: ProgressProvider) => () => {
-    eventDispatcher.dispatch('push-kosync', { bookKey: sideBarBookKey, provider });
+  const handlePullFileSync = () => {
+    eventDispatcher.dispatch('pull-file-sync', { bookKey: sideBarBookKey });
     setIsDropdownOpen?.(false);
   };
   const handlePushReadwise = () => {
@@ -214,8 +211,7 @@ const BookMenu: React.FC<BookMenuProps> = ({
     anilistEnabled && bookData?.book ? getChapterSeries(bookData.book) : undefined;
   const anilistLink = anilistSeries ? settings.anilist.series[anilistSeries] : undefined;
   const obsidianEnabled = !!(settings.obsidian?.enabled && settings.obsidian.folder);
-  const bookOrbitProgressSync = settings.bookorbit.enabled && settings.bookorbit.syncProgress;
-  const grimmoryProgressSync = settings.grimmory.enabled && settings.grimmory.syncProgress;
+  const webdavEnabled = !!settings.webdav?.enabled;
   // Routed through Annotator (per-book, long-lived) so that the
   // confirmation dialog isn't unmounted with the dropdown menu.
   const handleClearAnnotations = () => {
@@ -273,9 +269,7 @@ const BookMenu: React.FC<BookMenuProps> = ({
         ) : (
           <MenuItem label={_('Enter Parallel Sync')} onClick={handleSetParallel} />
         ))}
-      {(settings.kosync.enabled ||
-        bookOrbitProgressSync ||
-        grimmoryProgressSync ||
+      {(webdavEnabled ||
         settings.readwise.enabled ||
         settings.hardcover.enabled ||
         pageboundEnabled ||
@@ -285,27 +279,11 @@ const BookMenu: React.FC<BookMenuProps> = ({
         (settings.notion.enabled && settings.notion.accessToken && settings.notion.databaseId)) && (
         <hr aria-hidden='true' className='border-base-200 my-1' />
       )}
-      {settings.kosync.enabled && (
-        <MenuItem label={_('KOReader Sync')} detailsOpen={false} buttonClass='py-2'>
+      {webdavEnabled && (
+        <MenuItem label={_('WebDAV Sync')} detailsOpen={false} buttonClass='py-2'>
           <ul className='flex flex-col ps-1'>
-            <MenuItem label={_('Push Progress')} noIcon onClick={handlePushKOSync('kosync')} />
-            <MenuItem label={_('Pull Progress')} noIcon onClick={handlePullKOSync('kosync')} />
-          </ul>
-        </MenuItem>
-      )}
-      {bookOrbitProgressSync && (
-        <MenuItem label={_('BookOrbit Sync')} detailsOpen={false} buttonClass='py-2'>
-          <ul className='flex flex-col ps-1'>
-            <MenuItem label={_('Push Progress')} noIcon onClick={handlePushKOSync('bookorbit')} />
-            <MenuItem label={_('Pull Progress')} noIcon onClick={handlePullKOSync('bookorbit')} />
-          </ul>
-        </MenuItem>
-      )}
-      {grimmoryProgressSync && (
-        <MenuItem label={_('Grimmory Sync')} detailsOpen={false} buttonClass='py-2'>
-          <ul className='flex flex-col ps-1'>
-            <MenuItem label={_('Push Progress')} noIcon onClick={handlePushKOSync('grimmory')} />
-            <MenuItem label={_('Pull Progress')} noIcon onClick={handlePullKOSync('grimmory')} />
+            <MenuItem label={_('Push Progress')} noIcon onClick={handlePushFileSync} />
+            <MenuItem label={_('Pull Progress')} noIcon onClick={handlePullFileSync} />
           </ul>
         </MenuItem>
       )}

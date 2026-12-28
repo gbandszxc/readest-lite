@@ -4,7 +4,6 @@ import { RiDeleteBinLine } from 'react-icons/ri';
 
 import * as CFI from 'foliate-js/epubcfi.js';
 import { useEnv } from '@/context/EnvContext';
-import { useAuth } from '@/context/AuthContext';
 import {
   BookNote,
   BooknoteGroup,
@@ -55,7 +54,7 @@ import { useTextSelector } from '../../hooks/useTextSelector';
 import { useXRayAutoUpdate } from '../../hooks/useXRayAutoUpdate';
 import { useXRayNames } from '../../hooks/useXRayNames';
 import { useSaveBooknoteNoteText } from '../../hooks/useSaveBooknoteNoteText';
-import KOSyncConflictResolver from '../KOSyncResolver';
+import SyncConflictResolver from '../SyncConflictResolver';
 import { getPdfCfiRange } from '@/utils/pdfText';
 import { placeToolbar, Point, Position, Rect, TextSelection } from '@/utils/sel';
 import {
@@ -228,7 +227,7 @@ const PositionFollowers: React.FC<{
   }, [progress, annotationIndex, contentEpoch]);
 
   return pullPrompt ? (
-    <KOSyncConflictResolver
+    <SyncConflictResolver
       details={pullPrompt}
       onResolveWithLocal={() => resolvePull(false)}
       onResolveWithRemote={() => resolvePull(true)}
@@ -250,7 +249,6 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
 }) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
-  const { token } = useAuth();
   const { settings, setSettingsDialogBookKey, setSettingsDialogOpen, setActiveSettingsItemId } =
     useSettingsStore();
   const { isDarkMode, themeCode } = useThemeStore();
@@ -3214,14 +3212,14 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
           Icon,
           onClick: handleContextDictionary,
           // Like the Context Dictionary switch in Manage Dictionaries.
-          disabled: !isAIAvailable(token),
+          disabled: !isAIAvailable(),
         };
       case 'xray':
         return {
           tooltipText: _(label),
           Icon,
           onClick: handleXRay,
-          disabled: !isXRayAvailable(token),
+          disabled: !isXRayAvailable(),
         };
       case 'translate':
         return { tooltipText: _(label), Icon, onClick: handleTranslation };

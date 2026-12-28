@@ -22,9 +22,11 @@ import type { KOSyncStrategy } from '@/types/settings';
 import { BoxedList, SettingsRow, SettingsSelect, SettingsSwitchRow } from '../primitives';
 import { recordLibraryPass, recordLibraryPassFailure } from '@/services/sync/file/runLibrarySync';
 
-/** The settings fields the shared sync controls read/write (WebDAV + Drive share these). */
+/** The settings fields the WebDAV sync controls read/write. */
 export interface FileSyncFormSettings {
   enabled?: boolean;
+  syncProgress?: boolean;
+  syncNotes?: boolean;
   syncBooks?: boolean;
   syncFonts?: boolean;
   fullSync?: boolean;
@@ -42,16 +44,15 @@ interface FileSyncFormProps {
   persist: (patch: Partial<FileSyncFormSettings>) => Promise<void>;
   /**
    * Disable the "Sync now" button — set when the connection needs attention
-   * (e.g. an expired web Google Drive session) so a manual sync that would just
-   * fail isn't offered. The parent panel shows the reconnect affordance.
+   * so a manual sync that would just fail isn't offered.
    */
   syncNowDisabled?: boolean;
+  /** Optional trailing actions rendered inside the Sync card (Browse, Disconnect). */
+  footer?: React.ReactNode;
 }
 
 /**
- * Translate a sync-time error into a user-facing string. Backend-neutral: the
- * provider maps every failure to a {@link FileSyncError} with a normalised `code`
- * for the brief toast; the persistent report retains the underlying diagnostic.
+ * Translate a sync-time error into a user-facing string.
  */
 const formatSyncError = (_: TranslationFunc, e: unknown): string => {
   if (e instanceof FileSyncError) {
@@ -71,18 +72,15 @@ const formatSyncError = (_: TranslationFunc, e: unknown): string => {
 };
 
 /**
- * The provider-agnostic sync controls shared by every file-sync backend's
- * settings form: the sub-category toggles, the conflict strategy, and a manual
- * "Sync now" button with progress + result toast. The backend-specific connect
- * panel (WebDAV URL/credentials, the Drive Connect button) lives in the parent
- * form; everything below the connect line is identical across backends, so it
- * lives here once and is parameterised by {@link FileSyncFormProps.kind}.
+ * The WebDAV sync controls: the four category toggles, the conflict strategy,
+ * and a manual "Sync now" button with progress + result toast.
  */
 const FileSyncForm: React.FC<FileSyncFormProps> = ({
   kind,
   stored,
   persist,
   syncNowDisabled = false,
+  footer,
 }) => {
   const _ = useTranslation();
   const { settings } = useSettingsStore();
@@ -91,12 +89,15 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
   const isSyncing = useFileSyncStore((s) => s.byKind[kind]?.isSyncing ?? false);
   const syncProgressLabel = useFileSyncStore((s) => s.byKind[kind]?.progressLabel ?? null);
   const syncProgressDetail = useFileSyncStore((s) => s.byKind[kind]?.progressDetail ?? null);
+  const lastError = useFileSyncStore((s) => s.lastErrorByKind[kind]);
   const beginSync = useFileSyncStore((s) => s.beginSync);
   const updateProgress = useFileSyncStore((s) => s.updateProgress);
   const endSync = useFileSyncStore((s) => s.endSync);
   const setLastError = useFileSyncStore((s) => s.setLastError);
 
   const handleToggleSyncBooks = () => persist({ syncBooks: !(stored.syncBooks ?? false) });
+  const handleToggleSyncProgress = () => persist({ syncProgress: !(stored.syncProgress ?? true) });
+  const handleToggleSyncNotes = () => persist({ syncNotes: !(stored.syncNotes ?? true) });
   const handleToggleSyncFonts = () => persist({ syncFonts: !(stored.syncFonts ?? true) });
   const handleToggleFullSync = () => persist({ fullSync: !(stored.fullSync ?? false) });
   const handleStrategyChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
@@ -106,8 +107,7 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
   /**
    * Manual "Sync now" — reconcile the local library with the remote over a
    * bounded-concurrency pool. Incremental by default (only books whose local
-   * copy differs from the shared index); "Full Sync" re-checks every book. The
-   * provider is built by kind through the registry so this stays backend-neutral.
+   * copy differs from the shared index); "Full Sync" re-checks every book.
    */
   const handleSyncNow = async () => {
     if (syncNowDisabled) return;
@@ -120,27 +120,17 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
     let currentLibrary = library ?? [];
     if (!libraryLoaded && appService) {
       currentLibrary = await appService.loadLibraryBooks();
-      // Hydrate the store before syncing so the engine's addBookToLibrary /
-      // updateBookMetadata merge against the real library, not an empty one.
       useLibraryStore.getState().setLibrary(currentLibrary);
     }
 
-    // Count only live books for the progress label, but sync the FULL library
-    // (including soft-deleted books): the engine tombstones deleted books in
-    // library.json so deletions propagate, and keeping them in the input set
-    // stops the discovery pass from re-downloading a book the user just deleted.
     const liveBookCount = currentLibrary.filter((b) => !b.deletedAt).length;
 
-    // Lazily ensure a deviceId so the first cross-device sync attributes its
-    // rows correctly (the reader hook also touches this on first push).
     let deviceId = stored.deviceId;
     if (!deviceId) {
       deviceId = uuidv4();
       await persist({ deviceId });
     }
 
-    // Acquire the global library-sync mutex; bail if another backend's Sync now
-    // is already mutating the local library.
     if (!beginSync(kind, _('Syncing {{n}} / {{total}}', { n: 0, total: liveBookCount }))) {
       return;
     }
@@ -153,6 +143,8 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
       const store = createAppLocalStore({ appService, settings, envConfig });
       const engine = new FileSyncEngine(provider, store);
       const strategy = stored.strategy === 'prompt' ? 'silent' : (stored.strategy ?? 'silent');
+      // syncProgress / syncNotes are persisted here; the file engine does not
+      // accept them yet, so U5 enforces them when it removes account sync.
       const result = await engine.syncLibrary(currentLibrary, {
         strategy,
         syncBooks: stored.syncBooks ?? false,
@@ -169,7 +161,6 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
       });
 
       recordLibraryPass(kind, result);
-      // Custom fonts ride the same pass (#7793); a font failure is not a library one.
       if (stored.syncFonts !== false) {
         await syncFonts(envConfig, provider, strategy).catch((e) =>
           console.warn('[cloudSync] font sync failed', kind, e),
@@ -194,17 +185,37 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
     }
   };
 
+  const statusLabel = syncProgressLabel
+    ? syncProgressLabel
+    : lastError
+      ? _('Sync failed')
+      : stored.lastSyncedAt
+        ? _('Synced {{time}}', { time: dayjs(stored.lastSyncedAt).fromNow() })
+        : _('Never synced');
+
   return (
-    <BoxedList>
+    <BoxedList title={_('Sync')}>
       <SettingsSwitchRow
         label={_('Upload Book Files')}
-        description={_('Uploads book files to your other devices')}
+        description={_('Uploads book files to your WebDAV server')}
         checked={stored.syncBooks ?? false}
         onChange={handleToggleSyncBooks}
       />
       <SettingsSwitchRow
+        label={_('Sync Reading Progress')}
+        description={_('Sync reading position across your devices')}
+        checked={stored.syncProgress ?? true}
+        onChange={handleToggleSyncProgress}
+      />
+      <SettingsSwitchRow
+        label={_('Sync Annotations & Bookmarks')}
+        description={_('Sync highlights, notes and bookmarks')}
+        checked={stored.syncNotes ?? true}
+        onChange={handleToggleSyncNotes}
+      />
+      <SettingsSwitchRow
         label={_('Sync Custom Fonts')}
-        description={_('Syncs custom font files with this provider')}
+        description={_('Sync custom font files with this server')}
         checked={stored.syncFonts ?? true}
         onChange={handleToggleSyncFonts}
       />
@@ -227,16 +238,12 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
         />
       </SettingsRow>
       <SettingsRow
-        label={
-          syncProgressLabel
-            ? syncProgressLabel
-            : stored.lastSyncedAt
-              ? _('Synced {{time}}', { time: dayjs(stored.lastSyncedAt).fromNow() })
-              : _('Never synced')
-        }
+        label={statusLabel}
         description={
           syncProgressDetail ? (
             <span className='line-clamp-1'>{syncProgressDetail}</span>
+          ) : lastError ? (
+            <span className='line-clamp-1'>{lastError}</span>
           ) : undefined
         }
       >
@@ -259,6 +266,9 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
           {_('Sync now')}
         </button>
       </SettingsRow>
+      {footer && (
+        <div className='flex flex-wrap items-center justify-end gap-2 pe-4 py-3'>{footer}</div>
+      )}
     </BoxedList>
   );
 };

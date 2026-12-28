@@ -264,33 +264,13 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
       searchGoodreads: {
         text: _('Search on Goodreads'),
         action: async () => {
-          openExternalUrl(getGoodreadsSearchUrl(getBookGoodreadsQuery(book)));
-        },
-      },
-      download: {
-        text: _('Download Book'),
-        action: async () => {
-          handleBookDownload(book, { queued: true });
-        },
-      },
-      upload: {
-        text: _('Upload Book'),
-        action: async () => {
-          handleBookUpload(book);
-        },
-      },
-      share: {
-        text: _('Share Book'),
-        action: async () => {
-          // Bookshelf.tsx hosts the dialog; we dispatch and let it route
-          // unauthenticated users into the login flow first.
-          eventDispatcher.dispatch('show-share-dialog', { book });
+          openExternalUrl(getBookGoodreadsSearchUrl(getBookGoodreadsQuery(book)));
         },
       },
       offlineDownload: {
         text: _('Download for Offline'),
         action: async () => {
-          // The library page owns the premium gate (useAbsOfflineDownload).
+          // The library page owns the ABS offline download flow (useAbsOfflineDownload).
           eventDispatcher.dispatch('abs-offline-download', { book });
         },
       },

@@ -3,25 +3,37 @@ import { bookDataStoreHooks } from '@/__tests__/helpers/book-data-store-mock';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-/**
- * #5910: the reader's sync row was Readest-Cloud-only. A user syncing through
- * WebDAV / iCloud / Drive / S3 alone was told "Never synced" (or, with no
- * account, "Sign in to Sync"), and — worse — tapping the row did nothing at
- * all, because it dispatched only `sync-book-progress`, which `useFileSync` and
- * `useKOSync` do not listen for.
- */
-
-const mockNavigateToLogin = vi.fn();
-const mockDispatch = vi.fn();
-
-let mockSyncStatus = {
-  providers: [{ kind: 'webdav', name: 'WebDAV', lastSyncedAt: 1, syncing: false, failed: false }],
-  syncing: false,
-  failed: false,
-  lastSyncedAt: 1,
-  needsSignIn: false,
-  label: 'Synced 2 minutes ago',
-};
+const h = vi.hoisted(() => {
+  const dispatch = vi.fn();
+  const setRequestedSubPage = vi.fn();
+  const setSettingsDialogOpen = vi.fn();
+  const setSettingsDialogBookKey = vi.fn();
+  return {
+    dispatch,
+    setRequestedSubPage,
+    setSettingsDialogOpen,
+    setSettingsDialogBookKey,
+    state: {
+      settings: {
+        webdav: {
+          enabled: true,
+          serverUrl: 'https://dav.example.com',
+          username: 'alice',
+          password: 'secret',
+          rootPath: '/',
+        },
+      },
+      setSettingsDialogOpen,
+      setSettingsDialogBookKey,
+      setRequestedSubPage,
+    },
+  };
+});
+const mockDispatch = h.dispatch;
+const mockSetRequestedSubPage = h.setRequestedSubPage;
+const mockSetSettingsDialogOpen = h.setSettingsDialogOpen;
+const mockSetSettingsDialogBookKey = h.setSettingsDialogBookKey;
+const store = { state: h.state };
 
 const mockBookData = {
   isFixedLayout: false,
@@ -32,11 +44,9 @@ const mockBookData = {
   },
 };
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: {}, appService: { hasAmbientLightSensor: false } }),
 }));
-vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
 vi.mock('@/store/themeStore', () => ({
   useThemeStore: () => ({ themeMode: 'auto', isDarkMode: false, setThemeMode: vi.fn() }),
 }));
@@ -59,7 +69,6 @@ vi.mock('@/store/readerStore', () => ({
       writingMode: 'auto',
     }),
     getViewState: () => ({}),
-    getProgress: () => null,
     setViewSettings: vi.fn(),
     recreateViewer: vi.fn(),
   }),
@@ -68,18 +77,12 @@ vi.mock('@/store/bookDataStore', () => ({
   ...bookDataStoreHooks(() => ({ getConfig: () => ({}), getBookData: () => mockBookData })),
 }));
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: () => ({
-    setSettingsDialogOpen: vi.fn(),
-    setSettingsDialogBookKey: vi.fn(),
-  }),
+  useSettingsStore: () => store.state,
 }));
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string) => key,
 }));
 vi.mock('@/hooks/useResponsiveSize', () => ({ useResponsiveSize: (n: number) => n }));
-vi.mock('@/hooks/useCloudSyncStatus', () => ({
-  useCloudSyncStatus: () => mockSyncStatus,
-}));
 vi.mock('@/helpers/settings', () => ({ saveViewSettings: vi.fn() }));
 vi.mock('@/components/vocabulary/VocabularyDialog', () => ({
   setVocabularyDialogVisible: vi.fn(),
@@ -93,7 +96,6 @@ vi.mock('@/services/constants', () => ({
   CONTRAST_STEP: 10,
 }));
 vi.mock('@/utils/style', () => ({ getStyles: vi.fn() }));
-vi.mock('@/utils/nav', () => ({ navigateToLogin: (...a: unknown[]) => mockNavigateToLogin(...a) }));
 vi.mock('@/utils/webtoon', () => ({ getScrollGapAttr: vi.fn() }));
 vi.mock('@/app/reader/hooks/useCapturedTurn', () => ({ applyPageTurnAttributes: vi.fn() }));
 vi.mock('@/utils/config', () => ({ getMaxInlineSize: () => 720 }));
@@ -109,138 +111,65 @@ vi.mock('@/utils/event', () => ({
   },
 }));
 
+import { useFileSyncStore } from '@/store/fileSyncStore';
 const ViewMenu = (await import('@/app/reader/components/ViewMenu')).default;
 
-describe('ViewMenu sync row (issue #5910)', () => {
+const configuredWebdav = {
+  enabled: true,
+  serverUrl: 'https://dav.example.com',
+  username: 'alice',
+  password: 'secret',
+  rootPath: '/',
+};
+
+describe('ViewMenu WebDAV sync row', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockSyncStatus = {
-      providers: [
-        { kind: 'webdav', name: 'WebDAV', lastSyncedAt: 1, syncing: false, failed: false },
-      ],
-      syncing: false,
-      failed: false,
-      lastSyncedAt: 1,
-      needsSignIn: false,
-      label: 'Synced 2 minutes ago',
-    };
+    useFileSyncStore.setState({ byKind: {}, activeKind: null, lastErrorByKind: {} });
+    store.state.settings.webdav = configuredWebdav;
   });
 
   afterEach(() => cleanup());
 
-  it('shows the third-party status instead of "Never synced" with no account', () => {
+  it('shows WebDAV status and dispatches only file-sync actions on tap', () => {
     render(<ViewMenu bookKey='book-1' />);
 
-    expect(screen.getByText('Synced 2 minutes ago')).toBeTruthy();
-    expect(screen.queryByText('Never synced')).toBeNull();
-    expect(screen.queryByText('Sign in to Sync')).toBeNull();
-    // ...and names the provider whose status this is.
-    expect(screen.getByText('Synced via {{provider}}')).toBeTruthy();
-  });
-
-  // #9822: the menu is as wide as its widest row, often this one, and "Syncing…" is shorter.
-  it('keeps its size when a sync starts, also without a tap', () => {
-    const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(294);
-    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(68);
-    const { rerender } = render(<ViewMenu bookKey='book-1' />);
-
-    mockSyncStatus = { ...mockSyncStatus, syncing: true, label: 'Syncing…' };
-    rerender(<ViewMenu bookKey='book-1' />);
-
-    const row = screen.getByText('Syncing…').closest<HTMLElement>('[style*="min-height"]');
-    // Up to the screen's width: a phone can be turned while the menu is open.
-    expect(row?.style.minWidth).toBe('min(294px, 100vw - 52px)');
-    expect(row?.style.minHeight).toBe('68px');
-    width.mockRestore();
-    height.mockRestore();
-  });
-
-  it('syncs every selected provider on tap, not just Readest Cloud', () => {
-    render(<ViewMenu bookKey='book-1' />);
-
-    fireEvent.click(screen.getByText('Synced 2 minutes ago'));
+    expect(screen.getByText('Connected')).toBeTruthy();
+    expect(screen.getByText('WebDAV Sync')).toBeTruthy();
+    fireEvent.click(screen.getByText('Connected'));
 
     const events = mockDispatch.mock.calls.map((call) => call[0]);
-    expect(events).toContain('sync-book-progress');
-    expect(events).toContain('push-file-sync');
-    expect(events).toContain('pull-file-sync');
-    expect(events).toContain('flush-kosync');
-    // BookOrbit's Auto Sync (#6029) can be off, and then nothing is ever
-    // pending for the flush above to send — so the row asks for a real push,
-    // addressed to BookOrbit so KOReader Sync keeps its flush-only behaviour.
-    expect(mockDispatch).toHaveBeenCalledWith('push-kosync', {
-      bookKey: 'book-1',
-      provider: 'bookorbit',
-    });
-    expect(mockNavigateToLogin).not.toHaveBeenCalled();
+    expect(events).toEqual(['push-file-sync', 'pull-file-sync']);
+    expect(mockSetRequestedSubPage).not.toHaveBeenCalled();
   });
 
-  it('still routes to login when Readest Cloud is the only provider', () => {
-    mockSyncStatus = {
-      providers: [
-        { kind: 'readest', name: 'Readest Cloud', lastSyncedAt: 0, syncing: false, failed: false },
-      ],
-      syncing: false,
-      failed: false,
-      lastSyncedAt: 0,
-      needsSignIn: true,
-      label: 'Sign in to Sync',
+  it('shows Syncing… while the file sync runs', () => {
+    useFileSyncStore.setState({
+      byKind: { webdav: { isSyncing: true } },
+      activeKind: 'webdav',
+      lastErrorByKind: {},
+    } as never);
+    render(<ViewMenu bookKey='book-1' />);
+    expect(screen.getByText('Syncing…')).toBeTruthy();
+  });
+
+  it('opens WebDAV settings when no server is configured', () => {
+    store.state.settings.webdav = {
+      enabled: false,
+      serverUrl: '',
+      username: '',
+      password: '',
+      rootPath: '/',
     };
-
     render(<ViewMenu bookKey='book-1' />);
-    fireEvent.click(screen.getByText('Sign in to Sync'));
 
-    expect(mockNavigateToLogin).toHaveBeenCalled();
-    expect(mockDispatch.mock.calls.map((call) => call[0])).not.toContain('push-file-sync');
-    // A lone Readest Cloud provider is not worth naming — the row means what it
-    // always meant.
-    expect(screen.queryByText('Synced via {{provider}}')).toBeNull();
-  });
+    expect(screen.getByText('Not connected')).toBeTruthy();
+    expect(screen.getByText('Configure WebDAV')).toBeTruthy();
+    fireEvent.click(screen.getByText('Not connected'));
 
-  it('pushes to Hardcover on tap only when it is on the row', () => {
-    render(<ViewMenu bookKey='book-1' />);
-    fireEvent.click(screen.getByText('Synced 2 minutes ago'));
-
-    const events = mockDispatch.mock.calls.map((call) => call[0]);
-    expect(events).not.toContain('hardcover-push-progress');
-    expect(events).not.toContain('hardcover-push-notes');
-
-    cleanup();
-    mockDispatch.mockClear();
-    mockSyncStatus.providers.push({
-      kind: 'hardcover',
-      name: 'Hardcover',
-      lastSyncedAt: 1,
-      syncing: false,
-      failed: false,
-    });
-    render(<ViewMenu bookKey='book-1' />);
-    fireEvent.click(screen.getByText('Synced 2 minutes ago'));
-
-    expect(mockDispatch).toHaveBeenCalledWith('hardcover-push-progress', {
-      bookKey: 'book-1',
-      silent: true,
-    });
-    expect(mockDispatch).toHaveBeenCalledWith('hardcover-push-notes', {
-      bookKey: 'book-1',
-      silent: true,
-    });
-  });
-
-  it('names a count when several providers are selected', () => {
-    mockSyncStatus = {
-      providers: [
-        { kind: 'readest', name: 'Readest Cloud', lastSyncedAt: 5, syncing: false, failed: false },
-        { kind: 'webdav', name: 'WebDAV', lastSyncedAt: 9, syncing: false, failed: false },
-      ],
-      syncing: false,
-      failed: false,
-      lastSyncedAt: 9,
-      needsSignIn: false,
-      label: 'Synced 1 minute ago',
-    };
-
-    render(<ViewMenu bookKey='book-1' />);
-    expect(screen.getByText('Synced via {{count}} providers')).toBeTruthy();
+    expect(mockSetRequestedSubPage).toHaveBeenCalledWith('webdav');
+    expect(mockSetSettingsDialogBookKey).toHaveBeenCalledWith('book-1');
+    expect(mockSetSettingsDialogOpen).toHaveBeenCalledWith(true);
+    expect(mockDispatch).not.toHaveBeenCalled();
   });
 });
