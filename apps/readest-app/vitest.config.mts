@@ -15,7 +15,6 @@ const prebundled = [
   'react-icons/md',
   'react-icons/pi',
   'react-icons/ri',
-  '@supabase/supabase-js',
   'react-i18next',
   'i18next',
   'i18next-browser-languagedetector',
