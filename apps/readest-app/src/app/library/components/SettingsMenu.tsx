@@ -47,7 +47,8 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
   const { themeMode, setThemeMode } = useThemeStore();
-  const { settings, setSettingsDialogOpen, setRequestedSubPage } = useSettingsStore();
+  const { settings, setSettingsDialogOpen, setRequestedPanel, setRequestedSubPage } =
+    useSettingsStore();
   const [isAlwaysOnTop, setIsAlwaysOnTop] = useState(settings.alwaysOnTop);
   const [isOpenLastBooks, setIsOpenLastBooks] = useState(settings.openLastBooks);
   const [isAutoImportBooksOnOpen, setIsAutoImportBooksOnOpen] = useState(
@@ -267,6 +268,7 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
 
   const handleOpenWebDAVSettings = () => {
     setIsDropdownOpen?.(false);
+    setRequestedPanel('Integrations');
     setRequestedSubPage('webdav');
     setSettingsDialogOpen(true);
   };

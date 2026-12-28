@@ -16,10 +16,12 @@ const LibraryEmptyState: React.FC<LibraryEmptyStateProps> = ({ onImport }) => {
   const _ = useTranslation();
   const { appService } = useEnv();
   const isMobile = appService?.isMobile ?? false;
+  const setRequestedPanel = useSettingsStore((s) => s.setRequestedPanel);
   const setRequestedSubPage = useSettingsStore((s) => s.setRequestedSubPage);
   const setSettingsDialogOpen = useSettingsStore((s) => s.setSettingsDialogOpen);
 
   const openWebDAVSettings = () => {
+    setRequestedPanel('Integrations');
     setRequestedSubPage('webdav');
     setSettingsDialogOpen(true);
   };

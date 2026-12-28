@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => {
   const dispatch = vi.fn();
+  const setRequestedPanel = vi.fn();
   const setRequestedSubPage = vi.fn();
   const setSettingsDialogOpen = vi.fn();
   const setSettingsDialogBookKey = vi.fn();
   return {
     dispatch,
+    setRequestedPanel,
     setRequestedSubPage,
     setSettingsDialogOpen,
     setSettingsDialogBookKey,
@@ -23,6 +25,7 @@ const h = vi.hoisted(() => {
           rootPath: '/',
         },
       },
+      setRequestedPanel,
       setSettingsDialogOpen,
       setSettingsDialogBookKey,
       setRequestedSubPage,
@@ -30,6 +33,7 @@ const h = vi.hoisted(() => {
   };
 });
 const mockDispatch = h.dispatch;
+const mockSetRequestedPanel = h.setRequestedPanel;
 const mockSetRequestedSubPage = h.setRequestedSubPage;
 const mockSetSettingsDialogOpen = h.setSettingsDialogOpen;
 const mockSetSettingsDialogBookKey = h.setSettingsDialogBookKey;
@@ -140,6 +144,7 @@ describe('ViewMenu WebDAV sync row', () => {
 
     const events = mockDispatch.mock.calls.map((call) => call[0]);
     expect(events).toEqual(['push-file-sync', 'pull-file-sync']);
+    expect(mockSetRequestedPanel).not.toHaveBeenCalled();
     expect(mockSetRequestedSubPage).not.toHaveBeenCalled();
   });
 
@@ -167,6 +172,7 @@ describe('ViewMenu WebDAV sync row', () => {
     expect(screen.getByText('Configure WebDAV')).toBeTruthy();
     fireEvent.click(screen.getByText('Not connected'));
 
+    expect(mockSetRequestedPanel).toHaveBeenCalledWith('Integrations');
     expect(mockSetRequestedSubPage).toHaveBeenCalledWith('webdav');
     expect(mockSetSettingsDialogBookKey).toHaveBeenCalledWith('book-1');
     expect(mockSetSettingsDialogOpen).toHaveBeenCalledWith(true);

@@ -20,7 +20,11 @@ vi.mock('@/context/EnvContext', () => ({
 afterEach(() => {
   cleanup();
   useEnvMock.mockReset();
-  useSettingsStore.setState({ requestedSubPage: null, isSettingsDialogOpen: false });
+  useSettingsStore.setState({
+    requestedPanel: null,
+    requestedSubPage: null,
+    isSettingsDialogOpen: false,
+  });
 });
 
 describe('LibraryEmptyState', () => {
@@ -48,6 +52,7 @@ describe('LibraryEmptyState', () => {
     render(<LibraryEmptyState onImport={vi.fn()} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Configure WebDAV' }));
+    expect(useSettingsStore.getState().requestedPanel).toBe('Integrations');
     expect(useSettingsStore.getState().requestedSubPage).toBe('webdav');
     expect(useSettingsStore.getState().isSettingsDialogOpen).toBe(true);
   });

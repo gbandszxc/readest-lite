@@ -55,8 +55,13 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
 }) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
-  const { settings, setSettingsDialogOpen, setSettingsDialogBookKey, setRequestedSubPage } =
-    useSettingsStore();
+  const {
+    settings,
+    setSettingsDialogOpen,
+    setSettingsDialogBookKey,
+    setRequestedPanel,
+    setRequestedSubPage,
+  } = useSettingsStore();
   const { getView, getViewSettings, getViewState, setViewSettings, recreateViewer } =
     useReaderStore();
   const bookData = useBookData(bookKey)!;
@@ -192,6 +197,7 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
   const handleSync = () => {
     setIsDropdownOpen?.(false);
     if (!webdavConfigured) {
+      setRequestedPanel('Integrations');
       setRequestedSubPage('webdav');
       setSettingsDialogBookKey(bookKey);
       setSettingsDialogOpen(true);
