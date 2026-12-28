@@ -2,12 +2,7 @@ import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 import { isTauriAppPlatform } from '@/services/environment';
 import { READEST_OPDS_USER_AGENT } from '@/services/constants';
 import { useSettingsStore } from '@/store/settingsStore';
-import {
-  needsProxy,
-  getProxiedURL,
-  probeAuth,
-  withOriginSuppressed,
-} from '@/app/opds/utils/opdsReq';
+import { probeAuth, withOriginSuppressed } from '@/app/opds/utils/opdsReq';
 import { getOPDSCatalogAuth } from '@/app/opds/utils/opdsAuth';
 import { allowsSelfSignedCertAt, tlsFetch } from '@/utils/tls';
 import { trackWidePages, type WidePagesOptions } from '@/utils/spread';
@@ -46,21 +41,20 @@ export const createPseStreamPageLoader = (data: PseStreamData) => {
   return async (pageIndex: number): Promise<Blob> => {
     let url = data.url.replace(PAGE_NUMBER_PATTERN, pageIndex.toString());
     url = url.replace(MAX_WIDTH_PATTERN, DEFAULT_MAX_WIDTH);
-    const useProxy = needsProxy(url);
     const allowSelfSignedCert = allowsSelfSignedCertAt(catalog ?? {}, url);
 
     if (!authHeaderPromise) {
       authHeaderPromise =
         username || password
-          ? probeAuth(url, username, password, useProxy, customHeaders, allowSelfSignedCert)
+          ? probeAuth(url, username, password, false, customHeaders, allowSelfSignedCert)
           : Promise.resolve(null);
     }
     const authHeader = await authHeaderPromise;
 
-    const fetchURL = useProxy ? getProxiedURL(url, true, customHeaders) : url;
+    const fetchURL = url;
     const headers: Record<string, string> = withOriginSuppressed({
       'User-Agent': READEST_OPDS_USER_AGENT,
-      ...(!useProxy ? customHeaders : {}),
+      ...customHeaders,
       ...(authHeader ? { Authorization: authHeader } : {}),
     });
     const fetch = isTauriAppPlatform() ? tauriFetch : window.fetch;

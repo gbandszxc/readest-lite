@@ -1,11 +1,6 @@
 import { useEffect } from 'react';
-import { useAuth } from '@/context/AuthContext';
 import { useEnv } from '@/context/EnvContext';
-import {
-  isLibraryAudioAllowed,
-  isLibraryAudioBook,
-  loadLibraryAudio,
-} from '@/services/tts/libraryAudio';
+import { isLibraryAudioBook, loadLibraryAudio } from '@/services/tts/libraryAudio';
 import { getTTSCacheConfig } from '@/services/tts/providers/bookCacheStore';
 import { ttsDownloadManager } from '@/services/tts/ttsDownloadManager';
 import { useLibraryStore } from '@/store/libraryStore';
@@ -16,9 +11,7 @@ import { useLibraryStore } from '@/store/libraryStore';
 export const useAudioDownloadResume = () => {
   const { appService } = useEnv();
   const libraryLoaded = useLibraryStore((s) => s.libraryLoaded);
-  const { user, token } = useAuth();
-  const signedIn = !!user?.id;
-  const allowed = isLibraryAudioAllowed(token) && getTTSCacheConfig().enabled;
+  const allowed = getTTSCacheConfig().enabled;
 
   useEffect(() => {
     if (!appService || !libraryLoaded) return;
@@ -30,7 +23,7 @@ export const useAudioDownloadResume = () => {
       const book = useLibraryStore.getState().library.find((b) => b.hash === bookHash);
       if (!book || book.deletedAt) void ttsDownloadManager.removeBook(bookHash);
       if (!book || !isLibraryAudioBook(book)) return null;
-      return () => loadLibraryAudio(appService, book, signedIn);
+      return () => loadLibraryAudio(appService, book);
     });
-  }, [appService, libraryLoaded, allowed, signedIn]);
+  }, [appService, libraryLoaded, allowed]);
 };

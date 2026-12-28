@@ -1,10 +1,8 @@
-import { getAPIBaseUrl } from '@/services/environment';
 import { stubTranslation as _ } from '@/utils/misc';
 
 // AniList answers CORS for any origin, so every platform calls it directly:
 // nothing of the reader's AniList account passes through Readest's servers.
 const ENDPOINT = 'https://graphql.anilist.co';
-const AVAILABILITY_TTL_MS = 60 * 60 * 1000;
 
 /** AniList refused the token; the reader has to sign in again. */
 export class AniListAuthError extends Error {}
@@ -20,29 +18,10 @@ export interface AniListManga {
   coverUrl: string | null;
 }
 
-let availability: { enabled: boolean; checkedAt: number } | undefined;
-
-/**
- * Throws while Readest's server has AniList support turned off (`/api/anilist`),
- * which is how it can be stopped in versions people already installed. A server
- * that can't be reached changes nothing.
- */
-export const assertAniListAvailable = async () => {
-  if (!availability || Date.now() - availability.checkedAt > AVAILABILITY_TTL_MS) {
-    const enabled = await fetch(`${getAPIBaseUrl()}/anilist`)
-      .then((res) => res.json())
-      .then((status: { enabled?: boolean }) => status.enabled !== false)
-      .catch(() => availability?.enabled ?? true);
-    availability = { enabled, checkedAt: Date.now() };
-  }
-  if (!availability.enabled) throw new Error(_('AniList support is turned off for now.'));
-};
-
 export class AniListClient {
   constructor(private accessToken: string) {}
 
   private async request<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
-    await assertAniListAvailable();
     const res = await fetch(ENDPOINT, {
       method: 'POST',
       headers: {

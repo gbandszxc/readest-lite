@@ -94,16 +94,7 @@
           "url": "https://*.deepl.com"
         },
         {
-          "url": "https://*.cloudflarestorage.com"
-        },
-        {
-          "url": "https://edge.microsoft.com"
-        },
-        {
           "url": "https://translate.toil.cc"
-        },
-        {
-          "url": "https://*.microsofttranslator.com"
         },
         {
           "url": "https://translate.googleapis.com"
@@ -150,8 +141,6 @@
     "process:default",
     "process:allow-exit",
     "process:allow-restart",
-    "oauth:allow-start",
-    "oauth:allow-cancel",
     "sign-in-with-apple:default",
     "opener:default",
     {

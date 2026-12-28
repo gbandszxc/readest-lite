@@ -6,7 +6,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import type { StatisticsDb } from '@/services/statistics/statisticsDb';
 import type { BookStats, StatBook } from '@/types/statistics';
 import { eventDispatcher } from '@/utils/event';
-import { loadStatsSync, toStatBook, useBookStatsEntries, useStatsSynced } from './bookStatsEntries';
+import { toStatBook, useBookStatsEntries } from './bookStatsEntries';
 
 interface BookStatsMergeDialogProps {
   db: StatisticsDb;
@@ -38,7 +38,6 @@ const BookStatsMergeDialog: React.FC<BookStatsMergeDialogProps> = ({
   onDone,
 }) => {
   const _ = useTranslation();
-  const synced = useStatsSynced();
   const { describe, inLibrary } = useBookStatsEntries();
   const titleId = useId();
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -72,8 +71,7 @@ const BookStatsMergeDialog: React.FC<BookStatsMergeDialogProps> = ({
   const handleMerge = async () => {
     setMerging(true);
     try {
-      const { sync, client } = await loadStatsSync(synced);
-      await sync.mergeBookStats(db, client, sources, target);
+      for (const source of sources) await db.mergeBook(source.bookMd5, target);
       onDone();
     } catch (err) {
       console.error('Failed to merge reading statistics:', err);
@@ -86,18 +84,9 @@ const BookStatsMergeDialog: React.FC<BookStatsMergeDialogProps> = ({
   };
 
   const many = sources.length > 1;
-  let message = _('Its reading time moves to the other book on this device. This can’t be undone.');
-  if (many && synced) {
-    message = _(
-      'Their reading time moves to the other book on all your devices. This can’t be undone.',
-    );
-  } else if (many) {
-    message = _('Their reading time moves to the other book on this device. This can’t be undone.');
-  } else if (synced) {
-    message = _(
-      'Its reading time moves to the other book on all your devices. This can’t be undone.',
-    );
-  }
+  const message = many
+    ? _('Their reading time moves to the other book on this device. This can’t be undone.')
+    : _('Its reading time moves to the other book on this device. This can’t be undone.');
 
   const row = (book: BookStats, control: React.ReactNode) => (
     <SettingsRow

@@ -10,7 +10,6 @@ import { useSettingsStore } from '@/store/settingsStore';
 import type { Book } from '@/types/book';
 import type { AppService } from '@/types/system';
 import type { FoliateView } from '@/types/view';
-import { getCustomizationPurchased, getUserProfilePlan, isTTSCacheAllowed } from '@/utils/access';
 import { isAudiobook } from '@/utils/audiobook';
 import { getPrimaryLanguage, isBookLanguageSet } from '@/utils/book';
 import { code6392to6391, getPDFSpeechLang, speechLangCode } from '@/utils/lang';
@@ -29,12 +28,6 @@ export const isLibraryAudioBook = (book: Book) =>
   !isAudiobook(book) &&
   book.format !== 'CBZ';
 
-export const isLibraryAudioAllowed = (token: string | null | undefined) =>
-  isTTSCacheAllowed(
-    token ? getUserProfilePlan(token) : 'free',
-    !!token && getCustomizationPurchased(token),
-  );
-
 // The first pages with enough text to tell a PDF's language by.
 const samplePDFText = async (doc: BookDoc) => {
   let text = '';
@@ -50,7 +43,6 @@ const samplePDFText = async (doc: BookDoc) => {
 export const loadLibraryAudio = async (
   appService: AppService,
   book: Book,
-  signedIn: boolean,
 ): Promise<LibraryBook> => {
   const settings = useSettingsStore.getState().settings;
   const [config, nativeFilePath] = await Promise.all([
@@ -127,7 +119,7 @@ export const loadLibraryAudio = async (
         sectionCfi: section?.cfi,
       });
     });
-    controller = new TTSController(appService, view, signedIn, (content) =>
+    controller = new TTSController(appService, view, (content) =>
       proofreadTransformer.transform(
         { ...context, content, reversePunctuationTransform: true },
         { docType: 'text/xml', onlyForTTS: true },
@@ -147,5 +139,5 @@ export const loadLibraryAudio = async (
   }
 };
 
-export const openLibraryAudio = (appService: AppService, book: Book, signedIn: boolean) =>
-  ttsDownloadManager.openLibraryBook(book.hash, () => loadLibraryAudio(appService, book, signedIn));
+export const openLibraryAudio = (appService: AppService, book: Book) =>
+  ttsDownloadManager.openLibraryBook(book.hash, () => loadLibraryAudio(appService, book));

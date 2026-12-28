@@ -3,7 +3,7 @@ import type { BookshelfDefinition, BookshelfState, BookshelfReplicaRow } from '@
 import type { ReplicaRow } from '@/types/replica';
 import type { EnvConfigType } from '@/services/environment';
 import { useSettingsStore } from '@/store/settingsStore';
-import { getUserID } from '@/utils/access';
+import { getLegacyUserId, getLocalUserId } from '@/services/deviceIdentity';
 import { HlcGenerator } from '@/libs/crdt';
 import { LocalStorageHlcStore } from '@/libs/hlcStore';
 import { applyBookshelfDraft, mergeBookshelfStates, readBookshelves } from './state';
@@ -37,14 +37,15 @@ const persistState = (env: EnvConfigType, state: BookshelfState): Promise<void> 
 };
 export const replayBookshelfOperations = async (env: EnvConfigType) => {
   recoverBookshelfBatches();
-  const userId = await getUserID();
+  const userId = getLocalUserId(useSettingsStore.getState().settings);
+  const legacyUserId = getLegacyUserId();
   const pending = readPendingBookshelves();
   // Reapply the journal: a crash between journaling and saving settings
   // cannot lose the user's changes.
   if (pending.length) {
     let state: BookshelfState = { rows: {} };
     for (const row of pending)
-      if (!row.user_id || row.user_id === userId)
+      if (!row.user_id || row.user_id === userId || row.user_id === legacyUserId)
         state = mergeBookshelfStates(state, { rows: { [row.replica_id]: row } });
     await persistState(env, state);
   }
@@ -56,13 +57,8 @@ export const saveBookshelfDraft = async (
   onPrepared?: (state: BookshelfState) => void,
 ) => {
   recoverBookshelfBatches();
-  // AuthContext persists this identity on every platform. A native getUserID()
-  // may refresh an expired token, so awaiting it would block durable local saves
-  // offline and mistake a failed refresh for an anonymous edit. The sync manager
-  // still checks the authenticated account before publishing any queued row.
-  const user = JSON.parse(localStorage.getItem('user') || '{}') as { id?: string };
-  const userId = user.id || '';
   const { settings } = useSettingsStore.getState();
+  const userId = getLocalUserId(settings);
   const deviceId = settings.replicaDeviceId || 'local';
   // A copy of the sync clock. A shelf edited while the device clock ran ahead
   // still carries that stamp, and a new edit must be stamped later to win. The

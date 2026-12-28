@@ -3,7 +3,7 @@ import type { AppService } from '@/types/system';
 import type { OPDSCatalog } from '@/types/opds';
 import { downloadFile } from '@/utils/download';
 import { getFileExtFromMimeType } from '@/libs/document';
-import { needsProxy, getProxiedURL, probeAuth, probeFilename } from '@/app/opds/utils/opdsReq';
+import { probeAuth, probeFilename } from '@/app/opds/utils/opdsReq';
 import { resolveURL, parseMediaType, getFileExtFromPath } from '@/app/opds/utils/opdsUtils';
 import { getOPDSCatalogAuth } from '@/app/opds/utils/opdsAuth';
 import { allowsSelfSignedCertAt } from '@/utils/tls';
@@ -103,13 +103,12 @@ async function downloadAndImport(
   }
   const { username, password, customHeaders } = getOPDSCatalogAuth(catalog, url);
   const allowSelfSignedCert = allowsSelfSignedCertAt(catalog, url);
-  const useProxy = needsProxy(url);
 
-  const downloadUrl = useProxy ? getProxiedURL(url, true, customHeaders) : url;
+  const downloadUrl = url;
   const headers: Record<string, string> = {
     'User-Agent': READEST_OPDS_USER_AGENT,
     Accept: '*/*',
-    ...(!useProxy ? customHeaders : {}),
+    ...customHeaders,
   };
 
   if (username || password) {
@@ -117,7 +116,7 @@ async function downloadAndImport(
       url,
       username,
       password,
-      useProxy,
+      false,
       customHeaders,
       allowSelfSignedCert,
       signal,

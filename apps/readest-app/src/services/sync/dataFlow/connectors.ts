@@ -5,15 +5,8 @@ import type { SyncStrategy, SystemSettings } from '@/types/settings';
 import { AniListClient } from '@/services/anilist';
 import { isTauriAppPlatform } from '@/services/environment';
 import { createAbsClient } from '@/services/audiobookshelf/createClient';
-import {
-  createHardcoverTokenStore,
-  HardcoverClient,
-  HardcoverSyncMapStore,
-  isHardcoverConnected,
-} from '@/services/hardcover';
 import { isLocalSendEnabled } from '@/services/localsend/devicePrefs';
 import { NeoDBClient } from '@/services/neodb';
-import { NotionClient } from '@/services/notion';
 import { checkCatalogFeed } from '@/services/opds/feedChecker';
 import { ReadwiseClient } from '@/services/readwise';
 import { checkFileSyncBackend } from '@/services/sync/file/providerRegistry';
@@ -46,10 +39,6 @@ export interface FlowConnector {
 
 export interface ConnectorContext {
   settings: SystemSettings;
-  /** Kept for call-site compatibility; account-gated integrations are gone. */
-  signedIn?: boolean;
-  /** Kept for call-site compatibility; plan gating is removed. */
-  plan?: unknown;
   envConfig: EnvConfigType;
   absServers: ABSServer[];
   opdsCatalogs: OPDSCatalog[];
@@ -69,7 +58,7 @@ const passes = (ok: boolean) => ({ ok, message: ok ? undefined : _('Server unrea
 
 const readingConnectors = ({ settings, envConfig }: ConnectorContext): FlowConnector[] => {
   const connectors: FlowConnector[] = [];
-  const { readwise, hardcover, neodb, anilist, notion, obsidian } = settings;
+  const { readwise, neodb, anilist, obsidian } = settings;
 
   if (readwise?.enabled && readwise.accessToken) {
     connectors.push({
@@ -78,20 +67,6 @@ const readingConnectors = ({ settings, envConfig }: ConnectorContext): FlowConne
       sources: [],
       sinks: ['notes'],
       check: async () => fromToken(await new ReadwiseClient(readwise).validateToken()),
-    });
-  }
-  if (hardcover?.enabled && isHardcoverConnected(hardcover)) {
-    connectors.push({
-      id: 'hardcover',
-      title: _('Hardcover'),
-      sources: ['progress'],
-      sinks: ['progress', 'notes'],
-      check: async () => {
-        const mapStore = new HardcoverSyncMapStore(await envConfig.getAppService());
-        const tokens = createHardcoverTokenStore(envConfig);
-        await new HardcoverClient(hardcover, mapStore, tokens).checkConnection();
-        return { ok: true };
-      },
     });
   }
   if (neodb?.enabled && neodb.accessToken) {
@@ -116,15 +91,6 @@ const readingConnectors = ({ settings, envConfig }: ConnectorContext): FlowConne
         await new AniListClient(anilist.accessToken).getUsername();
         return { ok: true };
       },
-    });
-  }
-  if (notion?.enabled && notion.accessToken && notion.databaseId) {
-    connectors.push({
-      id: 'notion',
-      title: _('Notion'),
-      sources: [],
-      sinks: ['notes'],
-      check: async () => fromToken(await new NotionClient(notion).validateToken()),
     });
   }
   if (obsidian?.enabled && obsidian.folder) {

@@ -3,6 +3,7 @@ import type { BookshelfDefinition, BookshelfState } from '@/types/bookshelf';
 import type { EnvConfigType } from '@/services/environment';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
+import { getLocalUserId } from '@/services/deviceIdentity';
 import { pickFresherGroup } from '@/utils/book';
 import { saveBookshelfDraft } from './persistence';
 import { readBookshelves } from './state';
@@ -39,8 +40,7 @@ const serialize = <T>(operation: () => Promise<T>): Promise<T> => {
   writes = next;
   return next;
 };
-const account = () =>
-  (JSON.parse(localStorage.getItem('user') || '{}') as { id?: string }).id || '';
+const account = () => getLocalUserId(useSettingsStore.getState().settings);
 const sortVersion = (state: BookshelfState | undefined, id: string) => {
   const mode = Object.values(state?.rows ?? {}).find(
     (row) =>

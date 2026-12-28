@@ -264,7 +264,7 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
       searchGoodreads: {
         text: _('Search on Goodreads'),
         action: async () => {
-          openExternalUrl(getBookGoodreadsSearchUrl(getBookGoodreadsQuery(book)));
+          openExternalUrl(getGoodreadsSearchUrl(getBookGoodreadsQuery(book)));
         },
       },
       offlineDownload: {

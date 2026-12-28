@@ -1,7 +1,7 @@
 import { getAIFetch } from '@/services/ai/utils/httpFetch';
 import type { CustomTranslator } from '@/types/translation';
 import { ErrorCodes, TranslationProvider } from '../types';
-import { toDeepLLang } from '../providers/deepl';
+import { toDeepLLang } from '../utils';
 import { CUSTOM_TRANSLATOR_PREFIX } from './constants';
 
 const DEFAULT_RETRY_AFTER_SECONDS = 2;

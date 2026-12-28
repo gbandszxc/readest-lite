@@ -10,8 +10,7 @@ import type {
   OPDSStreamLink,
 } from '@/types/opds';
 import { REL } from '@/types/opds';
-import { isWebAppPlatform } from '@/services/environment';
-import { fetchWithAuth } from '@/app/opds/utils/opdsReq';
+import { fetchOPDS } from '@/app/opds/utils/opdsReq';
 import { resolveURL, looksLikeXMLContent, parseOPDSXML } from '@/app/opds/utils/opdsUtils';
 import { getOPDSCatalogAuth, isSameOrigin } from '@/app/opds/utils/opdsAuth';
 import { allowsSelfSignedCertAt } from '@/utils/tls';
@@ -155,16 +154,15 @@ export function collectNewEntries(
  * own origin.
  */
 export async function requestCatalog(url: string, catalog: OPDSCatalog, signal?: AbortSignal) {
-  const useProxy = isWebAppPlatform();
   const { username, password, customHeaders } = getOPDSCatalogAuth(
     signal && !isSameOrigin(catalog.url, url) ? undefined : catalog,
     url,
   );
-  return fetchWithAuth(
+  return fetchOPDS(
     url,
     username,
     password,
-    useProxy,
+    false,
     signal ? { signal } : {},
     customHeaders,
     allowsSelfSignedCertAt(catalog, url),

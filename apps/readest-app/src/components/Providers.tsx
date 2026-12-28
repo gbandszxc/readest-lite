@@ -5,7 +5,6 @@ import i18n from '@/i18n/i18n';
 import dynamic from 'next/dynamic';
 import { useEffect } from 'react';
 import { IconContext } from 'react-icons';
-import { AuthProvider } from '@/context/AuthContext';
 import { AppShellVisibleContext } from '@/context/AppShellContext';
 import { useEnv } from '@/context/EnvContext';
 import WindowResizeHandles from '@/components/WindowResizeHandles';
@@ -162,30 +161,28 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
   return (
     <>
       <CarMediaLibraryBridge />
-      <AuthProvider>
-        <IconContext.Provider value={{ size: `${iconSize}px` }}>
-          <DropdownProvider>
-            <CommandPaletteProvider>
-              <div
-                aria-hidden={appShellHidden}
-                style={appShellHidden ? { display: 'none' } : undefined}
-              >
-                <AppShellVisibleContext.Provider value={!appShellHidden}>
-                  {children}
-                  <CommandPalette />
-                  <AtmosphereOverlay />
-                  <WindowResizeHandles />
-                </AppShellVisibleContext.Provider>
-              </div>
-              <AppLockDialog />
-              {showAppLockScreen && <AppLockScreen />}
-              <WindowOutline />
-              {!appService.hasKeyboard && <OnScreenKeyboard />}
-              {appService.isIOSApp && <OPDSBackgroundRefresh />}
-            </CommandPaletteProvider>
-          </DropdownProvider>
-        </IconContext.Provider>
-      </AuthProvider>
+      <IconContext.Provider value={{ size: `${iconSize}px` }}>
+        <DropdownProvider>
+          <CommandPaletteProvider>
+            <div
+              aria-hidden={appShellHidden}
+              style={appShellHidden ? { display: 'none' } : undefined}
+            >
+              <AppShellVisibleContext.Provider value={!appShellHidden}>
+                {children}
+                <CommandPalette />
+                <AtmosphereOverlay />
+                <WindowResizeHandles />
+              </AppShellVisibleContext.Provider>
+            </div>
+            <AppLockDialog />
+            {showAppLockScreen && <AppLockScreen />}
+            <WindowOutline />
+            {!appService.hasKeyboard && <OnScreenKeyboard />}
+            {appService.isIOSApp && <OPDSBackgroundRefresh />}
+          </CommandPaletteProvider>
+        </DropdownProvider>
+      </IconContext.Provider>
     </>
   );
 };

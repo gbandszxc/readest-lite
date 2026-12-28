@@ -1,8 +1,6 @@
 import { useMemo } from 'react';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useFileSyncStore } from '@/store/fileSyncStore';
-import { useHardcoverSyncStore } from '@/store/hardcoverSyncStore';
-import { isHardcoverConnected } from '@/services/hardcover/hardcoverConnection';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formatSyncTimeFromNow } from '@/utils/time';
 import { cloudProviderDisplayName } from '@/services/sync/cloudSyncProvider';
@@ -11,7 +9,7 @@ import type { FileSyncBackendKind } from '@/services/sync/file/providerRegistry'
 
 /** One enabled provider's health, for a per-provider breakdown. */
 export interface CloudSyncProviderStatus {
-  kind: FileSyncBackendKind | 'hardcover';
+  kind: FileSyncBackendKind;
   /** Product name — deliberately untranslated. */
   name: string;
   /** Newest successful sync for this provider, or 0 when it never synced. */
@@ -35,41 +33,22 @@ export interface CloudSyncStatus {
   label: string;
 }
 
-/**
- * Sync health across WebDAV (the only remote sync channel) and, for an open
- * book, Hardcover progress/notes integration.
- */
-export const useCloudSyncStatus = (_nativeLastSyncedAt = 0, bookKey?: string): CloudSyncStatus => {
+/** Sync health across WebDAV, the only remote sync channel. */
+export const useCloudSyncStatus = (_nativeLastSyncedAt = 0, _bookKey?: string): CloudSyncStatus => {
   const _ = useTranslation();
   const settings = useSettingsStore((state) => state.settings);
   const fileSyncByKind = useFileSyncStore((state) => state.byKind);
   const fileSyncLastError = useFileSyncStore((state) => state.lastErrorByKind);
-  const hardcoverSync = useHardcoverSyncStore((state) =>
-    bookKey ? state.byBook[bookKey] : undefined,
-  );
 
   return useMemo(() => {
     const backends = getReadyFileSyncBackends(settings);
-    const providers: CloudSyncProviderStatus[] = [
-      ...backends.map((kind) => ({
-        kind,
-        name: cloudProviderDisplayName(kind),
-        lastSyncedAt: settings.webdav?.lastSyncedAt ?? 0,
-        syncing: !!fileSyncByKind[kind]?.isSyncing,
-        failed: !!fileSyncLastError[kind],
-      })),
-      ...(bookKey && settings.hardcover?.enabled && isHardcoverConnected(settings.hardcover)
-        ? [
-            {
-              kind: 'hardcover' as const,
-              name: 'Hardcover',
-              lastSyncedAt: settings.hardcover.lastSyncedAt ?? 0,
-              syncing: !!hardcoverSync?.pending,
-              failed: !!hardcoverSync?.lastError,
-            },
-          ]
-        : []),
-    ];
+    const providers: CloudSyncProviderStatus[] = backends.map((kind) => ({
+      kind,
+      name: cloudProviderDisplayName(kind),
+      lastSyncedAt: settings.webdav?.lastSyncedAt ?? 0,
+      syncing: !!fileSyncByKind[kind]?.isSyncing,
+      failed: !!fileSyncLastError[kind],
+    }));
 
     const syncing = providers.some((p) => p.syncing);
     const failed = providers.some((p) => p.failed);
@@ -84,7 +63,7 @@ export const useCloudSyncStatus = (_nativeLastSyncedAt = 0, bookKey?: string): C
           : _('Never synced');
 
     return { providers, syncing, failed, lastSyncedAt, needsSignIn: false, label };
-  }, [_, settings, fileSyncByKind, fileSyncLastError, bookKey, hardcoverSync]);
+  }, [_, settings, fileSyncByKind, fileSyncLastError]);
 };
 
 export default useCloudSyncStatus;

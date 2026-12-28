@@ -18,24 +18,16 @@ import {
   WordLensConfig,
 } from '@/types/book';
 import {
-  HardcoverSettings,
   AniListSettings,
   NeoDBSettings,
   LibraryGroupByType,
   LibrarySortByType,
-  NotionSettings,
   ObsidianSettings,
   ReadSettings,
   ReadwiseSettings,
   SystemSettings,
   WebDAVSettings,
 } from '@/types/settings';
-import {
-  UserQuota,
-  UserStorageQuota,
-  UserDailyTranslationQuota,
-  UserDailyTTSQuota,
-} from '@/types/quota';
 import { getDefaultMaxBlockSize, getDefaultMaxInlineSize } from '@/utils/config';
 import { stubTranslation as _ } from '@/utils/misc';
 import { DEFAULT_AI_SETTINGS } from './ai/constants';
@@ -98,13 +90,6 @@ export const DEFAULT_READWISE_SETTINGS = {
   includeCoverImage: true,
 } as ReadwiseSettings;
 
-export const DEFAULT_HARDCOVER_SETTINGS = {
-  enabled: false,
-  accessToken: '',
-  lastSyncedAt: 0,
-  autoSync: false,
-} as HardcoverSettings;
-
 export const NEODB_DEFAULT_SERVER = 'https://neodb.social';
 
 export const DEFAULT_NEODB_SETTINGS = {
@@ -123,17 +108,6 @@ export const DEFAULT_ANILIST_SETTINGS: AniListSettings = {
   series: {},
   lastSyncedAt: 0,
 };
-
-export const NOTION_API_BASE_URL = 'https://api.notion.com/v1';
-export const NOTION_API_VERSION = '2026-03-11';
-
-export const DEFAULT_NOTION_SETTINGS = {
-  enabled: false,
-  accessToken: '',
-  databaseId: '',
-  lastSyncedAt: 0,
-  includeChapterHeading: true,
-} as NotionSettings;
 
 export const DEFAULT_OBSIDIAN_SETTINGS: ObsidianSettings = {
   enabled: false,
@@ -220,10 +194,8 @@ export const DEFAULT_SYSTEM_SETTINGS: Partial<SystemSettings> = {
   },
 
   readwise: DEFAULT_READWISE_SETTINGS,
-  hardcover: DEFAULT_HARDCOVER_SETTINGS,
   neodb: DEFAULT_NEODB_SETTINGS,
   anilist: DEFAULT_ANILIST_SETTINGS,
-  notion: DEFAULT_NOTION_SETTINGS,
   obsidian: DEFAULT_OBSIDIAN_SETTINGS,
   webdav: DEFAULT_WEBDAV_SETTINGS,
   aiSettings: DEFAULT_AI_SETTINGS,
@@ -258,7 +230,7 @@ export const DEFAULT_READSETTINGS: ReadSettings = {
   notebookWidth: '25%',
   isNotebookPinned: false,
   notebookActiveTab: 'notes',
-  translationProvider: 'deepl',
+  translationProvider: 'google',
   translateTargetLang: 'EN',
   wordLensAutoDownload: true,
 
@@ -489,7 +461,7 @@ export const DEFAULT_TTS_CONFIG: TTSConfig = {
 
 export const DEFAULT_TRANSLATOR_CONFIG: TranslatorConfig = {
   translationEnabled: false,
-  translationProvider: 'deepl',
+  translationProvider: 'google',
   translationPromptId: 'default',
   translateTargetLang: '',
   showTranslateSource: true,
@@ -905,28 +877,6 @@ export const BOOK_IDS_SEPARATOR = '+';
 export const DOWNLOAD_READEST_URL = 'https://readest.com?utm_source=readest_web';
 
 export const READEST_WEB_BASE_URL = 'https://web.readest.com';
-export const READEST_NODE_BASE_URL = 'https://node.readest.com';
-
-export const SHARE_BASE_URL = `${READEST_WEB_BASE_URL}/s`;
-export const SHARE_EXPIRATION_DAYS = [1, 3, 7] as const;
-
-// Send to Readest — the domain inbound capture emails are addressed to, the
-// R2 bucket holding raw inbound payloads, and the per-user cap on undrained
-// inbox items (defense against a leaked address).
-export const SEND_EMAIL_DOMAIN = 'readest.com';
-export const SEND_INBOX_BUCKET = 'readest-send-inbox';
-export const SEND_INBOX_PENDING_LIMIT = 50;
-// Hard cap on the size of a single uploaded EPUB the browser extension can
-// drop into the inbox. 30 MB is the same total-asset cap the client-side
-// bundler enforces — plus a bit of head-room for chapter HTML / structural
-// overhead. Beyond this size a clipped article is almost certainly an
-// over-illustrated page that would never read well in the EPUB anyway.
-export const SEND_INBOX_FILE_MAX_BYTES = 40 * 1024 * 1024;
-export const SHARE_DEFAULT_EXPIRATION_DAYS = 3;
-export const SHARE_MAX_PER_USER = 50;
-export const SHARE_TOKEN_LENGTH = 22;
-export const SHARE_PRESIGN_TTL_SECONDS = 300;
-export const SHARE_CFI_MAX_LENGTH = 512;
 
 const LATEST_DOWNLOAD_BASE_URL = 'https://download.readest.com/releases';
 
@@ -943,9 +893,6 @@ export const READEST_UPDATER_PUBKEY =
   'dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEJFMEQ1QjE2OEU1NEIzNTEKUldSUnMxU09GbHNOdmpEaWFMT1crRFpEV2VORzQ2MklxaFc0M1R0ci9xY2c1bENXS0xhM1R1L2sK';
 
 export const READEST_PUBLIC_STORAGE_BASE_URL = 'https://storage.readest.com';
-// Custom domain serving the readest-public bucket; durable media assets
-// (e.g. published book covers) are linked through this host.
-export const READEST_PUBLIC_ASSETS_BASE_URL = 'https://assets.readest.com';
 
 export const READEST_OPDS_USER_AGENT = 'Readest/1.0 (OPDS Browser)';
 
@@ -983,46 +930,6 @@ export const MIN_AUTO_SCROLL_SPEED = 25;
 export const AUTO_SCROLL_SPEED_STEP = 5;
 
 export const SHOW_UNREAD_STATUS_BADGE = false;
-
-export const DEFAULT_STORAGE_QUOTA: UserStorageQuota = {
-  free: 500 * 1024 * 1024,
-  plus: 5 * 1024 * 1024 * 1024,
-  pro: 20 * 1024 * 1024 * 1024,
-  purchase: 0,
-};
-
-export const DEFAULT_DAILY_TRANSLATION_QUOTA: UserDailyTranslationQuota = {
-  free: 10 * 1024,
-  plus: 100 * 1024,
-  pro: 500 * 1024,
-  purchase: 0,
-};
-
-// Devices a Free account syncs on; every other plan has no limit.
-export const FREE_PLAN_DEVICE_LIMIT = 3;
-
-export const DEFAULT_DAILY_TTS_QUOTA: UserDailyTTSQuota = {
-  free: 0,
-  plus: 500_000,
-  pro: 1_000_000,
-  purchase: 0,
-};
-
-// Readest Cloud AI credits a week (X-Ray and the Context Dictionary). A credit
-// is 10,000 tokens, an output token counting as 5. A one-time purchase gets
-// Free's: AI costs every month, which a one-time payment doesn't fund.
-export const WEEKLY_AI_CREDITS: UserQuota = {
-  free: 5,
-  plus: 50,
-  pro: 200,
-  purchase: 5,
-};
-
-// Readest Voice previews: one sample of at most this many characters, open to
-// any signed-in reader, within this daily allowance when their plan's quota is
-// smaller (about 30 typical samples).
-export const READEST_VOICE_PREVIEW_MAX_CHARS = 400;
-export const READEST_VOICE_PREVIEW_DAILY_CHARS = 6_000;
 
 export const DOUBLE_CLICK_INTERVAL_THRESHOLD_MS = 250;
 export const DISABLE_DOUBLE_CLICK_ON_MOBILE = true;

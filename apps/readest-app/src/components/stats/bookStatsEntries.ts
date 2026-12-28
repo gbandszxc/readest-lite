@@ -35,18 +35,3 @@ export const useBookStatsEntries = () => {
       .join(' · ');
   return { describe, inLibrary };
 };
-
-/** Local-only statistics: there is no account sync channel anymore. */
-export const useStatsSynced = () => false;
-
-/**
- * Loaded on use, so the menus that import the stats dialog don't pull the
- * sync client (and its API base URL) into their module graph.
- */
-export const loadStatsSync = async (synced: boolean) => {
-  const [{ SyncClient }, sync] = await Promise.all([
-    import('@/libs/sync'),
-    import('@/services/statistics/statsSync'),
-  ]);
-  return { sync, client: synced ? new SyncClient() : null };
-};

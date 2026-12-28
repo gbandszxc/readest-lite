@@ -9,11 +9,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const isDev = process.env['NODE_ENV'] === 'development';
 const appPlatform = process.env['NEXT_PUBLIC_APP_PLATFORM'];
 
-if (isDev) {
-  const { initOpenNextCloudflareForDev } = await import('@opennextjs/cloudflare');
-  initOpenNextCloudflareForDev();
-}
-
 const exportOutput = appPlatform !== 'web' && !isDev;
 // Opt-in standalone output, set only by the Docker production build
 // (Dockerfile). Every other path keeps the original behavior: Tauri `export`,
@@ -143,10 +138,6 @@ const nextConfig = {
       {
         source: '/o/book/:hash/annotation/:id',
         destination: '/o?book=:hash&note=:id',
-      },
-      {
-        source: '/s/:token',
-        destination: '/s?token=:token',
       },
     ];
   },

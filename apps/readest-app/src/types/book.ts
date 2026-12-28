@@ -567,7 +567,7 @@ export interface NoteExportConfig {
   includeAuthor: boolean;
   includeDate: boolean;
   // Include a public cover image link; requires publishing the cover to the
-  // public bucket (sign-in) unless the book already has a public cover URL.
+  // public bucket unless the book already has a public cover URL.
   includeCoverImage: boolean;
   includeChapterTitles: boolean;
   includeQuotes: boolean;
@@ -758,19 +758,7 @@ export interface BookSearchResult {
 
 export const BOOK_CONFIG_SCHEMA_VERSION = 3;
 
-/**
- * The Hardcover book this file syncs to. Set explicitly from the book menu
- * ("Link Book") or recorded from the first successful automatic match; once
- * present it bypasses ISBN and title matching entirely (#5846). Device-local:
- * the cloud config push only carries the columns in `transformBookConfigToDB`.
- */
-export interface HardcoverBookLink {
-  bookId: number;
-  /** Display only — lets the menu show the linked book without a request. */
-  title: string;
-}
-
-/** The NeoDB edition this file syncs to; device-local like `hardcover`. */
+/** The NeoDB edition this file syncs to. */
 export interface NeoDBBookLink {
   /** Catalog items are per server, so a link only holds on the server it came from. */
   server: string;
@@ -799,7 +787,6 @@ export interface BookConfig {
    * shared cross-device state.
    */
   audiobook?: PairedAudiobook;
-  hardcover?: HardcoverBookLink;
   neodb?: NeoDBBookLink;
   /**
    * Downloaded read-aloud packs each sync destination holds, by destination

@@ -3,7 +3,7 @@ export type CustomHeaders = Record<string, string>;
 /**
  * RFC 7230 token characters — the only ones an HTTP header name may
  * contain. `new Headers()` and `fetch` throw a TypeError on anything else
- * (`My Header` with a space is the easy mistake), and KOSyncClient's
+ * (`My Header` with a space is the easy mistake),
  * per-request try/catch swallows that into a console error, so the sync
  * loop would just stop working with no user-visible signal.
  *

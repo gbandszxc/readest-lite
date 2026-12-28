@@ -3,14 +3,10 @@ import React, { useEffect, useState } from 'react';
 import { MdChevronRight } from 'react-icons/md';
 import { PiSparkle } from 'react-icons/pi';
 import {
-  RiBookOpenLine,
   RiRssLine,
   RiBookReadLine,
-  RiBook3Line,
-  RiBookmark3Line,
   RiBookMarkedLine,
   RiBookletLine,
-  RiFileList3Line,
   RiMarkdownLine,
   RiWifiLine,
   RiCloudLine,
@@ -36,11 +32,8 @@ import {
 import { eventDispatcher } from '@/utils/event';
 import ABSForm from './integrations/ABSForm';
 import ReadwiseForm from './integrations/ReadwiseForm';
-import HardcoverForm from './integrations/HardcoverForm';
-import PageboundForm from './integrations/PageboundForm';
 import NeoDBForm from './integrations/NeoDBForm';
 import AniListForm from './integrations/AniListForm';
-import NotionForm from './integrations/NotionForm';
 import ObsidianForm from './integrations/ObsidianForm';
 import LocalSendForm from './integrations/LocalSendForm';
 import WebDAVForm from './integrations/WebDAVForm';
@@ -51,16 +44,13 @@ import { useFlowConnectors, useFlowState } from './integrations/useFlowConnector
 import AIServices from './AIServices';
 import AIServicesRow from './AIServicesRow';
 import SubPageHeader from './SubPageHeader';
-import { BoxedList, NavigationRow, SectionTitle, SettingLabel, Tips } from './primitives';
+import { BoxedList, SectionTitle, SettingLabel } from './primitives';
 
 type SubPage =
   | 'webdav'
   | 'readwise'
-  | 'hardcover'
-  | 'pagebound'
   | 'neodb'
   | 'anilist'
-  | 'notion'
   | 'obsidian'
   | 'opds'
   | 'audiobookshelf'
@@ -72,11 +62,8 @@ type SubPage =
 const SUB_PAGES: SubPage[] = [
   'webdav',
   'readwise',
-  'hardcover',
-  'pagebound',
   'neodb',
   'anilist',
-  'notion',
   'obsidian',
   'opds',
   'audiobookshelf',
@@ -87,7 +74,7 @@ const SUB_PAGES: SubPage[] = [
 
 /**
  * Integrations panel — single point of discovery for external service config:
- * WebDAV Sync, Readwise, Hardcover, OPDS Catalogs and more.
+ * WebDAV Sync, Readwise, OPDS Catalogs and more.
  *
  * Pattern: boxed list of NavigationRows. Each row pushes the panel into an
  * inline sub-page (with breadcrumb back-navigation matching the Dictionaries
@@ -170,18 +157,6 @@ const IntegrationsPanel: React.FC = () => {
         <ReadwiseForm onBack={() => setSubPage(null)} />
       </div>
     );
-  if (subPage === 'hardcover')
-    return (
-      <div className='my-4 w-full'>
-        <HardcoverForm onBack={() => setSubPage(null)} />
-      </div>
-    );
-  if (subPage === 'pagebound')
-    return (
-      <div className='my-4 w-full'>
-        <PageboundForm onBack={() => setSubPage(null)} />
-      </div>
-    );
   if (subPage === 'neodb')
     return (
       <div className='my-4 w-full'>
@@ -192,12 +167,6 @@ const IntegrationsPanel: React.FC = () => {
     return (
       <div className='my-4 w-full'>
         <AniListForm onBack={() => setSubPage(null)} />
-      </div>
-    );
-  if (subPage === 'notion')
-    return (
-      <div className='my-4 w-full'>
-        <NotionForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'obsidian')
@@ -243,11 +212,6 @@ const IntegrationsPanel: React.FC = () => {
       : _('Data Flow');
 
   const readwiseStatus = settings.readwise?.enabled ? _('Connected') : _('Not connected');
-  const hardcoverStatus = settings.hardcover?.enabled ? _('Connected') : _('Not connected');
-  const pageboundStatus =
-    settings.pagebound?.enabled && settings.pagebound.refreshToken
-      ? _('Connected')
-      : _('Not connected');
   const neodbStatus =
     settings.neodb?.enabled && settings.neodb.accessToken
       ? _('Connected as {{user}}', { user: settings.neodb.username })
@@ -255,10 +219,6 @@ const IntegrationsPanel: React.FC = () => {
   const anilistStatus =
     settings.anilist?.enabled && settings.anilist.accessToken
       ? _('Connected as {{user}}', { user: settings.anilist.username })
-      : _('Not connected');
-  const notionStatus =
-    settings.notion?.enabled && settings.notion.accessToken && settings.notion.databaseId
-      ? _('Connected')
       : _('Not connected');
   const obsidianStatus =
     settings.obsidian?.enabled && settings.obsidian.folder ? _('On') : _('Off');
@@ -345,21 +305,6 @@ const IntegrationsPanel: React.FC = () => {
               onClick={() => setSubPage('readwise')}
             />
             <IntegrationRow
-              icon={RiBook3Line}
-              title={_('Hardcover')}
-              status={hardcoverStatus}
-              onClick={() => setSubPage('hardcover')}
-            />
-            {/* Pagebound's API sends no CORS headers, so only native HTTP reaches it. */}
-            {isTauriAppPlatform() && (
-              <IntegrationRow
-                icon={RiBookmark3Line}
-                title={_('Pagebound')}
-                status={pageboundStatus}
-                onClick={() => setSubPage('pagebound')}
-              />
-            )}
-            <IntegrationRow
               icon={RiBookMarkedLine}
               title={_('NeoDB')}
               status={neodbStatus}
@@ -373,12 +318,6 @@ const IntegrationsPanel: React.FC = () => {
                 onClick={() => setSubPage('anilist')}
               />
             )}
-            <IntegrationRow
-              icon={RiFileList3Line}
-              title={_('Notion')}
-              status={notionStatus}
-              onClick={() => setSubPage('notion')}
-            />
             {/* Writes into a local vault folder: desktop and Android only for now. */}
             {(appService?.isDesktopApp || appService?.isAndroidApp) && (
               <IntegrationRow

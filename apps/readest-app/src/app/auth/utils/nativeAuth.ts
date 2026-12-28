@@ -6,8 +6,8 @@ export interface AuthRequest {
   authUrl: string;
   /**
    * iOS `ASWebAuthenticationSession` callback scheme. Defaults to `readest`
-   * natively (the Supabase login); the Google Drive flow passes its reverse-DNS
-   * scheme so the session intercepts that redirect instead.
+   * natively; a third-party OAuth provider (AniList/NeoDB/OPDS) passes the
+   * scheme its redirect uses so the session intercepts that callback.
    */
   callbackScheme?: string;
 }

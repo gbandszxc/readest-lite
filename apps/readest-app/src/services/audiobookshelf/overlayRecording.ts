@@ -1,6 +1,6 @@
 // The audiobook an ebook's Media Overlays time, for a read-aloud EPUB kept
 // without its own copy of the audio: in the same Audiobookshelf item as the
-// audiobook (#8598), or paired with one, local, from BookOrbit or from
+// audiobook (#8598), or paired with one, local or from
 // Audiobookshelf (#8658).
 
 import type { BookDoc } from '@/libs/document';

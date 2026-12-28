@@ -16,10 +16,8 @@ import { initSimpleCC, runSimpleCC } from '@/utils/simplecc';
  * - the API rejects texts longer than ~650 chars with 413 "The text size
  *   exceeds the maximum" (verified empirically — the FOSWLY docs claiming
  *   10k are outdated), so longer texts are split into chunks;
- * - the session endpoint validates the Referer header. In the Tauri app we
- *   send it directly; in web builds the browser cannot spoof it cross-origin,
- *   so requests go through the same-origin proxy at /api/yandex-translate,
- *   which attaches the headers server-side.
+ * - the session endpoint validates the Referer header, which only the native
+ *   HTTP client can send.
  */
 const MAX_CHARS_PER_REQUEST = 600;
 const MAX_CONCURRENT_REQUESTS = 3;
@@ -29,12 +27,11 @@ const MAX_CHARS_PER_SENTENCE = 250;
 // every translate chunk potentially retrying once with the refreshed SID.
 const MAX_TRANSLATE_REQUESTS_PER_CALL = 29;
 const TRANSPORT_TIMEOUT_MS = 15_000;
-// The web proxy answers 429 once a user exceeds its per-minute budget; such chunks wait
-// for the Retry-After delay and go out again instead of failing the whole paragraph.
+// A rate-limited chunk waits for the Retry-After delay and goes out again
+// instead of failing the whole paragraph.
 const MAX_RATE_LIMIT_RETRIES = 3;
 const DEFAULT_RETRY_AFTER_MS = 5_000;
 const MAX_RETRY_AFTER_MS = 60_000;
-const PROXY_URL = '/api/yandex-translate';
 
 interface YandexSession {
   id: string;
@@ -94,28 +91,12 @@ async function withRequestLimit<T>(task: () => Promise<T>, signal?: AbortSignal)
   }
 }
 
-const getRequestTarget = (endpoint: 'session' | 'translate', token?: string | null) => {
-  if (isTauriAppPlatform()) {
-    return {
-      fetchImpl: tauriFetch,
-      url: endpoint === 'session' ? YANDEX_SESSION_URL : YANDEX_TRANSLATE_URL,
-      headers: YANDEX_REQUEST_HEADERS,
-      direct: true,
-    };
-  }
-  if (!token) {
-    throw new Error('yandex translate requires authentication in web builds');
-  }
-  return {
-    fetchImpl: window.fetch.bind(window),
-    url: `${PROXY_URL}?endpoint=${endpoint}`,
-    headers: {
-      'Content-Type': 'application/x-www-form-urlencoded',
-      Authorization: `Bearer ${token}`,
-    },
-    direct: false,
-  };
-};
+const getRequestTarget = (endpoint: 'session' | 'translate') => ({
+  fetchImpl: tauriFetch,
+  url: endpoint === 'session' ? YANDEX_SESSION_URL : YANDEX_TRANSLATE_URL,
+  headers: YANDEX_REQUEST_HEADERS,
+  direct: true,
+});
 
 const withParams = (base: string, params: URLSearchParams) =>
   `${base}${base.includes('?') ? '&' : '?'}${params}`;
@@ -181,8 +162,8 @@ const baseParams = () => ({
   yum: genYandexMetrikaUID(),
 });
 
-async function createSession(token?: string | null): Promise<string> {
-  const { fetchImpl, url, headers, direct } = getRequestTarget('session', token);
+async function createSession(): Promise<string> {
+  const { fetchImpl, url, headers, direct } = getRequestTarget('session');
   const params = new URLSearchParams(baseParams());
   const data = await withRequestSignal(direct, undefined, async (signal) => {
     const response = await withRequestLimit(
@@ -214,12 +195,12 @@ async function createSession(token?: string | null): Promise<string> {
   return session.id;
 }
 
-async function getSession(token?: string | null, signal?: AbortSignal): Promise<string> {
+async function getSession(signal?: AbortSignal): Promise<string> {
   signal?.throwIfAborted();
   if (cachedSession && cachedSession.expiresAt > Date.now()) {
     return cachedSession.id;
   }
-  sessionPromise ??= createSession(token).finally(() => {
+  sessionPromise ??= createSession().finally(() => {
     sessionPromise = null;
   });
   if (!signal) return sessionPromise;
@@ -237,13 +218,12 @@ async function translateChunk(
   text: string,
   sourceLang: string,
   targetLang: string,
-  token?: string | null,
   signal?: AbortSignal,
   retrySession = true,
   rateLimitRetries = MAX_RATE_LIMIT_RETRIES,
 ): Promise<string> {
   signal?.throwIfAborted();
-  const sid = await getSession(token, signal);
+  const sid = await getSession(signal);
   const params = new URLSearchParams({
     ...baseParams(),
     sid: `${sid}-5-0`,
@@ -260,7 +240,7 @@ async function translateChunk(
     ['text', text],
   ]);
 
-  const { fetchImpl, url, headers, direct } = getRequestTarget('translate', token);
+  const { fetchImpl, url, headers, direct } = getRequestTarget('translate');
   const { response, data } = await withRequestSignal(direct, signal, async (transportSignal) => {
     const response = await withRequestLimit(
       () =>
@@ -279,15 +259,7 @@ async function translateChunk(
     // The request slot and transport deadline are already released here, so waiting
     // neither blocks other chunks nor counts against the request timeout.
     await wait(retryAfterMs(response), signal);
-    return translateChunk(
-      text,
-      sourceLang,
-      targetLang,
-      token,
-      signal,
-      retrySession,
-      rateLimitRetries - 1,
-    );
+    return translateChunk(text, sourceLang, targetLang, signal, retrySession, rateLimitRetries - 1);
   }
   if (response.ok && !data) {
     throw new Error('yandex translate failed: malformed response');
@@ -299,7 +271,7 @@ async function translateChunk(
     const sessionInvalid = errorCode === 401 || errorCode === 403;
     if (sessionInvalid && cachedSession?.id === sid) cachedSession = null;
     if (sessionInvalid && retrySession) {
-      return translateChunk(text, sourceLang, targetLang, token, signal, false, rateLimitRetries);
+      return translateChunk(text, sourceLang, targetLang, signal, false, rateLimitRetries);
     }
     throw new Error(
       `yandex translate failed with status ${response.status}: ${data?.message ?? data?.error ?? 'unknown error'}`,
@@ -314,18 +286,17 @@ async function translateChunk(
 export const yandexProvider: TranslationProvider = {
   name: 'yandex',
   label: _('Yandex Translate'),
-  get authRequired() {
-    return !isTauriAppPlatform();
-  },
+  disabled: !isTauriAppPlatform(),
   translate: async (
     texts: string[],
     sourceLang: string,
     targetLang: string,
-    token?: string | null,
+    _token?: string | null,
     _useCache?: boolean,
     signal?: AbortSignal,
   ): Promise<string[]> => {
     if (!texts.length) return [];
+    if (!isTauriAppPlatform()) throw new Error('Yandex Translate requires the native app');
 
     const normalizeLang = (lang: string) => {
       const normalized = normalizeToShortLang(lang).toLowerCase();
@@ -359,7 +330,6 @@ export const yandexProvider: TranslationProvider = {
           job.chunk,
           source_lang,
           target_lang,
-          token,
           signal,
         );
       }

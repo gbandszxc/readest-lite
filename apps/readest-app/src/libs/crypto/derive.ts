@@ -11,21 +11,21 @@ const requireSubtle = (): SubtleCrypto => {
 };
 
 export const derivePbkdf2Key = async (
-  passphrase: string,
+  secret: string,
   salt: Uint8Array,
   iterations: number = PBKDF2_DEFAULT_ITERATIONS,
 ): Promise<CryptoKey> => {
   const subtle = requireSubtle();
-  const passphraseKey = await subtle.importKey(
+  const secretKey = await subtle.importKey(
     'raw',
-    new TextEncoder().encode(passphrase),
+    new TextEncoder().encode(secret),
     { name: 'PBKDF2' },
     false,
     ['deriveBits', 'deriveKey'],
   );
   return subtle.deriveKey(
     { name: 'PBKDF2', salt: salt as BufferSource, iterations, hash: 'SHA-256' },
-    passphraseKey,
+    secretKey,
     { name: 'AES-GCM', length: KEY_LENGTH_BITS },
     true,
     ['encrypt', 'decrypt'],

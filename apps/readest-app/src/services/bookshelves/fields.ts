@@ -29,7 +29,7 @@ export const textList = (value: unknown): string[] => {
 const date = (value: string | undefined) =>
   value && Number.isFinite(Date.parse(value)) ? Date.parse(value) : undefined;
 /** Audiobooks played from a server: their filePath is no local file. */
-const STREAMING_FORMATS = ['ABS', 'OPDSAUDIO', 'BOOKORBIT'];
+const STREAMING_FORMATS = ['ABS', 'OPDSAUDIO'];
 /** Formats whose books play through the audiobook player rather than the reader. */
 const AUDIO_FORMATS = [...STREAMING_FORMATS, 'M4B'];
 // Both copies matter: a metadata edit or a synced row can leave only one of them

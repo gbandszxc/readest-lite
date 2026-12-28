@@ -25,8 +25,6 @@ interface TTSVoicesPageProps {
   // The engine to show at first ('' for all of them): the one on show before
   // the page closed.
   initialSection: string;
-  // Runs just before the page closes, with the engine on show.
-  onLeave: (section: string) => void;
 }
 
 // One section of the list: an engine, or one custom service or system engine
@@ -43,7 +41,6 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
   onBack,
   onDefaultChange,
   initialSection,
-  onLeave,
 }) => {
   const _ = useTranslation();
   const [lang, setLang] = useState(initialLang);
@@ -77,16 +74,13 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
 
   // With a book open, the page being read, else a sample in the voice's
   // language; a multilingual voice reads the chosen language's.
-  const preview = useVoicePreview(
-    (voice: TTSVoice) => {
-      const voiceLang = voice.lang === MULTILINGUAL_LANG ? lang : voice.lang;
-      const pageText = bookKey ? getPagePreviewText(getBookProgress(bookKey)?.range, lang) : null;
-      return pageText
-        ? { text: pageText, lang }
-        : { text: getSampleText(voiceLang), lang: voiceLang };
-    },
-    () => onLeave(activeSection),
-  );
+  const preview = useVoicePreview((voice: TTSVoice) => {
+    const voiceLang = voice.lang === MULTILINGUAL_LANG ? lang : voice.lang;
+    const pageText = bookKey ? getPagePreviewText(getBookProgress(bookKey)?.range, lang) : null;
+    return pageText
+      ? { text: pageText, lang }
+      : { text: getSampleText(voiceLang), lang: voiceLang };
+  });
 
   const languages = useMemo(
     () =>

@@ -98,9 +98,7 @@ const TranslatorPopup: React.FC<TranslatorPopupProps> = ({
 
   const handleProviderChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     const requestedProvider = event.target.value;
-    const availableTranslators = getTranslators().filter((t) =>
-      isTranslatorAvailable(t, true, true),
-    );
+    const availableTranslators = getTranslators().filter((t) => isTranslatorAvailable(t));
     const selectedTranslator =
       availableTranslators.find((t) => t.name === requestedProvider) || availableTranslators[0]!;
     if (selectedTranslator) {
@@ -113,7 +111,7 @@ const TranslatorPopup: React.FC<TranslatorPopupProps> = ({
   useEffect(() => {
     const availableProviders = translators.map((t) => ({
       name: t.name,
-      label: getTranslatorDisplayLabel(t, true, true, _),
+      label: getTranslatorDisplayLabel(t, _),
       disabled: !!t.disabled,
     }));
     setProviders(availableProviders);

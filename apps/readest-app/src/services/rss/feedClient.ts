@@ -1,5 +1,4 @@
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
-import { getProxiedURL, needsProxy } from '@/app/opds/utils/opdsReq';
 import { isTauriAppPlatform } from '@/services/environment';
 import { parseFeed } from './feedParser';
 import { discoverFeedUrls } from './feedDiscovery';
@@ -10,15 +9,13 @@ const TIMEOUT_MS = 30_000;
 
 export async function fetchFeedText(url: string): Promise<string> {
   const doFetch = isTauriAppPlatform() ? tauriFetch : window.fetch;
-  const target = !isTauriAppPlatform() && needsProxy(url) ? getProxiedURL(url) : url;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
-    // A same-origin feed is fetched directly; keep it out of the service worker cache.
-    const res = await doFetch(target, {
+    const res = await doFetch(url, {
       method: 'GET',
       signal: ctrl.signal,
-      cache: target === url ? 'no-store' : 'default',
+      cache: 'no-store',
     });
     if (!res.ok) throw new Error(`Failed to fetch feed: ${res.status} ${res.statusText}`);
     return await res.text();

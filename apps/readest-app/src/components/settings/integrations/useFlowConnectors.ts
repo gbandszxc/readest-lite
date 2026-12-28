@@ -15,11 +15,6 @@ export const useFlowConnectors = () => {
     () =>
       getFlowConnectors({
         settings,
-        signedIn: false,
-        // The UI no longer gates sync behind an account plan (U5 removes the
-        // paywall from the service gate); pass an entitled plan so an enabled
-        // WebDAV server is reported instead of dropped as paused.
-        plan: 'pro',
         envConfig,
         absServers,
         opdsCatalogs,

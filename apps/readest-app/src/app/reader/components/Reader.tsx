@@ -18,7 +18,6 @@ import { useScreenWakeLock } from '@/hooks/useScreenWakeLock';
 import { useScreenBrightness } from '@/app/reader/hooks/useScreenBrightness';
 import { useTransferManager } from '@/hooks/useTransferQueue';
 import { useKeepOffline } from '@/hooks/useKeepOffline';
-import { useReplicaPull } from '@/hooks/useReplicaPull';
 import { eventDispatcher } from '@/utils/event';
 import { interceptWindowOpen } from '@/utils/open';
 import { isTauriAppPlatform } from '@/services/environment';
@@ -40,7 +39,7 @@ Z-Index Layering Guide:
 99 – Window Border (Linux only)
      • Ensures the border stays on top of all UI elements.
 50 – Loading Progress / Toast Notifications / Dialogs / Popups
-     • Includes Settings, About, Updater, KOSync dialogs and Annotation popups.
+     • Includes Settings, About, Updater and Annotation popups.
 45 – Sidebar / Notebook (Unpinned)
      • Floats above the content but below global dialogs.
 40 – TTS Bar
@@ -78,12 +77,6 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
   // Next to a reader window the library stays open, and does this.
   useKeepOffline(libraryLoaded && !(appService?.hasWindow && settings.openBookInNewWindow));
   // Reader needs dictionaries for word-lookup, fonts for rendering, and
-  // textures for the page background. Mounted here (not in the app-
-  // router page wrapper) so the web pages-router entry at
-  // `pages/reader/[ids].tsx` also gets the pull. Module-scoped dedup
-  // means navigating between library and reader doesn't re-pull.
-  useReplicaPull({ kinds: ['dictionary', 'font', 'texture'] });
-
   useEffect(() => {
     interceptWindowOpen();
     if (isTauriAppPlatform()) {

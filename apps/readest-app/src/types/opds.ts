@@ -77,7 +77,7 @@ export interface OPDSCatalog {
    * Per-field cipher fingerprint of the last successfully-decrypted
    * pull. Maps `fieldName` → cipher's `c` (base64 ciphertext). The
    * orchestrator compares the row's incoming cipher against this on
-   * each pull: same → skip the passphrase prompt (we already have
+   * each pull: same → skip credentials sync prompts (we already have
    * the plaintext); different → prompt to re-decrypt (rotation or
    * value change on another device). Sync-only metadata; never
    * surfaced in the OPDS UI.

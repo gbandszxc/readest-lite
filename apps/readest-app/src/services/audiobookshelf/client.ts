@@ -60,8 +60,7 @@ const SUPPORTED_MIME_TYPES = [
 
 /**
  * Per-device id sent as deviceInfo.deviceId when opening a playback session,
- * so the server can tell devices apart in its session list. KOSyncClient and
- * BookOrbitClient instead read a `deviceId` already minted into settings for
+ * so the server can tell devices apart in its session list.
  * those specific providers (see settingsService.ts); ABSServer carries no
  * such field, so this client keeps its own, persisted the same way
  * useInboxDrainer's device id is (a localStorage-backed UUID under a

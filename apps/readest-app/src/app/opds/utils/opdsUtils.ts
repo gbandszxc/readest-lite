@@ -3,7 +3,7 @@ import { replace as expandURITemplate, getVariables } from 'foliate-js/uri-templ
 import { OPDSBaseLink, OPDSCatalog } from '@/types/opds';
 import { EXTS } from '@/libs/document';
 import { repairOPDSXML } from '@/services/opds/repairXML';
-import { fetchWithAuth } from './opdsReq';
+import { fetchOPDS } from './opdsReq';
 import { readOPDSAuthDocument } from './opdsAuth';
 import { isTauriAppPlatform } from '@/services/environment';
 
@@ -258,7 +258,7 @@ export const validateOPDSURL = async (
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
-    const res = await fetchWithAuth(
+    const res = await fetchOPDS(
       url,
       username,
       password,

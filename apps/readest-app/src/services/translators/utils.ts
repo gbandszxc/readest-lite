@@ -5,6 +5,7 @@ import {
   isValidLang,
   normalizedLangCode,
   normalizeToFullLang,
+  normalizeToShortLang,
 } from '@/utils/lang';
 import { getLocale } from '@/utils/misc';
 
@@ -14,6 +15,22 @@ import { getLocale } from '@/utils/misc';
  * splitting a Unicode grapheme cluster. Shared by the providers whose upstream
  * APIs cap the length of a single request.
  */
+/**
+ * DeepL language codes are upper-case, but the service answers 500 when the
+ * *script* subtag is upper-cased too. Measured against the live endpoint:
+ * `ZH-HANT` and `ZH-TW` both fail, while `ZH-Hant` answers 200 with real
+ * Traditional Chinese — and the same holds for `source_lang`. Upper-casing the
+ * whole code therefore turned every zh-TW/zh-HK/zh-MO translation into a hard
+ * failure. `normalizeToShortLang` already returns the canonical `zh-Hans` /
+ * `zh-Hant`, so only the primary subtag is upper-cased and the script subtag
+ * keeps the casing it came with. Languages without a script subtag ('en' -> 'EN',
+ * and 'AUTO' -> 'AUTO') are unaffected.
+ */
+export const toDeepLLang = (lang: string): string => {
+  const [primary, ...rest] = normalizeToShortLang(lang).split('-');
+  return [primary!.toUpperCase(), ...rest].join('-');
+};
+
 export function splitTextIntoChunks(text: string, maxLength: number): string[] {
   if (text.length <= maxLength) return [text];
 

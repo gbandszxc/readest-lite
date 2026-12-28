@@ -5,7 +5,6 @@ import { useTranslation } from '@/hooks/useTranslation';
 import type { StatisticsDb } from '@/services/statistics/statisticsDb';
 import type { StatBook } from '@/types/statistics';
 import { eventDispatcher } from '@/utils/event';
-import { loadStatsSync, useStatsSynced } from './bookStatsEntries';
 
 interface BookStatsDeleteAlertProps {
   db: StatisticsDb;
@@ -26,12 +25,10 @@ const BookStatsDeleteAlert: React.FC<BookStatsDeleteAlertProps> = ({
   onDone,
 }) => {
   const _ = useTranslation();
-  const synced = useStatsSynced();
 
   const handleConfirm = async () => {
     try {
-      const { sync, client } = await loadStatsSync(synced);
-      await sync.deleteBookStats(db, client, books);
+      for (const book of books) await db.deleteBook(book.bookMd5);
       onDone();
     } catch (err) {
       console.error('Failed to change reading statistics:', err);
@@ -44,14 +41,9 @@ const BookStatsDeleteAlert: React.FC<BookStatsDeleteAlertProps> = ({
   };
 
   const many = books.length > 1;
-  let message = _('Its reading time is removed from this device. This can’t be undone.');
-  if (many && synced) {
-    message = _('Their reading time is removed from all your devices. This can’t be undone.');
-  } else if (many) {
-    message = _('Their reading time is removed from this device. This can’t be undone.');
-  } else if (synced) {
-    message = _('Its reading time is removed from all your devices. This can’t be undone.');
-  }
+  const message = many
+    ? _('Their reading time is removed from this device. This can’t be undone.')
+    : _('Its reading time is removed from this device. This can’t be undone.');
   return (
     <ModalPortal>
       <Alert

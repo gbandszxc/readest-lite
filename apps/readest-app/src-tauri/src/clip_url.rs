@@ -13,7 +13,7 @@
 //   can relax. Browsers DO treat `http://127.0.0.1` as a potentially-
 //   trustworthy origin (no mixed-content block from https), so we spin up
 //   a one-shot localhost HTTP server per clip and the init script POSTs
-//   the outerHTML to it. Same pattern `tauri-plugin-oauth` uses.
+//   the outerHTML to it.
 //
 // Wire shape:
 //

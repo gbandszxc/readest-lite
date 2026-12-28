@@ -21,10 +21,10 @@ interface SettingsState {
   requestedPanel: string | null;
   /**
    * Optional sub-page hint paired with `requestedPanel`. When the requested
-   * panel renders nested sub-pages (e.g. Integrations → KOSync / Readwise /
-   * Hardcover / OPDS), this string tells the panel which one to drill into.
-   * Cleared by the panel after consumption. Format is panel-specific —
-   * Integrations recognises 'kosync' | 'readwise' | 'hardcover' | 'neodb' | 'anilist' | 'opds'.
+   * panel renders nested sub-pages (e.g. Integrations → Readwise / OPDS),
+   * this string tells the panel which one to drill into. Cleared by the panel
+   * after consumption. Format is panel-specific — Integrations recognises
+   * 'readwise' | 'neodb' | 'anilist' | 'obsidian' | 'opds' | 'audiobookshelf'.
    */
   requestedSubPage: string | null;
   setSettings: (settings: SystemSettings) => void;

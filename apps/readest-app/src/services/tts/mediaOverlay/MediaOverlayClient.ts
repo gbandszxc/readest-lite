@@ -114,7 +114,7 @@ interface ClipRun {
 export interface NarrationAudioSource extends NativeNarrationSource {
   narrator?: string;
   textHighlight?: boolean;
-  // Audio streamed over the network (Audiobookshelf, BookOrbit): a dropped
+  // Audio streamed over the network (Audiobookshelf): a dropped
   // connection is retried instead of ending playback.
   streaming?: boolean;
   resolveUrl?: (href: string) => Promise<string | null>;
@@ -123,7 +123,7 @@ export interface NarrationAudioSource extends NativeNarrationSource {
   // tracks.
   resolveTracks?: (href: string) => Promise<NarrationTrack[] | null>;
   // Fetches one track's bytes, for a server whose audio a media element cannot
-  // load from its URL at all (BookOrbit sends `Cross-Origin-Resource-Policy:
+  // load from its URL at all (servers send `Cross-Origin-Resource-Policy:
   // same-origin`). The track list then carries paths rather than URLs, and the
   // composite plays them from blobs, one at a time.
   loadTrack?: (path: string) => Promise<Blob>;
@@ -383,10 +383,10 @@ export class MediaOverlayClient implements TTSClient {
     if (tracks?.length) {
       let player: NarrationTrackPlayer;
       let native = false;
-      // A source with a blob loader may still resolve real URLs (BookOrbit
+      // A source with a blob loader may still resolve real URLs
       // does through the media proxy, and on iOS), and those stream and seek,
       // so the blob clock is only for the tracks that are not URLs: the native
-      // player can't open BookOrbit's server paths either.
+      // player can't open the server paths either.
       const loadTrack = this.#source.loadTrack;
       const streamable = tracks.every((track) => /^https?:\/\//.test(track.url));
       if (this.#native && this.#player?.supportsStreaming && (!loadTrack || streamable)) {

@@ -8,7 +8,7 @@
 //! association read, so the just-registered scheme routes the redirect back to
 //! the app. This is the fallback the desktop OAuth runner uses when the user's
 //! default browser does not return within the grace period — see
-//! `services/sync/providers/gdrive/auth/oauthDesktop.ts`.
+//! the shared desktop OAuth runner.
 //!
 //! We spawn the user's OWN default browser when it is Chromium-based (a familiar
 //! window, far less alarming than a surprise foreign browser), falling back to

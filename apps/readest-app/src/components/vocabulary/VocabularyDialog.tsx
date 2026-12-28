@@ -4,7 +4,6 @@ import Dialog from '@/components/Dialog';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useVocabularyStore } from '@/store/vocabularyStore';
-import { initVocabularySync } from '@/services/vocabulary/vocabularySync';
 
 // Loaded when the window opens: it brings the dictionary providers (fflate, marked, KaTeX) with it.
 const VocabularyView = dynamic(() => import('./VocabularyView'), { ssr: false });
@@ -33,10 +32,7 @@ export const VocabularyDialog: React.FC = () => {
 
   useEffect(() => {
     if (!isOpen || !appService) return;
-    void useVocabularyStore
-      .getState()
-      .load(appService)
-      .then(() => initVocabularySync());
+    void useVocabularyStore.getState().load(appService);
   }, [isOpen, appService]);
 
   return (

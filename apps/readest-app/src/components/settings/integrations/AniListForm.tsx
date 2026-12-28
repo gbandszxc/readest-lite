@@ -7,7 +7,6 @@ import { eventDispatcher } from '@/utils/event';
 import { isWebAppPlatform } from '@/services/environment';
 import { DEFAULT_ANILIST_SETTINGS } from '@/services/constants';
 import { connectAniList, saveAniListSettings } from '@/services/anilist';
-import { assertAniListAvailable } from '@/services/anilist/AniListClient';
 import { beginAniListWebSignIn, signInToAniList } from '@/services/anilist/anilistOAuth';
 import SubPageHeader from '../SubPageHeader';
 import { BoxedList, SettingsSwitchRow, Tips } from '../primitives';
@@ -27,7 +26,6 @@ const AniListForm: React.FC<AniListFormProps> = ({ onBack }) => {
   const handleSignIn = async () => {
     setBusy(true);
     try {
-      await assertAniListAvailable();
       if (isWebAppPlatform()) {
         // The page leaves for AniList; /anilist-callback finishes the sign-in.
         const returnPath = window.location.pathname + window.location.search;

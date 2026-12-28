@@ -154,7 +154,6 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
     loadVoiceLibrary({
       appService,
       customServices: getEnabledCustomTTSServices,
-      customAllowed: true,
     }).then((library) => current && setVoiceLibrary(library));
     return () => {
       current = false;
@@ -234,9 +233,6 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
           }}
           onDefaultChange={refreshDefaultVoiceName}
           initialSection={returnTo ?? ''}
-          onLeave={(section) => {
-            returnToVoices = section;
-          }}
         />
       </div>
     );

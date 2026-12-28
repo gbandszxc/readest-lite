@@ -137,19 +137,6 @@ export interface ReadwiseSettings {
   baseUrl?: string;
 }
 
-export interface HardcoverSettings {
-  enabled: boolean;
-  /** Pasted API token; empty when signed in with OAuth. */
-  accessToken: string;
-  /** Device-local OAuth session; not synced (short-lived, refresh token rotates). */
-  oauth?: { accessToken: string; refreshToken?: string; expiresAt: number };
-  lastSyncedAt: number;
-  // When true, progress + notes are pushed to Hardcover automatically as the
-  // user reads (debounced) instead of only via the reader menu. Default OFF;
-  // existing connected users (undefined) stay manual until they opt in.
-  autoSync?: boolean;
-}
-
 export interface NeoDBSettings {
   enabled: boolean;
   /** Origin of the NeoDB server, e.g. https://neodb.social. */
@@ -182,25 +169,6 @@ export interface AniListSettings {
   lastSyncedAt: number;
 }
 
-export interface NotionSettings {
-  enabled: boolean;
-  /** Notion integration token (`secret_...`). */
-  accessToken: string;
-  /**
-   * Target Notion data source id. The connection form also accepts a database
-   * container or a page containing a child database and resolves it before
-   * persisting settings.
-   */
-  databaseId: string;
-  lastSyncedAt: number;
-  /** Append a chapter heading block before each highlight (default ON). */
-  includeChapterHeading?: boolean;
-  /** Render each note through `customTemplate` instead of the built-in layout. */
-  useCustomTemplate?: boolean;
-  /** Nunjucks template rendering one note as Markdown, converted to Notion blocks. */
-  customTemplate?: string;
-}
-
 /**
  * Writes each book's highlights into a Markdown note in an Obsidian vault
  * folder (#7061). Per device: the folder is a local path, so this slice is
@@ -231,10 +199,8 @@ export interface WebDAVSettings {
   // matching the pre-feature default (no migration needed).
   browseSortBy?: WebDAVBrowseSortByType;
   browseSortAscending?: boolean;
-  // Sync sub-toggles. WebDAV sync runs as a parallel channel alongside the
-  // native cloud sync, KOSync, Readwise, and Hardcover; each sub-toggle
-  // gates a category independently so a user can e.g. mirror progress to
-  // their own server without uploading book binaries.
+  // Sync sub-toggles; each gates a category independently so a user can
+  // mirror progress to their own server without uploading book binaries.
   syncProgress?: boolean;
   syncNotes?: boolean;
   syncBooks?: boolean;
@@ -488,13 +454,10 @@ export interface SystemSettings {
   biometricUnlockEnabled?: boolean;
 
   readwise: ReadwiseSettings;
-  hardcover: HardcoverSettings;
   neodb: NeoDBSettings;
   anilist: AniListSettings;
-  notion: NotionSettings;
   obsidian: ObsidianSettings;
   webdav: WebDAVSettings;
-
   aiSettings: AISettings;
   /**
    * Legacy per-device id retained for local identity/bookshelf history; cloud

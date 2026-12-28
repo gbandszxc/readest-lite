@@ -12,12 +12,11 @@ export const PIN_LENGTH = 4;
 export const PIN_SALT_BYTES = 16;
 
 /**
- * PBKDF2 iteration count for PIN hashing. Lower than the sync-passphrase
- * count (600k) because the PIN is entered every app launch and the
- * attacker model is bounded — local filesystem access trivially
- * defeats any number of iterations. 100k keeps the unlock latency
- * snappy (~50–100ms on typical hardware) while still adding a
- * meaningful per-attempt cost.
+ * PBKDF2 iteration count for PIN hashing. Kept moderate because the PIN is
+ * entered every app launch and the attacker model is bounded — local
+ * filesystem access trivially defeats any number of iterations. 100k keeps
+ * the unlock latency snappy (~50–100ms on typical hardware) while still
+ * adding a meaningful per-attempt cost.
  */
 export const PIN_PBKDF2_ITERATIONS = 100_000;
 

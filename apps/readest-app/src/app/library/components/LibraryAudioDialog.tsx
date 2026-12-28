@@ -23,7 +23,7 @@ const BookChapters = ({ book }: { book: Book }) => {
     setFailed(false);
     setAudio(null);
     let cancelled = false;
-    const opening = openLibraryAudio(appService, book, false);
+    const opening = openLibraryAudio(appService, book);
     opening
       .then((result) => {
         if (!cancelled) setAudio(result);

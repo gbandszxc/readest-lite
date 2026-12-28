@@ -140,18 +140,6 @@ export const navigateToReader = (
   else router.push(url, navOptions);
 };
 
-export const navigateToLogin = (router: ReturnType<typeof useRouter>) => {
-  const pathname = window.location.pathname;
-  const search = window.location.search;
-  const currentPath = pathname !== '/auth' ? pathname + search : '/';
-  router.push(`/auth?redirect=${encodeURIComponent(currentPath)}`);
-};
-
-export const navigateToHardcoverConnect = (router: ReturnType<typeof useRouter>) => {
-  const redirect = encodeURIComponent(window.location.pathname + window.location.search);
-  router.push(`/hardcover/connect?redirect=${redirect}`);
-};
-
 // Remember the opener so leaving the profile returns to it, e.g. the book
 // being read when Plans was opened from the reader settings (#6607). The
 // direction picks the slide of the route view transition (useAppRouter).
@@ -235,18 +223,4 @@ export const closeReaderWindowOrGoToLibrary = async (
 
 export const redirectToLibrary = () => {
   redirect('/library');
-};
-
-export const navigateToResetPassword = (router: ReturnType<typeof useRouter>) => {
-  const pathname = window.location.pathname;
-  const search = window.location.search;
-  const currentPath = pathname !== '/auth' ? pathname + search : '/';
-  router.push(`/auth/recovery?redirect=${encodeURIComponent(currentPath)}`);
-};
-
-export const navigateToUpdatePassword = (router: ReturnType<typeof useRouter>) => {
-  const pathname = window.location.pathname;
-  const search = window.location.search;
-  const currentPath = pathname !== '/auth' ? pathname + search : '/';
-  router.push(`/auth/update?redirect=${encodeURIComponent(currentPath)}`);
 };

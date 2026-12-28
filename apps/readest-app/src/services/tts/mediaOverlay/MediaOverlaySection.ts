@@ -49,8 +49,8 @@ export interface OverlayLocalTrack {
   duration: number;
 }
 
-// One external recording (Audiobookshelf, BookOrbit, or local paired audiobook)
-// that plays in place of the audio files a book's Media Overlays name, for a
+// One external recording (Audiobookshelf, or local paired audiobook) that
+// plays in place of the audio files a book's Media Overlays name, for a
 // read-aloud EPUB that came without embedded audio (#8598, #8658).
 export interface OverlayRecording {
   href: string;
@@ -69,8 +69,6 @@ export type OverlayProblem =
   | 'abs-removed'
   | 'abs-sign-in'
   | 'abs-unreachable'
-  | 'bookorbit-sign-in'
-  | 'bookorbit-unreachable'
   | 'codec'
   | 'not-loaded'
   | 'other-length';

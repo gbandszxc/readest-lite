@@ -79,10 +79,8 @@ export const BACKUP_SETTINGS_BLACKLIST = [
   'deviceAnchor',
   // Sync cursors — stale values make sync skip pulls or re-push everything.
   'readwise.lastSyncedAt',
-  'hardcover.lastSyncedAt',
   'neodb.lastSyncedAt',
   'anilist.lastSyncedAt',
-  'notion.lastSyncedAt',
   'webdav.deviceId',
   'webdav.lastSyncedAt',
   'webdav.providerSelectedAt',
@@ -110,14 +108,6 @@ const BACKUP_SETTINGS_SERVER_CREDENTIALS = [
   {
     connection: ['readwise.enabled', 'readwise.baseUrl'],
     credentials: ['readwise.accessToken'],
-  },
-  {
-    connection: ['hardcover.enabled'],
-    credentials: ['hardcover.accessToken', 'hardcover.oauth'],
-  },
-  {
-    connection: ['notion.enabled', 'notion.databaseId'],
-    credentials: ['notion.accessToken'],
   },
   // Switched on without its sign-in, WebDAV would sync nothing, so `enabled`
   // goes with the credentials.

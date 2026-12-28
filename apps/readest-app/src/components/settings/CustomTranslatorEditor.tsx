@@ -4,7 +4,6 @@ import { PiSpinner, PiArrowsClockwise } from 'react-icons/pi';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useCustomTranslatorStore } from '@/store/customTranslatorStore';
-import { useSettingsStore } from '@/store/settingsStore';
 import { buildCustomTranslator } from '@/services/translators/custom';
 import { isOnDeviceLLMSupported } from '@/services/translators/custom/onDevice';
 import { getOnDeviceLLMStatus } from '@/utils/bridge';

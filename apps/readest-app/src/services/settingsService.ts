@@ -30,7 +30,7 @@ import { DEFAULT_AI_SETTINGS } from './ai/constants';
 import { migrateRemovedFonts } from '@/utils/font';
 import { getTargetLang, isCJKEnv } from '@/utils/misc';
 import { safeLoadJSON, safeSaveJSON } from './persistence';
-import { ensureDeviceIdentity } from './deviceIdentity';
+import { ensureDeviceIdentity, getLegacyUserId } from './deviceIdentity';
 
 export interface Context {
   fs: FileSystem;
@@ -138,6 +138,8 @@ export function stripRemovedSyncSettings(settings: SystemSettings): boolean {
     'icloud',
     'dropbox',
     'readestCloud',
+    'hardcover',
+    'notion',
     'syncCategories',
     'lastSyncedAtReplicas',
     'lastSyncedAtBooks',
@@ -224,11 +226,12 @@ export async function loadSettings(ctx: Context): Promise<SystemSettings> {
   }
 
   migrateLibraryThenSort(settings);
-  // Recover this account's durable edits offline without refreshing its token.
-  // Other accounts' edits stay in the journal until their owner signs in.
-  const user = JSON.parse(localStorage.getItem('user') || '{}') as { id?: string };
+  // Recover durable local edits from the journal, including rows written with
+  // the legacy account id before accounts were removed.
+  const legacyUserId = getLegacyUserId();
   for (const row of readPendingBookshelves()) {
-    if (row.user_id && row.user_id !== user.id) continue;
+    if (row.user_id && row.user_id !== settings.replicaDeviceId && row.user_id !== legacyUserId)
+      continue;
     settings.bookshelves = mergeBookshelfStates(settings.bookshelves, {
       rows: { [row.replica_id]: row },
     });

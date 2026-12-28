@@ -6,7 +6,6 @@ import type { SystemSettings } from '@/types/settings';
 let mockSettings: Partial<SystemSettings> = {};
 let mockByKind: Record<string, { isSyncing: boolean }> = {};
 let mockLastError: Record<string, string | null> = {};
-let mockHardcover: Record<string, { pending: number; lastError: string | null }> = {};
 
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation:
@@ -23,10 +22,6 @@ vi.mock('@/store/fileSyncStore', () => ({
     selector: (s: { byKind: unknown; lastErrorByKind: unknown }) => unknown,
   ): unknown => selector({ byKind: mockByKind, lastErrorByKind: mockLastError }),
 }));
-vi.mock('@/store/hardcoverSyncStore', () => ({
-  useHardcoverSyncStore: (selector: (s: { byBook: typeof mockHardcover }) => unknown): unknown =>
-    selector({ byBook: mockHardcover }),
-}));
 vi.mock('@/services/sync/file/runLibrarySync', () => ({
   getReadyFileSyncBackends: (settings: Partial<SystemSettings>) =>
     settings?.webdav?.enabled ? ['webdav'] : [],
@@ -40,7 +35,6 @@ beforeEach(() => {
   mockSettings = {};
   mockByKind = {};
   mockLastError = {};
-  mockHardcover = {};
   vi.setSystemTime(NOW);
 });
 
@@ -74,15 +68,5 @@ describe('useCloudSyncStatus', () => {
     rerender();
     expect(result.current.failed).toBe(true);
     expect(result.current.label).toBe('Sync failed');
-  });
-
-  it('adds Hardcover when connected for an open book', () => {
-    mockSettings = {
-      webdav: { enabled: true, lastSyncedAt: NOW - 60_000 },
-      hardcover: { enabled: true, accessToken: 'token', lastSyncedAt: NOW - 5_000 },
-    } as never;
-    const { result } = renderHook(() => useCloudSyncStatus(0, 'book-1'));
-    expect(result.current.providers.map((p) => p.kind)).toEqual(['webdav', 'hardcover']);
-    expect(result.current.lastSyncedAt).toBe(NOW - 5_000);
   });
 });

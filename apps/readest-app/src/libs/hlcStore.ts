@@ -41,9 +41,7 @@ export class LocalStorageHlcStore implements HlcSnapshotStore {
       localStorage.setItem(this.key, JSON.stringify(snapshot));
     } catch {
       // localStorage unavailable (private mode, quota exceeded, SSR);
-      // HLC reverts to in-memory only for this session. Documented as a
-      // tolerable degradation; clients re-derive from server max(updated_at_ts)
-      // on next pull per replicaSyncManager.
+      // HLC reverts to in-memory only for this session.
     }
   }
 }

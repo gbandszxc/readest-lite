@@ -1,7 +1,6 @@
 # `crdt.ts` — Hybrid Logical Clock + per-field LWW
 
-Internal sync primitive for the polymorphic `replicas` table. See
-`apps/readest-app/.claude/plans/vivid-orbiting-thimble.md` for the full design.
+Internal primitive for local merged rows (bookshelf state uses it).
 
 ## What this module does
 
@@ -10,7 +9,7 @@ Internal sync primitive for the polymorphic `replicas` table. See
 - Merges replica rows under **field-level LWW** with **remove-wins
   tombstones**.
 - Is pure — no IndexedDB, no fetch, no DOM. Persistence is layered on top
-  by `replicaSyncManager` and a Tauri/web HLC store.
+  by a Tauri/web HLC store.
 
 ## HLC packing format
 
@@ -91,13 +90,9 @@ non-negotiable. Bugs cause silent data loss across devices.
 - Add a property test for any new merge rule.
 - Re-run `pnpm test src/__tests__/libs/crdt.test.ts` after every change.
 
-## Where things go from here
+## Notes
 
-- `crypto/` (Lane B) — encrypted-field envelopes plug into `setField` /
-  `mergeFields` transparently. The CRDT machinery sees opaque
-  ciphertext.
-- `replicaSyncManager` (Lane E) — owns the HLC generator instance,
-  observes remote HLCs on pull, persists snapshots to IndexedDB.
-- `crdt_merge_replica()` Postgres function — must implement the same
-  merge semantics on the server side, atomically. Tests in PR 1 will
-  enforce client/server parity.
+- `crypto/` helpers can plug into `setField` / `mergeFields` transparently;
+  the CRDT machinery sees opaque ciphertext.
+- The bookshelf journal owns the HLC generator instance and persists
+  snapshots through the local HLC store.

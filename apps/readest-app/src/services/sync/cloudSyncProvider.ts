@@ -36,7 +36,7 @@ export const getEnabledFileSyncBackends = (
   settings: SystemSettings | null | undefined,
 ): FileSyncBackendKind[] => (settings?.webdav?.enabled ? ['webdav'] : []);
 
-/** The backends that may run right now. No plan/paywall gate applies. */
+/** The backends that may run right now. */
 export const getActiveFileSyncBackends = (
   settings: SystemSettings | null | undefined,
 ): FileSyncBackendKind[] => getEnabledFileSyncBackends(settings);

@@ -3,7 +3,6 @@ import { BUILTIN_PROVIDER_IDS } from '@/services/dictionaries/types';
 import { lookupInContext } from '@/services/dictionaries/contextDictionary';
 import { getAITranslator } from '@/services/dictionaries/providers/contextProvider';
 import { getLLMTranslators } from '@/store/customTranslatorStore';
-import { getSignedInToken, isCustomTranslatorAllowed } from '@/utils/access';
 import type { VocabularyOccurrence } from './types';
 
 // Where a Word Lens hint for a saved word can come from besides typing it
@@ -149,9 +148,8 @@ export const hintFromDictionary = async (
   return '';
 };
 
-/** Whether AI hints are offered: with premium and an AI service of the reader's own. */
-export const canAskAIForHint = async (): Promise<boolean> =>
-  getLLMTranslators().length > 0 && isCustomTranslatorAllowed(getSignedInToken());
+/** Whether AI hints are offered: when the reader has an AI service of their own. */
+export const canAskAIForHint = async (): Promise<boolean> => getLLMTranslators().length > 0;
 
 export const hintFromAI = async (
   word: string,

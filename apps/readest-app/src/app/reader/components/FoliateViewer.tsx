@@ -30,7 +30,6 @@ import { usePagination, viewPagination } from '../hooks/usePagination';
 import { useFoliateEvents } from '../hooks/useFoliateEvents';
 import { useFormFields } from '../hooks/useFormFields';
 import { useProgressSync } from '../hooks/useProgressSync';
-import { useABSProgressSync } from '../hooks/useABSProgressSync';
 import { useProgressAutoSave } from '../hooks/useProgressAutoSave';
 import {
   CHUNKED_SECTION_THRESHOLD,
@@ -89,7 +88,6 @@ import { keepScrolledPosition } from '@/app/reader/utils/keepScrolledPosition';
 import { getFixedLayoutDocs } from '@/app/reader/utils/fixedLayoutDocs';
 import { useVocabularyStore } from '@/store/vocabularyStore';
 import { vocabularyLang } from '@/services/vocabulary/entry';
-import { initVocabularySync } from '@/services/vocabulary/vocabularySync';
 import { getBookDirFromLanguage, getBookDirFromWritingMode } from '@/utils/book';
 import { getSectionIndex } from '@/utils/cfi';
 import { isFeedBook } from '@/services/rss/feedBookUrl';
@@ -183,7 +181,6 @@ const PositionFollowers: React.FC<{
   viewRef: React.RefObject<FoliateView | null>;
 }> = ({ bookKey, viewRef }) => {
   useProgressSync(bookKey);
-  useABSProgressSync(bookKey);
   useProgressAutoSave(bookKey);
   useFileSync(bookKey);
   useTextTranslation(bookKey, viewRef.current);
@@ -881,10 +878,7 @@ const FoliateViewer: React.FC<{
   });
   useEffect(() => {
     if (!appService) return;
-    void useVocabularyStore
-      .getState()
-      .load(appService)
-      .then(() => initVocabularySync());
+    void useVocabularyStore.getState().load(appService);
   }, [appService]);
   const buildWordLensCtx = (settings: ViewSettings, bookLang?: string | null) => {
     // Read the live setting (not the first-render `settings` snapshot closed over
@@ -1389,7 +1383,7 @@ const FoliateViewer: React.FC<{
       if (cancelled) return;
       // The reader is showing a deep-link target, not the user's actual reading
       // position. Mark the view as a preview so progress writers (auto-save,
-      // cloud sync, kosync) skip until the user takes a reading action. The
+      // sync) skip until the user takes a reading action. The
       // flag clears on the first user-initiated relocate (page / scroll) in
       // docRelocateHandler below. Set before `inited` so everything that starts
       // reading on init (e.g. Auto Scroll resume) already sees the preview.

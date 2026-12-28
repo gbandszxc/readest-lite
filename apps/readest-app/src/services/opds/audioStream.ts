@@ -26,12 +26,7 @@
 //                      authenticate. Callers surface this rather than falling
 //                      back to the proxy; see canStreamOpdsAudio.
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
-import {
-  createBasicAuth,
-  needsProxy,
-  probeAuth,
-  withOriginSuppressed,
-} from '@/app/opds/utils/opdsReq';
+import { createBasicAuth, probeAuth, withOriginSuppressed } from '@/app/opds/utils/opdsReq';
 import { READEST_OPDS_USER_AGENT } from '@/services/constants';
 import { downloadTrack, needsNativePlayer } from '@/services/audiobook/trackDownload';
 import { isTauriAppPlatform } from '@/services/environment';
@@ -130,7 +125,7 @@ export const resolveOpdsAudioAuth = async (
       probeUrl,
       username,
       password,
-      needsProxy(probeUrl),
+      false,
       customHeaders,
       allowSelfSignedCert,
     );
@@ -162,8 +157,8 @@ export const canStreamOpdsAudio = (auth: OpdsAudioAuth): boolean => !needsAudioA
  * Why an authenticated catalog cannot be played here, or null when it can.
  * Web has no route left once the proxy is off the table; native still does.
  */
-export const opdsAudioBlocker = (href: string, auth: OpdsAudioAuth): 'web-auth' | null =>
-  needsAudioAuth(auth) && needsProxy(href) ? 'web-auth' : null;
+export const opdsAudioBlocker = (_href: string, auth: OpdsAudioAuth): 'web-auth' | null =>
+  !isTauriAppPlatform() && needsAudioAuth(auth) ? 'web-auth' : null;
 
 /** The URL to give the media element: always the catalog's own. */
 export const buildOpdsAudioUrl = (href: string): string => href;

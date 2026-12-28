@@ -2,7 +2,7 @@ import type { ClientOptions } from '@tauri-apps/plugin-http';
 
 /**
  * Per-server choice to accept self-signed or mismatched TLS certificates on
- * native requests (KOSync, BookOrbit, OPDS, Audiobookshelf). It is on unless
+ * native requests (OPDS, Audiobookshelf). It is on unless
  * the user turns it off, as every server was before the option existed, so an
  * upgrade doesn't cut off a working self-hosted setup.
  */
@@ -43,7 +43,7 @@ const MAX_REDIRECTS = 10;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const CREDENTIAL_HEADERS = ['authorization', 'cookie', 'proxy-authorization'];
 // All that another server needs. Anything else can be a secret: a custom header
-// the user set for the first one, or the key KOSync signs in with.
+// the user set for the first one.
 const SHARED_HEADERS = ['accept', 'content-type', 'if-range', 'origin', 'range', 'user-agent'];
 
 /** The headers a request keeps when it is redirected to another origin. */
@@ -82,7 +82,7 @@ export const tlsFetch = async (
     const from = new URL(url);
     const to = new URL(location, from);
     // As the HTTP client does: a 303 makes anything but HEAD a GET, a 301 or
-    // 302 only a POST. A KOSync PUT sent as a GET gets a 404 (#8888).
+    // 302 only a POST. A PUT sent as a GET gets a 404 (#8888).
     if (
       res.status === 303 ? request.method !== 'HEAD' : res.status < 307 && request.method === 'POST'
     ) {

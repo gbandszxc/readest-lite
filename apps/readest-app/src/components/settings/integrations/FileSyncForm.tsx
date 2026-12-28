@@ -18,7 +18,7 @@ import {
   createFileSyncProvider,
   type FileSyncBackendKind,
 } from '@/services/sync/file/providerRegistry';
-import type { KOSyncStrategy } from '@/types/settings';
+import type { SyncStrategy } from '@/types/settings';
 import { BoxedList, SettingsRow, SettingsSelect, SettingsSwitchRow } from '../primitives';
 import { recordLibraryPass, recordLibraryPassFailure } from '@/services/sync/file/runLibrarySync';
 
@@ -30,7 +30,7 @@ export interface FileSyncFormSettings {
   syncBooks?: boolean;
   syncFonts?: boolean;
   fullSync?: boolean;
-  strategy?: KOSyncStrategy;
+  strategy?: SyncStrategy;
   deviceId?: string;
   lastSyncedAt?: number;
 }
@@ -101,7 +101,7 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
   const handleToggleSyncFonts = () => persist({ syncFonts: !(stored.syncFonts ?? true) });
   const handleToggleFullSync = () => persist({ fullSync: !(stored.fullSync ?? false) });
   const handleStrategyChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
-    await persist({ strategy: e.target.value as KOSyncStrategy });
+    await persist({ strategy: e.target.value as SyncStrategy });
   };
 
   /**

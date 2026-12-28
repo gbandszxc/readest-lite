@@ -8,7 +8,7 @@ import { openUrl } from '@tauri-apps/plugin-opener';
 import { useEnv } from '@/context/EnvContext';
 import { isTauriAppPlatform, isWebAppPlatform } from '@/services/environment';
 import { recordFlow } from '@/services/sync/dataFlow/log';
-import { downloadFile } from '@/libs/storage';
+import { downloadFile } from '@/utils/download';
 import { Toast } from '@/components/Toast';
 import { useThemeStore } from '@/store/themeStore';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -17,7 +17,7 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { saveSysSettings } from '@/helpers/settings';
 import { useCustomOPDSStore } from '@/store/customOPDSStore';
-import { computeOpdsCatalogContentId } from '@/services/sync/adapters/opdsCatalog';
+import { computeOpdsCatalogContentId } from '@/services/opds/contentId';
 import { useTransferManager } from '@/hooks/useTransferQueue';
 import { useTheme } from '@/hooks/useTheme';
 import { useLibrary } from '@/hooks/useLibrary';
@@ -38,15 +38,7 @@ import {
   parseOPDSXML,
   resolveURL,
 } from './utils/opdsUtils';
-import {
-  getProxiedURL,
-  fetchWithAuth,
-  probeAuth,
-  needsImageProxy,
-  needsProxy,
-  needsNativeImageFetch,
-  probeFilename,
-} from './utils/opdsReq';
+import { fetchOPDS, probeAuth, needsNativeImageFetch, probeFilename } from './utils/opdsReq';
 import { getPublicationDetailHref, parsePublicationDocument } from './utils/opdsPublication';
 import {
   getOPDSCatalogAuth,
@@ -68,12 +60,6 @@ import {
 import { buildPseStreamFileName } from '@/services/opds/pseStream';
 import { md5 } from '@/utils/md5';
 import { makeOpdsAudioFilePath, opdsAudioIdentity } from '@/services/opds/audiobook';
-import {
-  makeBookOrbitAudioFilePath,
-  matchBookOrbitAudiobook,
-} from '@/services/bookorbit/audiobookId';
-import { autoPairBookOrbitFromOPDS } from '@/services/bookorbit/autoPair';
-import { pickAudioLinks } from '@/services/opds/audiobook';
 import type { OpdsAudioTrackLink } from '@/services/opds/audiobook';
 import type { Book } from '@/types/book';
 import { FeedView } from './components/FeedView';
@@ -269,13 +255,12 @@ export default function BrowserPage() {
       setError(null);
 
       try {
-        const useProxy = isWebAppPlatform();
         const { username, password, customHeaders } = getOPDSCatalogAuth(getCatalogAuth(), url);
-        const res = await fetchWithAuth(
+        const res = await fetchOPDS(
           url,
           username,
           password,
-          useProxy,
+          false,
           {},
           customHeaders,
           allowsSelfSignedCertAt(certOwnerRef.current, url),
@@ -608,13 +593,12 @@ export default function BrowserPage() {
   const fetchPublicationDocument = useCallback(
     async (url: string): Promise<OPDSPublication | null> => {
       try {
-        const useProxy = isWebAppPlatform();
         const { username, password, customHeaders } = getOPDSCatalogAuth(getCatalogAuth(), url);
-        const res = await fetchWithAuth(
+        const res = await fetchOPDS(
           url,
           username,
           password,
-          useProxy,
+          false,
           {},
           customHeaders,
           allowsSelfSignedCertAt(certOwnerRef.current, url),
@@ -710,19 +694,18 @@ export default function BrowserPage() {
             credentials.catalog,
             url,
           );
-          const useProxy = needsProxy(url);
-          const downloadUrl = useProxy ? getProxiedURL(url, true, customHeaders) : url;
+          const downloadUrl = url;
           const headers: Record<string, string> = {
             'User-Agent': READEST_OPDS_USER_AGENT,
             Accept: '*/*',
-            ...(!useProxy ? customHeaders : {}),
+            ...customHeaders,
           };
           if (username || password) {
             const authHeader = await probeAuth(
               url,
               username,
               password,
-              useProxy,
+              false,
               customHeaders,
               allowsSelfSignedCertAt(certOwner, url),
             );
@@ -793,18 +776,6 @@ export default function BrowserPage() {
                 console.warn('OPDS: failed to apply the feed cover:', coverError);
               }
             }
-            // A BookOrbit entry that offers both formats is one book: importing
-            // the ebook is enough to know what the narration is, so pair them
-            // outright rather than sending the user to the wizard (#6224).
-            // Awaited: "Open & Read" appears when this returns, and a reader
-            // opened before the pairing is saved writes its config back
-            // without it (#8684).
-            if (book && downloadPublication) {
-              const audioHrefs = pickAudioLinks(downloadPublication.links ?? [])
-                .map((link) => resolveURL(link.href ?? '', state.baseURL))
-                .filter(Boolean);
-              await autoPairBookOrbitFromOPDS(book, audioHrefs, appService, settings);
-            }
             if (book && catalogSourceId) {
               try {
                 await upsertOPDSSourceMapping(appService, {
@@ -844,7 +815,6 @@ export default function BrowserPage() {
       catalogSourceId,
       publication,
       getDownloadCredentials,
-      settings.bookorbit,
     ],
   );
 
@@ -904,28 +874,19 @@ export default function BrowserPage() {
           ...track,
           href: resolveURL(track.href, state.baseURL),
         }));
-        // When the catalog being browsed IS the BookOrbit configured for sync,
-        // its audiobook API serves the same book with chapters, byte ranges and
-        // a shared listening position — none of which OPDS can express (#6224).
-        const native = matchBookOrbitAudiobook(
-          resolved.map((track) => track.href),
-          settings.bookorbit ?? { serverUrl: '', password: '' },
-        );
-        const filePath = native
-          ? makeBookOrbitAudioFilePath(native.bookId)
-          : makeOpdsAudioFilePath({ catalogId, title, author, tracks: resolved });
+        const filePath = makeOpdsAudioFilePath({ catalogId, title, author, tracks: resolved });
         const { library, setLibrary } = useLibraryStore.getState();
         // Hashed over the book's identity, not the whole filePath: that string
         // also carries the title and author, so a catalog correcting either one
         // would hash to a new row and strand the listening progress on the old
-        // one. The BookOrbit path is already just `bookorbit://<id>`.
-        const hash = md5(native ? filePath : opdsAudioIdentity(catalogId, resolved));
+        // one.
+        const hash = md5(opdsAudioIdentity(catalogId, resolved));
         const now = Date.now();
         const existing = library.find((b) => b.hash === hash);
         if (!existing) {
           const stub: Book = {
             hash,
-            format: native ? 'BOOKORBIT' : 'OPDSAUDIO',
+            format: 'OPDSAUDIO',
             filePath,
             title,
             author,
@@ -965,16 +926,7 @@ export default function BrowserPage() {
         });
       }
     },
-    [
-      state.baseURL,
-      catalogId,
-      appService,
-      libraryLoaded,
-      router,
-      publicationCoverHref,
-      settings.bookorbit,
-      _,
-    ],
+    [state.baseURL, catalogId, appService, libraryLoaded, router, publicationCoverHref, _],
   );
 
   const handleGenerateCachedImageUrl = useCallback(
@@ -987,7 +939,7 @@ export default function BrowserPage() {
         Object.keys(customHeaders).length === 0 &&
         !needsNativeImageFetch(url)
       ) {
-        return needsImageProxy(url) ? getProxiedURL(url, true) : url;
+        return url;
       }
 
       const cachedKey = getOPDSImageCacheFilename(url, cacheVersion);
@@ -996,17 +948,16 @@ export default function BrowserPage() {
       if (await appService.exists(cachedPath, 'None')) {
         return await appService.getImageURL(cachedPath);
       } else {
-        const useProxy = needsProxy(url);
-        const downloadUrl = useProxy ? getProxiedURL(url, true, customHeaders) : url;
+        const downloadUrl = url;
         const headers: Record<string, string> = {
-          ...(!useProxy ? customHeaders : {}),
+          ...customHeaders,
         };
         if (username || password) {
           const authHeader = await probeAuth(
             url,
             username,
             password,
-            useProxy,
+            false,
             customHeaders,
             allowsSelfSignedCertAt(certOwnerRef.current, url),
           );

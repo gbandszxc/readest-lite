@@ -7,7 +7,7 @@
 // ABSTrack shape AudiobookTimeline already understands, using durations probed
 // from the files themselves.
 //
-// Everything here is deliberately server-agnostic. The BookOrbit case that
+// Everything here is deliberately server-agnostic.
 // prompted the issue (#6224) is just the worst-behaved example: it types audio
 // as application/octet-stream and names the format only in the link title, so
 // detection lives in `formats.ts` and is shared with the download path.
@@ -37,7 +37,7 @@ export interface OpdsAudiobookData {
  * The audio acquisition links of an entry, in feed order.
  *
  * Feed order is the only ordering signal OPDS gives us. Servers that split an
- * audiobook into per-chapter files list them in order (BookOrbit sorts by
+ * audiobook into per-chapter files list them in order (usually sorted by
  * filename), so it is a better guess than sorting by a title we cannot parse
  * reliably across languages.
  */

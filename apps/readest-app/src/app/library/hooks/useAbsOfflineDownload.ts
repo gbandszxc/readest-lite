@@ -3,9 +3,7 @@ import { transferManager } from '@/services/transferManager';
 import type { Book } from '@/types/book';
 
 /**
- * "Download for Offline" on an Audiobookshelf book (#6256). Premium gating was
- * removed with the account/plan system: offline downloads are available to
- * every user.
+ * "Download for Offline" on an Audiobookshelf book (#6256).
  */
 export const useAbsOfflineDownload = () => {
   const handleBooksOfflineDownload = useCallback((books: Book[]) => {
@@ -19,6 +17,5 @@ export const useAbsOfflineDownload = () => {
   return {
     handleBookOfflineDownload,
     handleBooksOfflineDownload,
-    offlinePremiumLabel: undefined as string | undefined,
   };
 };

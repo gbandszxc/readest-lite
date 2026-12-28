@@ -1,12 +1,7 @@
 import * as CFI from 'foliate-js/epubcfi.js';
 import { emit, listen } from '@tauri-apps/api/event';
 import { create } from 'zustand';
-import {
-  getAITranslator,
-  isAIAvailable,
-  isAICallsUsedUp,
-  READEST_CLOUD_AI,
-} from '@/services/dictionaries/providers/contextProvider';
+import { getAITranslator, isAIAvailable } from '@/services/dictionaries/providers/contextProvider';
 import { BUILTIN_PROVIDER_IDS } from '@/services/dictionaries/types';
 import environmentConfig, { isTauriAppPlatform } from '@/services/environment';
 import { prepareOnDevice } from '@/services/translators/custom/onDevice';
@@ -54,10 +49,9 @@ const IN_FLIGHT = 4;
 /** Names already in the X-Ray to send with it, the latest ones. */
 const KNOWN_NAMES = 200;
 
-/** Continue from the selected translator, wrapping once. Cloud never participates. */
+/** Continue from the selected translator, wrapping once. */
 const fallbacksFor = (id: string) => {
-  if (id === READEST_CLOUD_AI || !useCustomDictionaryStore.getState().settings.xrayFallback)
-    return [];
+  if (!useCustomDictionaryStore.getState().settings.xrayFallback) return [];
   const ids = getLLMTranslators().map((t) => t.id);
   const index = ids.indexOf(id);
   return index < 0 ? [] : [...ids.slice(index + 1), ...ids.slice(0, index)];
@@ -434,7 +428,6 @@ export const updateXRay = async (
     useXRayStore.setState(({ updates }) => ({ updates: { ...updates, [bookHash]: update } }));
   let error: string | undefined;
   let behind: XRayBehind | undefined;
-  let asked: CustomTranslator | undefined;
   let unlock: (() => void) | undefined;
   let saves = 0;
   // Batches are saved in reading order, one after another.
@@ -442,8 +435,7 @@ export const updateXRay = async (
   try {
     // Asked once the update is registered: Clear can stop it while a session refreshes.
     const translator = await getAITranslator('xray');
-    if (!translator) throw new Error(_('Sign in to use it.'));
-    asked = translator;
+    if (!translator) throw new Error(_('Set up an AI service in Settings to use X-Ray.'));
     signal.throwIfAborted();
     // After a sync of the book begun before, such as on opening it.
     unlock = await lock(bookHash);
@@ -631,11 +623,7 @@ export const updateXRay = async (
     if (saves) await checkpointXRay(appService);
   } catch (err) {
     if (signal.reason !== STOPPED) {
-      error = isAICallsUsedUp(asked, err)
-        ? _("You have used this week's AI credits.")
-        : err instanceof Error
-          ? err.message
-          : String(err);
+      error = err instanceof Error ? err.message : String(err);
     }
   } finally {
     // What was asked before a failure, such as a section that won't load, is

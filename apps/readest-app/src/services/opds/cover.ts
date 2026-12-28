@@ -4,7 +4,7 @@ import type { AppService } from '@/types/system';
 import type { OPDSGenericLink } from '@/types/opds';
 import { REL } from '@/types/opds';
 import { downloadFile } from '@/utils/download';
-import { getProxiedURL, needsProxy, probeAuth } from '@/app/opds/utils/opdsReq';
+import { probeAuth } from '@/app/opds/utils/opdsReq';
 import { READEST_OPDS_USER_AGENT } from '@/services/constants';
 import { getCoverFilename } from '@/utils/book';
 import { uniqueId } from '@/utils/misc';
@@ -85,19 +85,18 @@ export const applyOPDSCover = async ({
   allowSelfSignedCert = false,
   signal,
 }: ApplyOPDSCoverParams): Promise<boolean> => {
-  const useProxy = needsProxy(coverUrl);
-  const downloadUrl = useProxy ? getProxiedURL(coverUrl, true, customHeaders) : coverUrl;
+  const downloadUrl = coverUrl;
   const headers: Record<string, string> = {
     'User-Agent': READEST_OPDS_USER_AGENT,
     Accept: 'image/*',
-    ...(!useProxy ? customHeaders : {}),
+    ...customHeaders,
   };
   if (username || password) {
     const authHeader = await probeAuth(
       coverUrl,
       username,
       password,
-      useProxy,
+      false,
       customHeaders,
       allowSelfSignedCert,
       signal,

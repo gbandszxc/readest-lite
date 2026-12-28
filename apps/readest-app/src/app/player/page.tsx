@@ -13,9 +13,7 @@ import {
   OpdsAudioWebAuthError,
   openOpdsAudiobookSession,
 } from '@/services/opds/openOpdsAudiobook';
-import { openBookOrbitAudiobookSession } from '@/services/bookorbit/openBookOrbitAudiobook';
 import { openM4bAudiobookSession } from '@/services/audiobook/openM4bAudiobook';
-import { BookOrbitAuthError } from '@/services/bookorbit/client';
 import { ttsSessionManager } from '@/services/tts/TTSSessionManager';
 import { useEnv } from '@/context/EnvContext';
 import { useAppShellVisible } from '@/context/AppShellContext';
@@ -222,27 +220,6 @@ const PlayerRoute = () => {
           }
           // An OPDS audiobook has no ABS server behind it; its tracks come
           // straight from the catalog's acquisition links (#6224).
-          // BookOrbit's own audiobook API carries chapters, byte ranges and a
-          // shared listening position; OPDS can express none of that (#6224).
-          if (resolvedBook.format === 'BOOKORBIT') {
-            try {
-              return {
-                result: await openBookOrbitAudiobookSession({
-                  appService: activeAppService,
-                  book: resolvedBook,
-                  isCurrent,
-                }),
-              };
-            } catch (error) {
-              // A refused API key or password would otherwise leave the
-              // spinner up with nothing said.
-              if (error instanceof BookOrbitAuthError) {
-                showError(_('Could not sign in to BookOrbit for audiobooks'));
-                return { result: null };
-              }
-              throw error;
-            }
-          }
           if (resolvedBook.format === 'OPDSAUDIO') {
             try {
               return {
