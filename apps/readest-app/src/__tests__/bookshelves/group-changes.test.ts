@@ -475,7 +475,10 @@ describe('saving group membership and shelf order together', () => {
     expect(groupJournalKeys()).toEqual([]);
   });
 
-  it('recovers an anonymous pending move after signing in without waiting for sync', async () => {
+  it('recovers a pending move under the local device identity after a legacy account appears', async () => {
+    useSettingsStore.setState({
+      settings: { ...DEFAULT_SYSTEM_SETTINGS, replicaDeviceId: 'device-1' } as SystemSettings,
+    });
     let interrupted: ReturnType<typeof snapshot> | undefined;
     save.mockImplementationOnce(async () => {
       interrupted = snapshot();

@@ -1,11 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { publishReplicaUpsert, publishReplicaDelete } = vi.hoisted(() => ({
-  publishReplicaUpsert: vi.fn(),
-  publishReplicaDelete: vi.fn(),
-}));
-
 import { getEnabledCustomTTSServices, useCustomTTSStore } from '@/store/customTTSStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import type { CustomTTSService } from '@/types/customTTS';
@@ -37,19 +32,13 @@ describe('customTTSStore', () => {
     } as unknown as ReturnType<typeof useSettingsStore.getState>);
   });
 
-  it('adds, updates and removes services, publishing each change', () => {
+  it('adds, updates and removes services', () => {
     const store = useCustomTTSStore.getState();
     const added = store.addService(input);
-    expect(publishReplicaUpsert).toHaveBeenCalledWith(
-      'custom_tts',
-      added,
-      added.id,
-      added.reincarnation,
-    );
+    expect(useCustomTTSStore.getState().services).toEqual([added]);
     store.updateService(added.id, { model: 'gpt-4o-mini-tts' });
     expect(useCustomTTSStore.getState().services[0]!.model).toBe('gpt-4o-mini-tts');
     store.removeService(added.id);
-    expect(publishReplicaDelete).toHaveBeenCalledWith('custom_tts', added.id);
     expect(useCustomTTSStore.getState().services[0]!.deletedAt).toBeDefined();
   });
 

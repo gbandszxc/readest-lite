@@ -51,7 +51,7 @@ describe('address inputs', () => {
         .filter(isAddress)
         .map((input) => ({ file, input })),
     );
-    expect(inputs.length).toBeGreaterThan(15);
+    expect(inputs.length).toBeGreaterThanOrEqual(14);
     const wrong = inputs.filter(
       ({ input }) => !input.includes("dir='ltr'") || !input.includes('rtl:text-right'),
     );

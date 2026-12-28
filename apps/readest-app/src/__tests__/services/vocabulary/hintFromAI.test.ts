@@ -27,11 +27,19 @@ describe('a vocabulary hint from AI', () => {
     useCustomTranslatorStore.setState({ translators: [llm('a'), llm('b')], loaded: true });
   });
 
-  it.each(['a', 'b', 'readest-cloud'])("asks the Context Dictionary's service (%s)", async (id) => {
+  it.each(['a', 'b'])("asks the Context Dictionary's service (%s)", async (id) => {
     useCustomDictionaryStore.getState().setContextTranslatorId(id);
     expect(await canAskAIForHint()).toBe(true);
     const hint = await hintFromAI('bank', undefined, 'en', 'en', new AbortController().signal);
     expect(hint).toBe('edge of a river');
     expect(mocks.lookupInContext.mock.calls.map(([service]) => service.id)).toEqual([id]);
+  });
+
+  it('falls back to the first own service when the saved choice is gone', async () => {
+    useCustomDictionaryStore.getState().setContextTranslatorId('readest-cloud');
+    expect(await canAskAIForHint()).toBe(true);
+    const hint = await hintFromAI('bank', undefined, 'en', 'en', new AbortController().signal);
+    expect(hint).toBe('edge of a river');
+    expect(mocks.lookupInContext.mock.calls.map(([service]) => service.id)).toEqual(['a']);
   });
 });

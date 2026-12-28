@@ -98,18 +98,25 @@ describe('canStreamOpdsAudio', () => {
 describe('opdsAudioBlocker', () => {
   it('blocks an authenticated catalog on web, where no route remains', () => {
     h.isWeb = true;
+    h.isTauri = false;
     expect(opdsAudioBlocker(CATALOG, authed)).toBe('web-auth');
     expect(opdsAudioBlocker(CATALOG, headered)).toBe('web-auth');
   });
 
   it('allows an open catalog on web -- the element fetches it directly', () => {
     h.isWeb = true;
+    h.isTauri = false;
     expect(opdsAudioBlocker(CATALOG, open)).toBeNull();
   });
 
   it('allows an authenticated catalog on native, which can fetch with headers', () => {
     h.isWeb = false;
-    expect(opdsAudioBlocker(CATALOG, authed)).toBeNull();
+    h.isTauri = true;
+    try {
+      expect(opdsAudioBlocker(CATALOG, authed)).toBeNull();
+    } finally {
+      h.isTauri = false;
+    }
   });
 });
 

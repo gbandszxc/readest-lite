@@ -26,6 +26,7 @@ vi.mock('@/services/audiobookshelf/createClient', () => ({
   }),
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ rename: renameMock }));
+vi.mock('@/utils/download', () => ({ downloadFile: downloadFileMock }));
 
 const server: ABSServer = {
   id: 'srv1',

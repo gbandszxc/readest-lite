@@ -804,11 +804,11 @@ describe('custom DeepL translator', () => {
     updatedAt: 1,
   };
 
-  const ok = (text: string) => ({
+  const ok = (...texts: string[]) => ({
     ok: true,
     status: 200,
     headers: new Headers(),
-    json: async () => ({ translations: [{ text }] }),
+    json: async () => ({ translations: texts.map((text) => ({ text })) }),
   });
 
   beforeEach(() => {
@@ -824,7 +824,7 @@ describe('custom DeepL translator', () => {
   const sentBody = () => JSON.parse(String(h.aiFetch.mock.calls[0]![1].body));
 
   it('posts to the DeepL API with the configured key', async () => {
-    h.aiFetch.mockResolvedValue(ok('Bonjour'));
+    h.aiFetch.mockResolvedValue(ok('Bonjour', 'Monde'));
 
     const { createDeepLTranslator } = await import('@/services/translators/custom/deepl');
     const provider = createDeepLTranslator(config);
@@ -832,7 +832,7 @@ describe('custom DeepL translator', () => {
 
     expect(provider.name).toBe('custom:dl');
     expect(provider.label).toBe('My DeepL');
-    expect(result).toEqual(['Bonjour', '', 'Bonjour']);
+    expect(result).toEqual(['Bonjour', '', 'Monde']);
     expect(String(h.aiFetch.mock.calls[0]![0])).toBe('https://api-free.deepl.com/v2/translate');
     const init = h.aiFetch.mock.calls[0]![1] as RequestInit;
     expect((init.headers as Record<string, string>)['Authorization']).toBe('DeepL-Auth-Key k:fx');

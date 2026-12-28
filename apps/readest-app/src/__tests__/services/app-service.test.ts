@@ -121,10 +121,14 @@ vi.mock('@/services/dictionaries/plugins/controlService', () => ({
   getDictionaryPluginControlStore: vi.fn(),
 }));
 
-vi.mock('@/utils/book', () => ({
-  getLibraryFilename: vi.fn().mockReturnValue('library.json'),
-  getLibraryBackupFilename: vi.fn().mockReturnValue('library_backup.json'),
-}));
+vi.mock('@/utils/book', async (importOriginal) => {
+  const original = await importOriginal<Record<string, unknown>>();
+  return {
+    ...original,
+    getLibraryFilename: vi.fn().mockReturnValue('library.json'),
+    getLibraryBackupFilename: vi.fn().mockReturnValue('library_backup.json'),
+  };
+});
 
 vi.mock('@/utils/misc', async (importOriginal) => {
   const original = await importOriginal<Record<string, unknown>>();

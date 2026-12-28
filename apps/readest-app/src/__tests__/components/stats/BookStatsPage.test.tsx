@@ -9,7 +9,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { BookStats, PageStatEvent } from '@/types/statistics';
+import type { BookStats, PageStatEvent, StatBook } from '@/types/statistics';
 import { eventDispatcher } from '@/utils/event';
 import ReadingStatsDialog, {
   setReadingStatsDialogVisible,
@@ -22,12 +22,6 @@ import BookStatsSection from '@/components/stats/BookStatsSection';
 
 const env = vi.hoisted(() => ({ appService: {}, envConfig: {} }));
 const db = vi.hoisted(() => ({ open: vi.fn() }));
-const sync = vi.hoisted(() => ({
-  user: null as object | null,
-  pullStats: vi.fn(),
-  deleteBookStats: vi.fn(),
-  mergeBookStats: vi.fn(),
-}));
 // The books with statistics on this device, and a read that fails.
 const store = vi.hoisted(() => ({
   left: [] as unknown[],
@@ -81,10 +75,29 @@ const fakeDb = () => {
   store.failTotals = false;
   store.failList = false;
   const books = () => store.left as BookStats[];
-  sync.deleteBookStats.mockImplementation(async (_db, _client, gone: { bookMd5: string }[]) => {
-    store.left = books().filter((b) => !gone.some((d) => d.bookMd5 === b.md5));
+  const deleteBook = vi.fn(async (md5: string) => {
+    store.left = books().filter((b) => b.md5 !== md5);
   });
-  db.open.mockResolvedValue({
+  const mergeBook = vi.fn(async (source: string, target: StatBook) => {
+    const from = books().find((b) => b.md5 === source);
+    if (!from) return;
+    const into = books().find((b) => b.md5 === target.bookMd5);
+    const kept: BookStats = {
+      ...(into ?? {
+        md5: target.bookMd5,
+        title: target.title,
+        authors: target.authors,
+        seconds: 0,
+        pages: 0,
+        lastRead: from.lastRead,
+      }),
+      seconds: (into?.seconds ?? 0) + from.seconds,
+    };
+    store.left = [kept, ...books().filter((b) => b !== from && b !== into)];
+  });
+  const fake = {
+    deleteBook,
+    mergeBook,
     getQuarterHourDurations: async () => [],
     getBookQuarterHourDurations: async () => [],
     getReadingSpeedSamples: async () => [],
@@ -103,14 +116,12 @@ const fakeDb = () => {
       if (store.failEvents) throw new Error('disk I/O error');
       return books().some((b) => b.md5 === md5) && md5 === 'dune' ? DUNE_EVENTS : [];
     },
-  });
+  };
+  db.open.mockResolvedValue(fake);
+  return fake;
 };
 
 beforeEach(() => {
-  sync.user = null;
-  sync.pullStats.mockReset().mockResolvedValue(undefined);
-  sync.deleteBookStats.mockReset();
-  sync.mergeBookStats.mockReset();
   fakeDb();
 });
 afterEach(() => cleanup());
@@ -170,8 +181,9 @@ describe('A book’s statistics page', () => {
   });
 
   it('shows a merge on the page even when the dialog’s totals can’t be read again', async () => {
+    const fake = fakeDb();
     await openDunePage();
-    sync.mergeBookStats.mockImplementation(async () => {
+    fake.mergeBook.mockImplementation(async () => {
       store.left = [{ ...DUNE, seconds: 420 }];
       store.failTotals = true;
     });
@@ -185,8 +197,9 @@ describe('A book’s statistics page', () => {
   });
 
   it('says so when nothing can be read after a merge', async () => {
+    const fake = fakeDb();
     await openDunePage();
-    sync.mergeBookStats.mockImplementation(async () => {
+    fake.mergeBook.mockImplementation(async () => {
       store.left = [{ ...DUNE, seconds: 420 }];
       store.failEvents = true;
       store.failTotals = true;
@@ -224,6 +237,7 @@ describe('A book’s statistics page', () => {
   });
 
   it('deletes the book’s statistics and goes back to the list', async () => {
+    const fake = fakeDb();
     await openDunePage();
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete Statistics' }));
@@ -237,9 +251,8 @@ describe('A book’s statistics page', () => {
     const heading = document.activeElement as HTMLElement;
     expect(heading.hasAttribute('data-subpage-heading')).toBe(true);
     expect(heading.textContent).toContain('Statistics by Book');
-    expect(sync.deleteBookStats.mock.calls[0]![2]).toEqual([
-      { bookMd5: 'dune', title: 'Dune', authors: 'Frank Herbert' },
-    ]);
+    expect(fake.deleteBook).toHaveBeenCalledTimes(1);
+    expect(fake.deleteBook).toHaveBeenCalledWith('dune');
   });
 
   it('lists each book as a row that opens its page, with no menu of its own', async () => {

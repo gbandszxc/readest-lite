@@ -12,9 +12,6 @@ const mocks = vi.hoisted(() => ({
     recordEvents: vi.fn(),
   },
   open: vi.fn(),
-  pushStats: vi.fn(),
-  syncEnabled: false,
-  accessToken: null as string | null,
 }));
 
 vi.mock('@/services/environment', () => ({
@@ -131,12 +128,9 @@ describe('TtsStatsRecorder', () => {
     vi.clearAllMocks();
     mocks.open.mockResolvedValue(mocks.db);
     mocks.db.recordEvents.mockResolvedValue(undefined);
-    mocks.pushStats.mockResolvedValue(undefined);
     mocks.book = { hash: 'md5-1', title: 'Book', author: 'Author' };
     mocks.config = { progress: [1, 200], updatedAt: 0 } as BookConfig;
     mocks.progress = null;
-    mocks.syncEnabled = false;
-    mocks.accessToken = null;
   });
 
   afterEach(() => {
@@ -277,32 +271,6 @@ describe('TtsStatsRecorder', () => {
 
     expect(mocks.db.recordEvents).not.toHaveBeenCalled();
     warn.mockRestore();
-  });
-
-  it('pushes stats on stop when stats sync is enabled and the user is signed in', async () => {
-    setViewPage(9, 200);
-    mocks.syncEnabled = true;
-    mocks.accessToken = 'token';
-    const recorder = new TtsStatsRecorder(makeSession({ isViewAttached: true }));
-
-    recorder.onPlaybackState('playing');
-    await vi.advanceTimersByTimeAsync(60_000);
-    await recorder.stop();
-
-    expect(mocks.pushStats).toHaveBeenCalled();
-  });
-
-  it('does not push stats when the user is signed out', async () => {
-    setViewPage(9, 200);
-    mocks.syncEnabled = true;
-    mocks.accessToken = null;
-    const recorder = new TtsStatsRecorder(makeSession({ isViewAttached: true }));
-
-    recorder.onPlaybackState('playing');
-    await vi.advanceTimersByTimeAsync(60_000);
-    await recorder.stop();
-
-    expect(mocks.pushStats).not.toHaveBeenCalled();
   });
 
   describe('reading speed', () => {

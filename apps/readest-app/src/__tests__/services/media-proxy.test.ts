@@ -9,9 +9,6 @@ const mocks = vi.hoisted(() => ({
   isLinuxApp: false,
   servers: [] as Array<{ url: string; deletedAt?: number; allowSelfSignedCert?: boolean }>,
   settingsServers: [] as Array<{ url: string; deletedAt?: number; allowSelfSignedCert?: boolean }>,
-  bookorbit: undefined as
-    | { serverUrl: string; password?: string; apiKey?: string; allowSelfSignedCert?: boolean }
-    | undefined,
 }));
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }));
@@ -33,7 +30,7 @@ vi.mock('@/store/absServerStore', () => ({
 vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: {
     getState: () => ({
-      settings: { absServers: mocks.settingsServers, bookorbit: mocks.bookorbit },
+      settings: { absServers: mocks.settingsServers },
     }),
   },
 }));
@@ -53,7 +50,6 @@ describe('getMediaProxyBase (#6216)', () => {
     mocks.isIOSApp = false;
     mocks.servers = [];
     mocks.settingsServers = [];
-    mocks.bookorbit = undefined;
   });
 
   afterEach(() => {
@@ -155,24 +151,6 @@ describe('getMediaProxyBase (#6216)', () => {
     });
   });
 
-  it('keeps a BookOrbit origin verified when an Audiobookshelf server shares it', async () => {
-    mocks.servers = [{ url: 'https://home.example/abs', allowSelfSignedCert: true }];
-    mocks.bookorbit = {
-      serverUrl: 'https://home.example',
-      password: 'pw',
-      allowSelfSignedCert: false,
-    };
-    mocks.invoke.mockResolvedValue('http://127.0.0.1:41234/s3cret');
-    const { getMediaProxyBase: fresh } = await import('@/services/audiobook/mediaProxy');
-
-    // BookOrbit registering its own grant...
-    await fresh({ origin: 'https://home.example', authorization: 'Bearer t' });
-    expect(mocks.invoke.mock.calls[0]![1]).toMatchObject({ selfSigned: [] });
-    // ...and a later Audiobookshelf-only call must not flip it back.
-    await fresh();
-    expect(mocks.invoke.mock.calls[1]![1]).toMatchObject({ selfSigned: [] });
-  });
-
   // Keyed by origin like the bearer. An empty set still goes, so headers the
   // user removed stop being sent; a call without any keeps the registered set.
   it("passes a grant's headers keyed by its origin, an empty set included", async () => {
@@ -192,23 +170,6 @@ describe('getMediaProxyBase (#6216)', () => {
       { 'https://home.example': {} },
       undefined,
     ]);
-  });
-
-  // Signed in with an API key and no password (#7508), BookOrbit is just as
-  // configured, so its certificate choice must still hold.
-  it('keeps a BookOrbit origin verified when it signs in with an API key', async () => {
-    mocks.servers = [{ url: 'https://home.example/abs', allowSelfSignedCert: true }];
-    mocks.bookorbit = {
-      serverUrl: 'https://home.example',
-      password: '',
-      apiKey: 'bok_key',
-      allowSelfSignedCert: false,
-    };
-    mocks.invoke.mockResolvedValue('http://127.0.0.1:41234/s3cret');
-    const { getMediaProxyBase: fresh } = await import('@/services/audiobook/mediaProxy');
-
-    await fresh();
-    expect(mocks.invoke.mock.calls[0]![1]).toMatchObject({ selfSigned: [] });
   });
 
   it("lets a server's live store copy turn the option on over a stale persisted copy", async () => {
@@ -283,7 +244,6 @@ describe('iOS self-signed streams (#8998)', () => {
     mocks.isIOSApp = true;
     mocks.servers = [];
     mocks.settingsServers = [];
-    mocks.bookorbit = undefined;
   });
 
   it('lets the native player accept a self-signed certificate from an https IP server allowed one', async () => {
@@ -336,17 +296,11 @@ describe('iOS self-signed streams (#8998)', () => {
     expect(paths).not.toContain('https://192.168.2.7/');
   });
 
-  it('keeps an IP origin verified when BookOrbit or another server on it verifies', async () => {
+  it('keeps an IP origin verified when another server on it verifies', async () => {
     mocks.servers = [
       { url: 'https://192.168.2.3/abs-a' },
       { url: 'https://192.168.2.3/abs-b', allowSelfSignedCert: false },
-      { url: 'https://192.168.2.9:8443' },
     ];
-    mocks.bookorbit = {
-      serverUrl: 'https://192.168.2.9:8443',
-      password: 'pw',
-      allowSelfSignedCert: false,
-    };
     const { getMediaProxyBase: fresh } = await import('@/services/audiobook/mediaProxy');
 
     await fresh();

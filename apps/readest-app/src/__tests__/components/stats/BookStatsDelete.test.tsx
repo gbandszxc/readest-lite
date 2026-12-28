@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   act,
   cleanup,
@@ -21,11 +21,6 @@ import BookStatsSection from '@/components/stats/BookStatsSection';
 
 const env = vi.hoisted(() => ({ appService: {}, envConfig: {} }));
 const db = vi.hoisted(() => ({ open: vi.fn() }));
-const sync = vi.hoisted(() => ({
-  user: null as object | null,
-  pullStats: vi.fn(),
-  deleteBookStats: vi.fn(),
-}));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => env }));
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string, p?: Record<string, unknown>) =>
@@ -49,13 +44,14 @@ const entry = (md5: string, title: string, seconds: number): BookStats => ({
   lastRead: 1_780_000_000,
 });
 
-// A fake StatisticsDb whose books disappear once deleteBookStats ran for them.
+// A fake StatisticsDb whose books disappear once deleteBook ran for them.
 const fakeDb = (books: BookStats[]) => {
   let left = books;
-  sync.deleteBookStats.mockImplementation(async (_db, _client, gone: { bookMd5: string }[]) => {
-    left = left.filter((b) => !gone.some((g) => g.bookMd5 === b.md5));
+  const deleteBook = vi.fn(async (md5: string) => {
+    left = left.filter((b) => b.md5 !== md5);
   });
   const fake = {
+    deleteBook,
     getQuarterHourDurations: async () => [],
     getBookQuarterHourDurations: async () => [],
     getReadingSpeedSamples: async () => [],
@@ -74,11 +70,6 @@ const fakeDb = (books: BookStats[]) => {
   return fake;
 };
 
-beforeEach(() => {
-  sync.user = null;
-  sync.pullStats.mockReset().mockResolvedValue(undefined);
-  sync.deleteBookStats.mockReset();
-});
 afterEach(() => cleanup());
 
 const openBooksPage = async () => {
@@ -94,7 +85,7 @@ const deleteFromPage = async (row: number) => {
 };
 
 describe('Statistics by Book', () => {
-  it('lists every book with its reading time and deletes one on this device when signed out', async () => {
+  it('lists every book with its reading time and deletes one on this device', async () => {
     const fake = fakeDb([entry('a', 'Dune', 12_000), entry('b', 'Dune (old copy)', 600)]);
     await openBooksPage();
     expect(await screen.findByText('Dune')).toBeTruthy();
@@ -106,9 +97,8 @@ describe('Statistics by Book', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Delete' }));
 
     await waitFor(() => expect(screen.queryByText('Dune (old copy)')).toBeNull());
-    expect(sync.deleteBookStats).toHaveBeenCalledWith(fake, null, [
-      { bookMd5: 'b', title: 'Dune (old copy)', authors: 'Author' },
-    ]);
+    expect(fake.deleteBook).toHaveBeenCalledTimes(1);
+    expect(fake.deleteBook).toHaveBeenCalledWith('b');
     // back on the list, read again
     expect(await screen.findByText('Dune')).toBeTruthy();
     // the totals on the main page are read again
@@ -137,11 +127,7 @@ describe('Statistics by Book', () => {
     fireEvent.click(within(alert).getByRole('button', { name: 'Delete' }));
 
     await waitFor(() => expect(screen.queryByText('Dune (copy 1)')).toBeNull());
-    expect(sync.deleteBookStats).toHaveBeenCalledTimes(1);
-    expect(sync.deleteBookStats).toHaveBeenCalledWith(fake, null, [
-      { bookMd5: 'b', title: 'Dune (copy 1)', authors: 'Author' },
-      { bookMd5: 'c', title: 'Dune (copy 2)', authors: 'Author' },
-    ]);
+    expect(fake.deleteBook.mock.calls).toEqual([['b'], ['c']]);
     expect(screen.queryByText('Dune (copy 2)')).toBeNull();
     // back to the list, out of selection
     expect(screen.queryByRole('checkbox')).toBeNull();
@@ -149,7 +135,7 @@ describe('Statistics by Book', () => {
   });
 
   it('selects every book at once and leaves selection with Cancel', async () => {
-    fakeDb([entry('a', 'Dune', 600), entry('b', 'Emma', 60)]);
+    const fake = fakeDb([entry('a', 'Dune', 600), entry('b', 'Emma', 60)]);
     await openBooksPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Select' }));
     fireEvent.click(screen.getByRole('button', { name: 'Select All' }));
@@ -161,12 +147,12 @@ describe('Statistics by Book', () => {
     expect(screen.getByText('0 selected')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(sync.deleteBookStats).not.toHaveBeenCalled();
+    expect(fake.deleteBook).not.toHaveBeenCalled();
   });
 
   it('keeps the book and says so when the deletion fails', async () => {
-    fakeDb([entry('a', 'Dune', 600)]);
-    sync.deleteBookStats.mockRejectedValue(new Error('offline'));
+    const fake = fakeDb([entry('a', 'Dune', 600)]);
+    fake.deleteBook.mockRejectedValue(new Error('offline'));
     const toast = vi.spyOn(eventDispatcher, 'dispatch');
     vi.spyOn(console, 'error').mockImplementation(() => {});
     await openBooksPage();

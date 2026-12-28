@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  allowed: true,
   own: [] as { id: string; type: string }[],
   xray: undefined as { id: string } | undefined,
   chosen: undefined as string | undefined,
@@ -21,7 +20,6 @@ import { getSpeakerAI } from '@/services/tts/speakerAI';
 
 describe('the AI service asked who speaks', () => {
   beforeEach(() => {
-    state.allowed = true;
     state.own = [
       { id: 'phone', type: 'apple-intelligence' },
       { id: 'one', type: 'openai-compatible' },
@@ -45,16 +43,13 @@ describe('the AI service asked who speaks', () => {
     expect(getSpeakerAI()?.id).toBe('two');
   });
 
-  test.each(['readest-cloud', 'phone'])('is the first own one when X-Ray uses %s', (id) => {
+  test.each(['gone', 'phone'])('is the first own one when X-Ray uses %s', (id) => {
     state.xray = { id };
     expect(getSpeakerAI()?.id).toBe('one');
   });
 
-  test('is none without an own one, or without the plan for it', () => {
+  test('is none when only an on-device model is available', () => {
     state.own = [{ id: 'phone', type: 'apple-intelligence' }];
-    expect(getSpeakerAI()).toBeUndefined();
-    state.own = [{ id: 'one', type: 'openai-compatible' }];
-    state.allowed = false;
     expect(getSpeakerAI()).toBeUndefined();
   });
 });

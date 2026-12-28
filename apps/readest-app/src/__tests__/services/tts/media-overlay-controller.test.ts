@@ -1772,7 +1772,7 @@ describe('audio-stripped SMIL with server-streamed and local paired audiobooks (
     expect(attached?.textHighlight).toBeUndefined();
     expect(attached?.streaming).toBe(true);
     expect(typeof attached?.resolveTracks).toBe('function');
-    expect(typeof attached?.loadTrack).toBe('function');
+    expect(typeof attached?.loadBlob).toBe('function');
 
     const pars = setSection.mock.calls.at(-1)![0]!.pars;
     expect(pars.map((p) => [p.audioHref, p.clipBegin, p.clipEnd])).toEqual([

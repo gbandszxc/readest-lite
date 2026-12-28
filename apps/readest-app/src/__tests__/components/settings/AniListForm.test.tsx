@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import type { SystemSettings } from '@/types/settings';
 
 const h = vi.hoisted(() => ({
-  available: vi.fn(async () => {}),
   signIn: vi.fn(),
   getUsername: vi.fn(async () => 'reader'),
 }));
@@ -21,7 +20,6 @@ vi.mock('@/services/environment', async (original) => ({
   isWebAppPlatform: () => false,
 }));
 vi.mock('@/services/anilist/AniListClient', () => ({
-  assertAniListAvailable: h.available,
   AniListClient: class {
     getUsername = h.getUsername;
   },
@@ -65,11 +63,14 @@ test('signs in, keeps earlier links and forgets everything on Disconnect', async
   expect(stored()).toEqual(DEFAULT_ANILIST_SETTINGS);
 });
 
-test('opens no sign-in page while AniList support is turned off', async () => {
-  h.available.mockRejectedValueOnce(new Error('AniList support is turned off for now.'));
+test('reports a sign-in failure and leaves Sign In usable', async () => {
+  h.signIn.mockRejectedValueOnce(new Error('denied'));
   render(<AniListForm onBack={vi.fn()} />);
   await act(async () => void fireEvent.click(screen.getByText('Sign In')));
-  expect(h.signIn).not.toHaveBeenCalled();
-  expect(toast.mock.calls[0]![0].detail.message).toContain('turned off');
+  expect(h.signIn).toHaveBeenCalledTimes(1);
+  expect(toast.mock.calls[0]![0].detail).toEqual({
+    type: 'error',
+    message: 'Unable to sign in to AniList: denied',
+  });
   expect((screen.getByText('Sign In') as HTMLButtonElement).disabled).toBe(false);
 });

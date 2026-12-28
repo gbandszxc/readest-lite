@@ -12,9 +12,8 @@ vi.mock('@tauri-apps/plugin-http', () => ({ fetch: vi.fn() }));
 import { fetchFeedText } from '@/services/rss/feedClient';
 import { guardedFetchText } from '@/services/rss/feedGuardedFetch';
 
-// A feed on the web app's own origin is fetched directly (#8126). Like an OPDS
-// feed there, it stays out of the service worker cache, while a proxied feed
-// keeps the cache headers the proxy sets.
+// Feeds are fetched directly on every platform and stay out of the service
+// worker cache; OPDS no longer proxies them through Readest's servers.
 describe.each([
   ['fetchFeedText', fetchFeedText],
   ['guardedFetchText', guardedFetchText],
@@ -27,19 +26,18 @@ describe.each([
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('asks for a same-origin feed not to be stored, and leaves a proxied one alone', async () => {
+  it('fetches feeds directly and keeps both out of the service worker cache', async () => {
     const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => new Response('<rss/>'));
     vi.stubGlobal('fetch', fetchMock);
 
     await fetchText('https://reader.example.com/feeds/blog.xml');
     await fetchText('https://blog.example.net/feed.xml');
 
-    const [directUrl, directInit] = fetchMock.mock.calls[0]!;
-    expect(directUrl).toBe('https://reader.example.com/feeds/blog.xml');
-    expect(directInit.cache).toBe('no-store');
-    const [proxyUrl, proxyInit] = fetchMock.mock.calls[1]!;
-    expect(new URL(proxyUrl, window.location.href).pathname).toBe('/api/opds/proxy');
-    expect(proxyInit.cache).not.toBe('no-store');
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      'https://reader.example.com/feeds/blog.xml',
+      'https://blog.example.net/feed.xml',
+    ]);
+    for (const [, init] of fetchMock.mock.calls) expect(init.cache).toBe('no-store');
   });
 
   it('gives up on a site that never answers', async () => {

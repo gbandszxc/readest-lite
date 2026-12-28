@@ -155,14 +155,25 @@ describe('probeAuth', () => {
   });
 
   it('negotiates Digest when challenged', async () => {
-    vi.mocked(tauriFetch).mockResolvedValue(
+    const fetchMock = vi.fn().mockResolvedValue(
       makeResponse({
         status: 401,
         wwwAuthenticate: 'Digest realm="opds", nonce="abc123", qop="auth"',
       }) as unknown as Response,
     );
+    vi.stubGlobal('fetch', fetchMock);
     const auth = await probeAuth('https://opds.example.com/feed', 'alice', 's3cret');
     expect(auth).toMatch(/^Digest /);
+    expect(auth).toContain('username="alice"');
+    expect(auth).toContain('realm="opds"');
+    expect(auth).toContain('nonce="abc123"');
+    expect(auth).toContain('uri="/feed"');
+    expect(auth).toContain('qop="auth"');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0]! as [string, RequestInit];
+    expect(url).toBe('https://opds.example.com/feed');
+    expect(init.method).toBe('HEAD');
+    expect(tauriFetch).not.toHaveBeenCalled();
   });
 
   it('lets the caller cut the HEAD probe off, but only while it runs', async () => {

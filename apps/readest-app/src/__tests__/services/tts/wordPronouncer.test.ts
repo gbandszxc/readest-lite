@@ -211,14 +211,15 @@ describe('pronounceWord — platform speech path', () => {
     expect(h.webSpeak).not.toHaveBeenCalled();
   });
 
-  it('retries via the authenticated https proxy on the web when wss fails', async () => {
+  it('does not retry Edge via a proxy on the web when wss fails', async () => {
     h.createAudioData.mockRejectedValue(new Error('wss blocked'));
 
     await pronounceWord('hello', 'en', {}, vi.fn());
     await flush();
 
-    // wss attempt + https proxy retry
-    expect(h.createAudioData).toHaveBeenCalledTimes(2);
+    // Only the direct wss attempt ran before falling back to Web Speech.
+    expect(h.createAudioData).toHaveBeenCalledTimes(1);
+    expect(h.webSpeak).toHaveBeenCalledTimes(1);
   });
 
   it('does not retry via the https proxy on Tauri when wss fails', async () => {
