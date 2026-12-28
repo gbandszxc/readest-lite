@@ -61,7 +61,6 @@ vi.mock('@/services/environment', () => ({
   getInitializedAppService: () => null,
 }));
 vi.mock('@/utils/share', () => ({ canShareText: () => true }));
-vi.mock('@/utils/telemetry', () => ({ optInTelemetry: vi.fn(), optOutTelemetry: vi.fn() }));
 vi.mock('@/components/settings/PageTurnerSettings', () => ({ default: () => null }));
 vi.mock('@/utils/style', () => ({ getStyles: () => '' }));
 vi.mock('@/app/reader/hooks/useCapturedTurn', () => ({ applyPageTurnAttributes: vi.fn() }));
@@ -81,7 +80,6 @@ beforeEach(() => {
       globalViewSettings: { ...defaultViewSettings },
       autoCheckUpdates: false,
       updateChannel: 'nightly',
-      telemetryEnabled: false,
       gamepadEnabled: false,
     } as SystemSettings,
   });
@@ -106,7 +104,6 @@ describe('Behavior update settings reset', () => {
     expect.soft(savedSettings()).toMatchObject({
       autoCheckUpdates: true,
       updateChannel: 'stable',
-      telemetryEnabled: false,
       gamepadEnabled: false,
     });
 

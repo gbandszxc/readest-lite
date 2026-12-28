@@ -5,7 +5,6 @@ import ErrorPage from '@/app/error';
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: null }) }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
 vi.mock('@/utils/error', () => ({ handleGlobalError: vi.fn() }));
-vi.mock('posthog-js', () => ({ default: { captureException: vi.fn() } }));
 await import('@/styles/globals.css');
 afterEach(() => {
   cleanup();

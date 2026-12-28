@@ -4,7 +4,7 @@ import { NextRequest } from 'next/server';
 import Stripe from 'stripe';
 
 // Keep Stripe's stable diagnostic fields without leaking raw backend errors to
-// the client (and onward to client-side error telemetry).
+// the client.
 
 const createMock = vi.fn();
 const customersCreateMock = vi.fn();
