@@ -148,7 +148,7 @@ export function stripRemovedSyncSettings(settings: SystemSettings): boolean {
     'lastSyncedAtNotes',
   ];
   for (const key of legacyKeys) {
-    if (Object.prototype.hasOwnProperty.call(record, key)) {
+    if (Object.hasOwn(record, key)) {
       delete record[key];
       changed = true;
     }
