@@ -2,7 +2,8 @@
 
 ## Readest Lite 0.13.0 发布与更新
 
-- 仅保留 `.github/workflows/release.yml`，从 Actions 手动运行 Release Readest Lite。版本来自 `apps/readest-app/package.json`。修改版本后提交到 main 再触发，每个版本只发布一次。三个构建均成功后才创建对应提交的 `vX.Y.Z` 正式版。
+- 从 Actions 手动运行 Release Readest Lite。版本来自 `apps/readest-app/package.json`。修改版本后提交到 main 再触发。Android 和 Windows 必选，macOS 默认勾选。取消勾选「构建并发布 macOS ARM64 安装包」后不申请 Mac 运行器，只发布 APK、EXE 和对应签名。所有选定平台都成功后才创建 `vX.Y.Z` 正式版。若勾选后 Mac 构建失败，可对同一提交重新手动运行并取消勾选。
+- 后补 Mac 包时，在 Mac 上检出该 Release 的标签，按项目说明初始化子模块、依赖和前端资源。在 `apps/readest-app` 运行 `pnpm tauri build --target aarch64-apple-darwin --bundles dmg`。将生成的 DMG 重命名为 `Readest-Lite-X.Y.Z-macos-arm64.dmg`（替换为实际版本号），用与 CI 相同的更新签名私钥执行 `pnpm tauri signer sign Readest-Lite-X.Y.Z-macos-arm64.dmg`。编辑已有 Release，先上传 `.dmg.sig` 再上传 `.dmg`，无需重新发版。Mac 客户端下次检查时即可发现该包。
 - 安装包统一命名为 `Readest-Lite-X.Y.Z-android-arm64.apk`、`Readest-Lite-X.Y.Z-windows-x86_64.exe`、`Readest-Lite-X.Y.Z-macos-arm64.dmg`。每个安装包附有同名的 `.sig`。Android 沿用现有 APK 签名证书。更新文件签名与 Windows Authenticode、Apple Developer ID 和公证相互独立。
 - 启动检查成功后间隔 24 小时再查，关于窗口可立即检查。客户端读取本仓库 GitHub Releases 的网页与 `expanded_assets`，只匹配高于当前版本的同平台同架构安装包。确认下载后由 Rust 使用内置公钥验签，通过后交给系统安装。旧的 `latest.json`、夜间版和应用内更新日志通道已移除，旧版首次升级需要手动安装。
 - 保留仓库 Secrets 中的 `ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`、`ANDROID_KEY_BASE64`、`TAURI_SIGNING_PRIVATE_KEY` 和 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。应用内验签公钥位于 `apps/readest-app/src-tauri/src/release_update.rs`。更换密钥前需要安排已安装版本的升级路径。
