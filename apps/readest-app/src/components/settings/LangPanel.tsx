@@ -42,6 +42,13 @@ import CustomTranslators from './CustomTranslators';
 import WordLensPanel from './WordLensPanel';
 import ColorInput from './theme/ColorInput';
 import { PiTranslate } from 'react-icons/pi';
+import translatedLanguages from '../../../i18n-langs.json';
+
+const interfaceLanguages = Object.fromEntries(
+  Object.entries(TRANSLATED_LANGS).filter(
+    ([code]) => code === 'en' || translatedLanguages.includes(code),
+  ),
+);
 
 const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }) => {
   const _ = useTranslation();
@@ -141,17 +148,6 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
     onRegisterReset(handleReset);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  const getCurrentUILangOption = () => {
-    const uiLanguage = appUILanguage;
-    return {
-      value: uiLanguage,
-      label:
-        uiLanguage === ''
-          ? _('Auto')
-          : TRANSLATED_LANGS[uiLanguage as keyof typeof TRANSLATED_LANGS],
-    };
-  };
 
   const getLangOptions = (langs: Record<string, string>) => {
     const options = Object.entries(langs).map(([value, label]) => ({ value, label }));
@@ -446,10 +442,10 @@ const LangPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset 
       <BoxedList title={_('Language')} data-setting-id='settings.language.interfaceLanguage'>
         <SettingsRow label={_('Language')}>
           <SettingsSelect
-            value={getCurrentUILangOption().value}
+            value={appUILanguage && !(appUILanguage in interfaceLanguages) ? 'en' : appUILanguage}
             onChange={handleSelectUILang}
             ariaLabel={_('Language')}
-            options={getLangOptions(TRANSLATED_LANGS)}
+            options={getLangOptions(interfaceLanguages)}
           />
         </SettingsRow>
       </BoxedList>

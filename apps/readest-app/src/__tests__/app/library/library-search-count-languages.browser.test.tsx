@@ -24,6 +24,16 @@ vi.mock('@/app/library/components/ImportMenu', () => ({ default: () => null }));
 vi.mock('@/app/library/components/ViewMenu', () => ({ default: () => null }));
 await import('@/styles/globals.css');
 
+const wideLabels: Record<string, Record<string, string>> = {
+  de: {
+    'Search in {{count}} Book(s)..._other': 'Suche in {{count}} Büchern...',
+    '{{count}} book(s)_other': '{{count}} Bücher',
+  },
+  fr: {
+    'Search in {{count}} Book(s)..._other': 'Rechercher dans {{count}} Livres...',
+    '{{count}} book(s)_other': '{{count}} livres',
+  },
+};
 const LANGS = ['en', ...translatedLangs];
 const noop = () => {};
 
@@ -39,7 +49,6 @@ const renderHeader = (searchTarget: LibrarySearchTarget) =>
           searchConfig={DEFAULT_BOOK_SEARCH_CONFIG}
           onPullLibrary={noop}
           onImportBooksFromFiles={noop}
-          onOpenCatalogManager={noop}
           onOpenFeeds={noop}
           onToggleSelectMode={noop}
           onSelectAll={noop}
@@ -79,8 +88,9 @@ describe('library search book count in every language', () => {
   beforeAll(async () => {
     await document.fonts.load('300 14px Inter');
     await Promise.all(
-      LANGS.map(async (lng) => {
-        const translation = await (await fetch(`/locales/${lng}/translation.json`)).json();
+      [...LANGS, ...Object.keys(wideLabels)].map(async (lng) => {
+        const translation =
+          wideLabels[lng] ?? (await (await fetch(`/locales/${lng}/translation.json`)).json());
         const instance = createInstance();
         await instance.init({
           lng,

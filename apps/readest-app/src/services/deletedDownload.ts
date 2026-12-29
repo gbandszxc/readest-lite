@@ -23,9 +23,7 @@ export const discardDeletedDownload = async (
   purgesBefore: number,
 ): Promise<boolean> => {
   const deleted = !current || (!!current.deletedAt && current.deletedAt !== before.deletedAt);
-  const localCopyRemoved =
-    (!!before.downloadedAt && !current?.downloadedAt) ||
-    (!!before.absDownloadedAt && !current?.absDownloadedAt);
+  const localCopyRemoved = !!before.downloadedAt && !current?.downloadedAt;
   if (!deleted && !localCopyRemoved) return false;
   // A file mirror writes the cover and the notes after the book file.
   const purged = getPurgeCount(before.hash) > purgesBefore;

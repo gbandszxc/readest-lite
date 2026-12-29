@@ -68,6 +68,25 @@ afterEach(() => {
 });
 
 describe('WebDAVForm connection actions', () => {
+  test('allows offline changes without discarding the unsaved connection or starting a sync', async () => {
+    const saveSettings = vi.spyOn(useSettingsStore.getState(), 'saveSettings').mockResolvedValue();
+    const view = render(<WebDAVForm />);
+    fireEvent.change(screen.getByLabelText('Sync folder'), { target: { value: 'Books/new' } });
+    view.rerender(<WebDAVForm managing />);
+    expect(screen.queryByRole('button', { name: 'Sync now' })).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: /Sync Reading Progress/ }));
+    expect(saveSettings).toHaveBeenCalledWith(
+      envConfig,
+      expect.objectContaining({
+        webdav: expect.objectContaining({ enabled: false, syncProgress: false, ...saved }),
+      }),
+    );
+    view.rerender(<WebDAVForm />);
+    expect(screen.getByLabelText<HTMLInputElement>('Sync folder').value).toBe('Books/new');
+    expect(checkConnection).not.toHaveBeenCalled();
+    saveSettings.mockRestore();
+  });
+
   test('offers editable presets without sending the previous password to another server', () => {
     render(<WebDAVForm />);
     const provider = screen.getByRole('combobox', { name: 'Provider' });
@@ -107,10 +126,7 @@ describe('WebDAVForm connection actions', () => {
     expect(buildLibraryPath(rootPath)).toBe(`/${folder}/library.json`);
     expect(buildFontsIndexPath(rootPath)).toBe(`/${folder}/fonts.json`);
     expect(buildBookConfigPath(rootPath, 'h')).toBe(`/${folder}/books/h/config.json`);
-    expect(checkConnection).toHaveBeenCalledWith(
-      expect.anything(),
-      folder.includes('/') ? '/Books' : '/',
-    );
+    expect(checkConnection).toHaveBeenCalledWith(expect.anything(), `/${folder}`, true);
   });
 
   test('preserves the existing capitalized Readest subtree on reconnect', () => {
@@ -133,7 +149,7 @@ describe('WebDAVForm connection actions', () => {
           username: 'alice',
           password: 'hunter2',
         },
-        '/Books',
+        '/Books/Readest',
       ),
     );
     expect(dispatch).toHaveBeenCalledWith('toast', {
@@ -183,6 +199,16 @@ describe('WebDAVForm connection actions', () => {
       type: 'info',
       message: 'Connected',
     });
+  });
+
+  test('Save never creates folders in receive-only mode', async () => {
+    useSettingsStore.setState({
+      settings: { webdav: { ...saved, strategy: 'receive', enabled: false } },
+    } as never);
+    render(<WebDAVForm />);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(persistEnabled).toHaveBeenCalledOnce());
+    expect(checkConnection).toHaveBeenCalledWith(expect.anything(), '/Books/Readest', false);
   });
 
   test('Save does not enable WebDAV when the connection probe fails', async () => {

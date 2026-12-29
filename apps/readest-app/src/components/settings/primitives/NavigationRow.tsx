@@ -24,7 +24,7 @@ interface NavigationRowProps {
  * subtly; gets a focus-visible ring (since it IS a button, not a
  * chromeless control like the boxed-list value cells).
  *
- * Used by `<IntegrationsPanel>` for Readwise/OPDS rows;
+ * Used by `<IntegrationsPanel>` for WebDAV settings;
  * any panel that surfaces a "tap to drill into config" affordance should
  * use this rather than rolling a custom button. See DESIGN.md §5.
  */

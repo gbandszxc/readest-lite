@@ -5,7 +5,6 @@ import type { Book } from '@/types/book';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useTransferStore } from '@/store/transferStore';
 import { useBooksSync } from '@/app/library/hooks/useBooksSync';
-import { useOPDSSubscriptions } from '@/hooks/useOPDSSubscriptions';
 import { useTransferManager } from '@/hooks/useTransferQueue';
 
 // The library page runs these hooks, so a hook that re-renders on a background
@@ -41,7 +40,6 @@ describe('library page hooks during background work (#8489)', () => {
     renderHook(() => {
       renders += 1;
       useBooksSync();
-      useOPDSSubscriptions();
     });
     const before = renders;
     for (const book of books) {

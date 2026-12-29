@@ -26,15 +26,14 @@ describe('applyUILanguage on the real i18next', () => {
 
   it.each([
     ['en-GB', 'en'],
-    ['fr-CA', 'fr'],
-    ['pt-BR', 'pt-BR'],
+    ['fr-CA', 'en'],
+    ['pt-BR', 'en'],
     ['zh-CN', 'zh-CN'],
     ['zh-HK', 'zh-TW'],
-    ['kk-KZ', 'ru'],
-    ['ky', 'ru'],
-    ['tk', 'ru'],
-    ['tt-RU', 'ru'],
-    ['ug-CN', 'ru'],
+    ['zh-Hant-TW', 'zh-TW'],
+    ['zh-SG', 'zh-CN'],
+    ['zh', 'zh-CN'],
+    ['kk-KZ', 'en'],
     ['fi-FI', 'en'],
   ])('%s shows %s and keeps its region for dates and numbers', async (locale, shown) => {
     useSettingsStore.getState().applyUILanguage(locale);
@@ -48,7 +47,7 @@ describe('applyUILanguage on the real i18next', () => {
     useSettingsStore.getState().applyUILanguage('C.UTF-8');
     await vi.waitFor(() => expect(i18n.t('Loaded Language')).toBe('en'));
     useSettingsStore.getState().applyUILanguage('de');
-    await vi.waitFor(() => expect(i18n.t('Loaded Language')).toBe('de'));
-    expect([...requested].filter((file) => !file.endsWith('/translation'))).toEqual([]);
+    await vi.waitFor(() => expect(i18n.t('Loaded Language')).toBe('en'));
+    expect([...requested].every((file) => /^(en|zh-CN|zh-TW)\/translation$/.test(file))).toBe(true);
   });
 });

@@ -63,7 +63,6 @@ const renderHeader = (isSelectMode: boolean, onToggleSelectMode = vi.fn()) =>
       isSelectAll={false}
       onPullLibrary={vi.fn()}
       onImportBooksFromFiles={vi.fn()}
-      onOpenCatalogManager={vi.fn()}
       onOpenFeeds={vi.fn()}
       onToggleSelectMode={onToggleSelectMode}
       onSelectAll={vi.fn()}
@@ -121,7 +120,6 @@ describe('LibraryHeader window drag (#6917)', () => {
         isSelectAll={false}
         onPullLibrary={vi.fn()}
         onImportBooksFromFiles={vi.fn()}
-        onOpenCatalogManager={vi.fn()}
         onOpenFeeds={vi.fn()}
         onToggleSelectMode={vi.fn()}
         onSelectAll={vi.fn()}

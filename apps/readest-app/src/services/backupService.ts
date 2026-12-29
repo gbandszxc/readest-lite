@@ -8,7 +8,6 @@ import { SystemSettings } from '@/types/settings';
 import type { PageStatEvent, StatBook } from '@/types/statistics';
 import { StatisticsDb } from '@/services/statistics/statisticsDb';
 import { getBookDirOfPath, getLibraryFilename, getLocalBookFilename } from '@/utils/book';
-import { getAbsOfflineDir } from '@/utils/audiobook';
 import { stampBookConfigSchema } from '@/utils/serializer';
 import { configureZip } from '@/utils/zip';
 import { mergeEntries } from '@/services/vocabulary/entry';
@@ -26,11 +25,6 @@ import { hasCustomHeaders } from '@/utils/customHeaders';
 
 /** Book file extensions for identifying book files in backup directories. */
 const BOOK_EXTS = new Set(Object.values(EXTS));
-
-const isAbsOfflineEntry = (entryName: string): boolean => {
-  const dir = getBookDirOfPath(entryName);
-  return !!dir && entryName.startsWith(`${getAbsOfflineDir(dir)}/`);
-};
 
 /** Root-level zip entry name for the backed-up global settings snapshot. */
 export const SETTINGS_BACKUP_FILENAME = 'settings.json';
@@ -71,16 +65,20 @@ export const BACKUP_SETTINGS_BLACKLIST = [
   'autoImportFolderMinSizes',
   'fontFolders',
   'savedBookCoverForLockScreenPath',
-  'obsidian',
   // What this device has room for.
   'keepOffline',
   // Per-device identity — restoring causes sync identity / HLC collisions.
   'replicaDeviceId',
   'deviceAnchor',
-  // Sync cursors — stale values make sync skip pulls or re-push everything.
-  'readwise.lastSyncedAt',
-  'neodb.lastSyncedAt',
-  'anilist.lastSyncedAt',
+  // Keep retired integrations (including any saved tokens) out of backups.
+  'obsidian',
+  'readwise',
+  'neodb',
+  'anilist',
+  'opdsCatalogs',
+  'opdsViewMode',
+  'absServers',
+  // Sync cursors and provider selection belong to this device.
   'webdav.deviceId',
   'webdav.lastSyncedAt',
   'webdav.providerSelectedAt',
@@ -105,10 +103,6 @@ export const BACKUP_SETTINGS_BLACKLIST = [
  * credentials: on without them it reads as connected and can't sync.
  */
 const BACKUP_SETTINGS_SERVER_CREDENTIALS = [
-  {
-    connection: ['readwise.enabled', 'readwise.baseUrl'],
-    credentials: ['readwise.accessToken'],
-  },
   // Switched on without its sign-in, WebDAV would sync nothing, so `enabled`
   // goes with the credentials.
   {
@@ -119,22 +113,11 @@ const BACKUP_SETTINGS_SERVER_CREDENTIALS = [
     connection: ['aiSettings.openrouterBaseUrl'],
     credentials: ['aiSettings.openrouterApiKey'],
   },
-  // The app (client) is registered on the server, so it goes with the token.
-  {
-    connection: ['neodb.enabled', 'neodb.server', 'neodb.username'],
-    credentials: ['neodb.accessToken', 'neodb.client'],
-  },
-  {
-    connection: ['anilist.enabled', 'anilist.username'],
-    credentials: ['anilist.accessToken'],
-  },
 ] as const;
 
 /**
  * Credential dot-paths stripped from backups unless `includeCredentials`
- * is set. OPDS catalog, Audiobookshelf server, custom translator and custom
- * TTS credentials live inside the `opdsCatalogs` / `absServers` /
- * `customTranslators` / `customTTSServices` arrays and are handled separately in
+ * is set. Custom translator and TTS credentials are handled separately in
  * `sanitizeSettingsForBackup`.
  */
 export const BACKUP_SETTINGS_CREDENTIAL_FIELDS = [
@@ -151,12 +134,6 @@ export const BACKUP_SETTINGS_CREDENTIAL_FIELDS = [
  * address, or for the same entry when it has no address (DeepL).
  */
 const BACKUP_SETTINGS_LIST_CREDENTIALS = [
-  { list: 'opdsCatalogs', address: 'url', credentials: ['username', 'password', 'accessToken'] },
-  {
-    list: 'absServers',
-    address: 'url',
-    credentials: ['username', 'password', 'accessToken', 'refreshToken'],
-  },
   { list: 'customTranslators', address: 'baseUrl', credentials: ['apiKey'] },
   { list: 'customTTSServices', address: 'baseUrl', credentials: ['apiKey'] },
 ] as const;
@@ -201,31 +178,6 @@ export function sanitizeSettingsForBackup(
   if (!options.includeCredentials) {
     for (const path of BACKUP_SETTINGS_CREDENTIAL_FIELDS) {
       deletePath(clone, path);
-    }
-    if (Array.isArray(clone.opdsCatalogs)) {
-      clone.opdsCatalogs = clone.opdsCatalogs.map((catalog) => {
-        const {
-          username: _username,
-          password: _password,
-          accessToken: _accessToken,
-          customHeaders: _customHeaders,
-          ...rest
-        } = catalog;
-        return rest;
-      });
-    }
-    if (Array.isArray(clone.absServers)) {
-      clone.absServers = clone.absServers.map((server) => {
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        const {
-          username: _username,
-          password: _password,
-          accessToken: _accessToken,
-          refreshToken: _refreshToken,
-          ...rest
-        } = server;
-        return rest;
-      });
     }
     if (Array.isArray(clone.customTranslators)) {
       clone.customTranslators = clone.customTranslators.map((translator) => {
@@ -284,7 +236,6 @@ export function mergeRestoredSettings(
     const entries = source[list];
     const own = base[list];
     if (!Array.isArray(entries) || !Array.isArray(own)) continue;
-    // An OPDS catalog's custom headers can be its sign-in, or part of it.
     const signIn = [...credentials, 'customHeaders'];
     source[list] = entries.map((entry) => {
       if (credentials.some((key) => entry[key])) return entry;
@@ -300,8 +251,6 @@ export function mergeRestoredSettings(
     });
   }
   const merged = deepMerge(base, source) as unknown as SystemSettings;
-  // The counts sent may be about another account now, so AniList is asked again.
-  for (const link of Object.values(merged.anilist?.series ?? {})) link.progress = 0;
   if (current.bookshelves || backup.bookshelves)
     merged.bookshelves = mergeBookshelfStates(current.bookshelves, backup.bookshelves);
   return merged;
@@ -499,7 +448,7 @@ async function collectBackupEntries(
     .map((file) => ({ file, entryName: file.path.replace(/\\/g, '/') }))
     // Offline Audiobookshelf audio (#6256) is re-downloadable and can run to
     // gigabytes, each file read into memory here.
-    .filter(({ entryName }) => !isAbsOfflineEntry(entryName))
+    .filter(({ entryName }) => !entryName.includes('/abs-offline/'))
     // A restore killed mid-file leaves its `.part` temp file behind.
     .filter(({ entryName }) => !entryName.endsWith('.part'));
   // A book's search index is rebuilt from its file on demand, so leave it out

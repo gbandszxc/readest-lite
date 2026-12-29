@@ -1,6 +1,6 @@
 import { FoliateView, ViewTTS } from '@/types/view';
 import { AppService } from '@/types/system';
-import type { PageInfo, PairedAudiobook, PairedAudiobookAbsSource } from '@/types/book';
+import type { PageInfo, PairedAudiobook } from '@/types/book';
 import { getDirection, SectionItem } from '@/libs/document';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { transformTTSSectionDocument } from './transformDoc';
@@ -181,12 +181,6 @@ const isSameRange = (a: Range, b: Range) =>
   a.compareBoundaryPoints(Range.END_TO_END, b) === 0;
 
 // With these, a streamed audiobook can't be had from its server at all.
-const SERVER_PROBLEMS: (OverlayProblem | null)[] = [
-  'abs-removed',
-  'abs-sign-in',
-  'abs-unreachable',
-  'not-loaded',
-];
 
 // An engine that does not answer in time (a server that never replies, a
 // voice list that never loads) is unavailable for this session: one stuck
@@ -893,7 +887,6 @@ export class TTSController extends EventTarget {
       this.appService &&
       book &&
       this.#pairedAudiobook &&
-      !(this.#pairedAudiobook.source && SERVER_PROBLEMS.includes(this.#overlayProblem)) &&
       findPairedAudiobookSection(book, this.#pairedAudiobook, 0, 1) >= 0
     );
   }
@@ -906,15 +899,6 @@ export class TTSController extends EventTarget {
   #attachNarrationSource(book: FoliateView['book']): void {
     if (this.#usesPairedAudiobook(book) && this.#pairedAudiobook && this.appService) {
       const narrator = this.#pairedAudiobook.narrator;
-      const source = this.#pairedAudiobook.source;
-      if (source?.kind === 'audiobookshelf') {
-        this.ttsMediaOverlayClient.attachSource({
-          ...(narrator ? { narrator } : {}),
-          textHighlight: false,
-          ...this.#absStream(source),
-        });
-        return;
-      }
       this.ttsMediaOverlayClient.attachSource({
         ...(narrator ? { narrator } : {}),
         textHighlight: false,
@@ -923,14 +907,7 @@ export class TTSController extends EventTarget {
       return;
     }
     if (this.#overlayRecording) {
-      const { source, localTracks, narrator = book.media?.narrator } = this.#overlayRecording;
-      if (source?.kind === 'audiobookshelf') {
-        this.ttsMediaOverlayClient.attachSource({
-          ...(narrator ? { narrator } : {}),
-          ...this.#absStream(source),
-        });
-        return;
-      }
+      const { localTracks, narrator = book.media?.narrator } = this.#overlayRecording;
       this.ttsMediaOverlayClient.attachSource({
         ...(narrator ? { narrator } : {}),
         ...this.#localAudioSource(localTracks),
@@ -938,26 +915,6 @@ export class TTSController extends EventTarget {
       return;
     }
     this.ttsMediaOverlayClient.attachBook(book);
-  }
-
-  // Streamed from the server: the tracks resolve to URLs carrying the live
-  // token, and there is no blob to fall back to. Loaded on demand so the
-  // server store (and its settings graph) stays out of this module's imports
-  // for every other book.
-  #absStream(source: PairedAudiobookAbsSource) {
-    return {
-      streaming: true,
-      resolveTracks: async () => {
-        const [{ absNarrationTracks }, { getMediaProxyBase }] = await Promise.all([
-          import('@/services/audiobook/absPairing'),
-          import('@/services/audiobook/mediaProxy'),
-        ]);
-        return absNarrationTracks(source, await getMediaProxyBase());
-      },
-      loadBlob: async () => {
-        throw new Error('Audiobookshelf server not found');
-      },
-    };
   }
 
   // A paired audiobook on the device. Several files paired with an

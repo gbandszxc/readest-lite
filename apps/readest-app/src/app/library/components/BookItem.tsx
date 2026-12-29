@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import { useState } from 'react';
-import { MdCheckCircle, MdCheckCircleOutline, MdOutlineOfflinePin } from 'react-icons/md';
+import { MdCheckCircle, MdCheckCircleOutline } from 'react-icons/md';
 import { LiaHeadphonesSolid, LiaInfoCircleSolid } from 'react-icons/lia';
 
 import { Book } from '@/types/book';
@@ -96,14 +96,13 @@ const BookItem: React.FC<BookItemProps> = ({
   const isTransferring = transferProgress !== null;
   const isIndeterminate = transferProgress === INDETERMINATE_PROGRESS;
 
-  // ABS books track progress in seconds, not pages, so the row shows a
+  // Audiobooks track progress in seconds, not pages, so the row shows a
   // duration/remaining-time label instead of ReadingProgress's page percent:
   // total length when unplayed, remaining time once started (mirrors the
   // scrubber's "-remaining" convention).
-  const isAbsBook = isAudiobook(book);
-  const isPodcastShow = book.absMediaType === 'podcast';
-  const absDuration = book.duration ?? 0;
-  const absCurrentTime = book.progress?.[0] ?? 0;
+  const audioBook = isAudiobook(book);
+  const audioDuration = book.duration ?? 0;
+  const audioPosition = book.progress?.[0] ?? 0;
   // Units rather than a bare clock: `formatCompactTime` renders 7h55m and
   // 7m55s both as "7:55", which reads fine as a live countdown in the mini
   // player but not on a shelf where a 10-hour book sits beside a 35-second
@@ -114,14 +113,10 @@ const BookItem: React.FC<BookItemProps> = ({
     if (minutes > 0) return _('{{minutes}}m', { minutes });
     return _('{{seconds}}s', { seconds: secs });
   };
-  const absTimeLabel =
-    absCurrentTime > 0
-      ? `-${formatLength(Math.max(absDuration - absCurrentTime, 0))}`
-      : formatLength(absDuration);
-  // A podcast show has no total duration or resume position of its own (those
-  // live per-episode, a later task), so the row badges its episode count
-  // instead of the duration/remaining-time label audiobooks get.
-  const episodeCountLabel = _('{{count}} episodes', { count: book.episodeCount ?? 0 });
+  const audioTimeLabel =
+    audioPosition > 0
+      ? `-${formatLength(Math.max(audioDuration - audioPosition, 0))}`
+      : formatLength(audioDuration);
 
   return (
     <div
@@ -264,18 +259,13 @@ const BookItem: React.FC<BookItemProps> = ({
           <div
             className={clsx(
               'flex items-center',
-              book.progress || book.readingStatus || isAbsBook || pageCount
+              book.progress || book.readingStatus || audioBook || pageCount
                 ? 'justify-between'
                 : 'justify-end',
               // On a phone the grid row has no buttons, so it shows only when it
               // has something to say.
               mode === 'grid' &&
-                !(
-                  isAbsBook ||
-                  book.hasNarration ||
-                  book.absDownloadedAt ||
-                  showsReadingProgress(book, pageCount)
-                ) &&
+                !(audioBook || book.hasNarration || showsReadingProgress(book, pageCount)) &&
                 'max-sm:hidden',
             )}
             style={{
@@ -283,14 +273,12 @@ const BookItem: React.FC<BookItemProps> = ({
               minHeight: `${iconSize15}px`,
             }}
           >
-            {isAbsBook && book.readingStatus !== 'finished' ? (
+            {audioBook && book.readingStatus !== 'finished' ? (
               <div
                 className='text-neutral-content/70 flex min-w-0 justify-between text-xs'
                 role='status'
               >
-                <span className='truncate tabular-nums'>
-                  {isPodcastShow ? episodeCountLabel : absTimeLabel}
-                </span>
+                <span className='truncate tabular-nums'>{audioTimeLabel}</span>
               </div>
             ) : (
               (book.progress || book.readingStatus || pageCount) && (
@@ -350,22 +338,13 @@ const BookItem: React.FC<BookItemProps> = ({
                   </div>
                 </button>
               )}
-              {(book.hasNarration || isAbsBook) && (
+              {(book.hasNarration || audioBook) && (
                 <div
                   className='pt-0.5 sm:pt-px'
-                  title={isAbsBook ? _('Audiobook') : _('Includes narration')}
-                  aria-label={isAbsBook ? _('Audiobook') : _('Includes narration')}
+                  title={audioBook ? _('Audiobook') : _('Includes narration')}
+                  aria-label={audioBook ? _('Audiobook') : _('Includes narration')}
                 >
                   <LiaHeadphonesSolid size={iconSize15} />
-                </div>
-              )}
-              {book.absDownloadedAt && (
-                <div
-                  className='pt-0.5 sm:pt-px'
-                  title={_('Available Offline')}
-                  aria-label={_('Available Offline')}
-                >
-                  <MdOutlineOfflinePin size={iconSize15} />
                 </div>
               )}
             </div>

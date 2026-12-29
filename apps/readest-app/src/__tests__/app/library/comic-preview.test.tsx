@@ -27,11 +27,6 @@ vi.mock('@/libs/document', () => ({
     open = h.parse;
   },
 }));
-vi.mock('@/services/opds/pseStream', () => ({
-  isPseStreamFileName: (name: string) => name.startsWith('pse://'),
-  parsePseStreamFileName: (name: string) => name,
-  openPseStreamBook: h.openStream,
-}));
 vi.mock('foliate-js/view.js', () => {
   class View extends HTMLElement {
     renderer = { primaryIndex: 0, getContents: () => [{ index: 0 }] };
@@ -172,16 +167,6 @@ describe('ComicPreview (#9257)', () => {
     h.config = { ...h.config, viewSettings: { writingMode: 'horizontal-rl' } };
     await open();
     expect(h.views[0]!.opened?.dir).toBe('rtl');
-  });
-
-  it('streams an online comic once its server may see the requests', async () => {
-    await open({ ...comic, url: 'pse://comic' } as Book);
-    expect(screen.getByText('The server can see your page requests.')).toBeTruthy();
-    expect(h.openStream).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText('Preview'));
-    expect(await screen.findByText('1 / 3')).toBeTruthy();
-    expect(h.openStream).toHaveBeenCalledWith('pse://comic');
-    expect(appService.loadBookContent).not.toHaveBeenCalled();
   });
 
   it('does not parse a file that arrives after closing', async () => {

@@ -27,7 +27,6 @@ import { useSettingsSync } from '@/hooks/useSettingsSync';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useCustomDictionaryStore } from '@/store/customDictionaryStore';
 import { useCustomFontStore } from '@/store/customFontStore';
-import { useCustomOPDSStore } from '@/store/customOPDSStore';
 import { createFileSyncProvider } from '@/services/sync/file/providerRegistry';
 
 const readerWindow = {
@@ -35,10 +34,8 @@ const readerWindow = {
   libraryColumns: 3,
   openBookInNewWindow: true,
   dictionarySettings: { providerOrder: ['builtin'] },
-  opdsCatalogs: [],
   lastOpenBooks: ['book-in-this-window'],
   alwaysOnTop: false,
-  readwise: { ...DEFAULT_SYSTEM_SETTINGS.readwise, accessToken: '', lastSyncedAt: 100 },
   webdav: {
     ...DEFAULT_SYSTEM_SETTINGS.webdav,
     enabled: false,
@@ -54,10 +51,8 @@ const onDisk = {
   libraryColumns: 5,
   openBookInNewWindow: false,
   dictionarySettings: { providerOrder: ['wiktionary', 'builtin'] },
-  opdsCatalogs: [{ id: 'catalog', name: 'Catalog', url: 'https://opds.example.com' }],
   lastOpenBooks: ['book-in-another-window'],
   alwaysOnTop: true,
-  readwise: { ...DEFAULT_SYSTEM_SETTINGS.readwise, accessToken: 'token', lastSyncedAt: 200 },
   webdav: {
     ...DEFAULT_SYSTEM_SETTINGS.webdav,
     enabled: true,
@@ -79,7 +74,6 @@ describe('useSettingsSync', () => {
     loadSettings.mockReset().mockResolvedValue(onDisk);
     saveSettings.mockReset().mockResolvedValue();
     useSettingsStore.setState({ settings: readerWindow });
-    useCustomOPDSStore.setState({ loadCustomOPDSCatalogs: vi.fn(async () => {}) });
     useCustomFontStore.setState({ loadCustomFonts: vi.fn(async () => {}) });
     useCustomDictionaryStore.setState({ loadCustomDictionaries: vi.fn(async () => true) });
   });
@@ -92,8 +86,6 @@ describe('useSettingsSync', () => {
     const { settings } = useSettingsStore.getState();
     expect(settings.openBookInNewWindow).toBe(false);
     expect(settings.dictionarySettings).toEqual(onDisk.dictionarySettings);
-    expect(settings.opdsCatalogs).toEqual(onDisk.opdsCatalogs);
-    expect(settings.readwise.accessToken).toBe('token');
     expect(settings.webdav.serverUrl).toBe('https://dav.example.com');
   });
 
@@ -105,7 +97,6 @@ describe('useSettingsSync', () => {
     const { settings } = useSettingsStore.getState();
     expect(settings.lastOpenBooks).toEqual(['book-in-this-window']);
     expect(settings.alwaysOnTop).toBe(false);
-    expect(settings.readwise.lastSyncedAt).toBe(100);
     expect(settings.webdav.enabled).toBe(false);
     expect(settings.webdav.serverUrl).toBe('https://dav.example.com');
   });
@@ -141,13 +132,11 @@ describe('useSettingsSync', () => {
     loadSettings.mockResolvedValue({
       ...onDisk,
       customFonts: [{ id: 'font' }],
-      opdsCatalogs: [{ id: 'catalog' }],
     } as unknown as SystemSettings);
     renderHook(() => useSettingsSync());
     await receive();
 
     await waitFor(() => expect(useCustomFontStore.getState().loadCustomFonts).toHaveBeenCalled());
-    expect(useCustomOPDSStore.getState().loadCustomOPDSCatalogs).toHaveBeenCalled();
     expect(useCustomDictionaryStore.getState().loadCustomDictionaries).toHaveBeenCalled();
   });
 

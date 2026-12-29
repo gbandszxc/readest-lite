@@ -1,4 +1,7 @@
 {
+  "productName": "Readest Lite",
+  "identifier": "com.bilingify.readest.lite",
+  "mainBinaryName": "readest-lite",
   "bundle": {
     "resources": {
       "../extensions/windows-thumbnail/target/windows_thumbnail.dll": "readest_thumbnail.dll"

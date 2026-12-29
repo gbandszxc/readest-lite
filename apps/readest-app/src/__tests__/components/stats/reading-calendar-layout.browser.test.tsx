@@ -5,10 +5,42 @@ import ReadingStatsDialog, {
   setReadingStatsDialogVisible,
 } from '@/components/stats/ReadingStatsDialog';
 import { toDateKey } from '@/services/statistics/readingStats';
-import de from '../../../../public/locales/de/translation.json';
-import el from '../../../../public/locales/el/translation.json';
-import ka from '../../../../public/locales/ka/translation.json';
-import ta from '../../../../public/locales/ta/translation.json';
+const de = {
+  'Reading Speed Today': 'Lesetempo heute',
+  'Reading Speed': 'Lesetempo',
+  '{{speed}} characters/min': '{{speed}} Zeichen/Min.',
+  '{{speed}} words/min': '{{speed}} Wörter/Min.',
+  'Reading Calendar': 'Lesekalender',
+  'Statistics by Book': 'Statistik nach Buch',
+  'Reading Statistics': 'Lesestatistik',
+};
+const el = {
+  'Reading Speed Today': 'Ταχύτητα ανάγνωσης σήμερα',
+  'Reading Speed': 'Ταχύτητα ανάγνωσης',
+  '{{speed}} characters/min': '{{speed}} χαρακτήρες/λεπτό',
+  '{{speed}} words/min': '{{speed}} λέξεις/λεπτό',
+  'Reading Calendar': 'Ημερολόγιο ανάγνωσης',
+  'Statistics by Book': 'Στατιστικά ανά βιβλίο',
+  'Reading Statistics': 'Στατιστικά ανάγνωσης',
+};
+const ka = {
+  'Reading Speed Today': 'დღევანდელი კითხვის სიჩქარე',
+  'Reading Speed': 'კითხვის სიჩქარე',
+  '{{speed}} characters/min': '{{speed}} სიმბოლო/წთ',
+  '{{speed}} words/min': '{{speed}} სიტყვა/წთ',
+  'Reading Calendar': 'კითხვის კალენდარი',
+  'Statistics by Book': 'სტატისტიკა წიგნების მიხედვით',
+  'Reading Statistics': 'კითხვის სტატისტიკა',
+};
+const ta = {
+  'Reading Speed Today': 'இன்றைய வாசிப்பு வேகம்',
+  'Reading Speed': 'வாசிப்பு வேகம்',
+  '{{speed}} characters/min': '{{speed}} எழுத்துகள்/நிமிடம்',
+  '{{speed}} words/min': '{{speed}} சொற்கள்/நிமிடம்',
+  'Reading Calendar': 'வாசிப்பு நாட்காட்டி',
+  'Statistics by Book': 'புத்தகவாரியான புள்ளிவிவரங்கள்',
+  'Reading Statistics': 'வாசிப்பு புள்ளிவிவரங்கள்',
+};
 
 const translations = vi.hoisted(() => ({ current: {} as Record<string, string> }));
 const speedQuarters = vi.hoisted(() => ({ current: [] as object[] }));

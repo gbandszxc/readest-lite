@@ -30,11 +30,6 @@ vi.mock('@/utils/book', () => ({
 vi.mock('@/utils/path', () => ({ getBaseFilename: vi.fn((n: string) => n) }));
 vi.mock('@/services/constants', () => ({ SUPPORTED_LANGNAMES: {} }));
 vi.mock('@/libs/document', () => ({ DocumentLoader: vi.fn() }));
-vi.mock('@/services/opds/pseStream', () => ({
-  isPseStreamFileName: () => false,
-  openPseStreamBook: vi.fn(),
-  parsePseStreamFileName: vi.fn(),
-}));
 vi.mock('@/services/rss/feedBookUrl', () => ({ isFeedBookUrl: () => false }));
 vi.mock('@/services/rss/feedReader', () => ({ openFeedBookDoc: vi.fn() }));
 
@@ -109,19 +104,4 @@ describe('readerStore and the parsed-EPUB snapshot', () => {
   });
 
   // The server can replace an Audiobookshelf item's file under the same abs:// path.
-  test('neither restores nor keeps one for an Audiobookshelf ebook', async () => {
-    const ebook = {
-      ...epub,
-      format: 'ABS',
-      metadata: { title: 'Dune Messiah', absMediaType: 'ebook' },
-    };
-    const { appService, options } = await open({
-      book: ebook,
-      stored: '{"version":1}',
-      parsed: '{"version":1}',
-    });
-    expect(appService.loadBookCache).not.toHaveBeenCalled();
-    expect(options?.epubSnapshot).toBeUndefined();
-    expect(appService.saveBookCache).not.toHaveBeenCalled();
-  });
 });

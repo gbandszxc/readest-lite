@@ -267,19 +267,6 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
           openExternalUrl(getGoodreadsSearchUrl(getBookGoodreadsQuery(book)));
         },
       },
-      offlineDownload: {
-        text: _('Download for Offline'),
-        action: async () => {
-          // The library page owns the ABS offline download flow (useAbsOfflineDownload).
-          eventDispatcher.dispatch('abs-offline-download', { book });
-        },
-      },
-      offlineRemove: {
-        text: _('Remove Offline Download'),
-        action: async () => {
-          eventDispatcher.dispatch('abs-offline-remove', { book });
-        },
-      },
       sendNearby: {
         text: _('Send to Nearby Device'),
         action: async () => {
@@ -296,7 +283,6 @@ const BookshelfItem: React.FC<BookshelfItemProps> = ({
     };
     return getBookContextMenuItemIds(book, {
       localSend: isTauriAppPlatform() && isLocalSendEnabled(),
-      absOffline: isTauriAppPlatform(),
     }).map((id) => itemOptions[id]);
   };
 

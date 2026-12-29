@@ -59,9 +59,7 @@ screen (`e2e/helpers/screen.ts`), not the position the app reports.
 
 Run them alone with `pnpm test:e2e:web e2e/tests/invariants`.
 
-The demo-book auto-import (`useDemoBooks`) is suppressed by the base fixture
-so the library is deterministic; authenticated/sync flows are out of scope
-for this lane until a test account is provisioned.
+A new web session starts with an empty library.
 
 ## Tauri lane — WebdriverIO
 

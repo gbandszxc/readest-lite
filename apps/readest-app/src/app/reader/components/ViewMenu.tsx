@@ -29,7 +29,6 @@ import { useFileSyncStore } from '@/store/fileSyncStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { getWebDAVRowStatus } from '@/components/settings/integrations/cloudSyncStatus';
-import { formatSyncTimeFromNow } from '@/utils/time';
 import { getStyles } from '@/utils/style';
 import { getScrollGapAttr } from '@/utils/webtoon';
 import { applyPageTurnAttributes } from '@/app/reader/hooks/useCapturedTurn';
@@ -177,14 +176,8 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
     configured: webdavConfigured,
     syncing: webdavSyncing,
     lastError: webdavLastError,
+    lastSyncedAt: webdav?.lastSyncedAt,
   });
-  const syncLabel = webdavSyncing
-    ? _('Syncing…')
-    : webdavLastError
-      ? _('Sync failed')
-      : webdav?.lastSyncedAt
-        ? _('Synced {{time}}', { time: formatSyncTimeFromNow(webdav.lastSyncedAt) })
-        : webdavStatus;
   // Its row is often the widest and can wrap, so the menu would shrink at "Syncing…": the row
   // keeps the largest size it has had, up to what a menu on this screen has room for.
   const syncRowRef = useRef<HTMLDivElement>(null);
@@ -192,11 +185,11 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
   useLayoutEffect(() => {
     const { offsetWidth, offsetHeight } = syncRowRef.current!;
     setSyncRowSize({ minWidth: `min(${offsetWidth}px, 100vw - 52px)`, minHeight: offsetHeight });
-  }, [syncLabel]);
+  }, [webdavStatus]);
 
   const handleSync = () => {
     setIsDropdownOpen?.(false);
-    if (!webdavConfigured) {
+    if (!webdav?.enabled || !webdavConfigured) {
       setRequestedPanel('Integrations');
       setRequestedSubPage('webdav');
       setSettingsDialogBookKey(bookKey);
@@ -660,8 +653,8 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
 
       <div ref={syncRowRef} style={syncRowSize}>
         <MenuItem
-          label={syncLabel}
-          description={webdavConfigured ? _('WebDAV Sync') : _('Configure WebDAV')}
+          label={_('WebDAV Sync')}
+          status={webdavStatus}
           Icon={webdavLastError ? MdSyncProblem : MdSync}
           iconClassName={webdavSyncing ? 'animate-reverse-spin' : ''}
           onClick={handleSync}

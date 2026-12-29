@@ -12,7 +12,7 @@ let updates: Promise<void>[] = [];
 
 beforeEach(() => {
   updates = [];
-  window.history.replaceState({}, '', '/opds?catalog=one');
+  window.history.replaceState({}, '', '/library?q=one');
   Object.defineProperty(document, 'startViewTransition', {
     configurable: true,
     value: startViewTransition,
@@ -32,9 +32,9 @@ afterEach(() => {
 
 describe('Readest route transitions', () => {
   it.each([
-    '/opds?catalog=two',
-    '/opds?catalog=one#section',
-    '/opds?catalog=one',
+    '/library?q=two',
+    '/library?q=one#section',
+    '/library?q=one',
     '/library',
   ])('leaves native history navigation to Next.js: %s', (url) => {
     const onPopState = vi.fn();
@@ -51,8 +51,8 @@ describe('Readest route transitions', () => {
 
   it.each([
     '/library',
-    '/opds?catalog=two',
-    '/opds?catalog=one',
+    '/library?q=two',
+    '/library?q=one',
   ])('completes explicit navigation after React commits: %s', async (url) => {
     const { result } = renderHook(() => useTransitionRouter(), { wrapper: ViewTransitions });
     await act(async () => result.current.push(url, { scroll: false }));

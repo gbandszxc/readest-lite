@@ -275,18 +275,6 @@ describe('AudiobookPairingDialog', () => {
     await waitFor(() => expect(events).toEqual(['close', 'discard']));
   });
 
-  it('offers Add Audio only for a pairing kept on this device', () => {
-    h.config.audiobook = {
-      ...h.association,
-      source: { kind: 'audiobookshelf', serverId: 'srv1', itemId: 'item1', tracks: [] },
-    };
-
-    render(<AudiobookPairingDialog bookKey='book-hash-view' bookDoc={bookDoc} onClose={vi.fn()} />);
-
-    expect(screen.getByRole('button', { name: 'Edit Mapping' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add Audio' })).toBeNull();
-  });
-
   it('realigns the chapters after a row when its switch is on', () => {
     const count = 6;
     h.config.audiobook = {

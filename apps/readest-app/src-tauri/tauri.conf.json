@@ -234,14 +234,10 @@
         {
           "scheme": ["readest"],
           "appLink": false
-        },
-        {
-          "scheme": ["opds"],
-          "appLink": false
         }
       ],
       "desktop": {
-        "schemes": ["readest", "opds"]
+        "schemes": ["readest"]
       }
     },
     "updater": {

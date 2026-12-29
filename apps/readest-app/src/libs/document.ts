@@ -104,23 +104,6 @@ export type BookMetadata = {
   calibreColumns?: CalibreCustomColumn[];
   feedUrl?: string;
 
-  // Audiobookshelf mirrors. An ABS stub is fileless: its identity is the
-  // synthetic `abs://<serverId>/<itemId>` filePath, and the library badge is
-  // drawn from duration / media type / episode count. None of those have a
-  // cloud `books` column (and the push strips filePath as device-local), so
-  // they ride across inside this synced metadata payload, exactly as a feed
-  // book carries `feedUrl`. Built and read back in src/utils/audiobook.ts.
-  absSource?: string;
-  absMediaType?: 'podcast' | 'ebook';
-  absEpisodeCount?: number;
-  absDuration?: number;
-  // The partial MD5 of an ABS ebook's file, which KOReader uses as the
-  // book's id; the hash comes from the abs:// path instead (#7088).
-  absFileHash?: string;
-  // What the OPDS catalog said about the book when it was downloaded. Its
-  // values are merged into the fields above; Refresh Metadata reads the file
-  // again and merges these over it.
-  opds?: OPDSBookMetadata;
   // The file's own getStableMetadataHash, saved by Refresh Metadata and when a
   // catalog's values are merged in: the fields above may not give it after that.
   stableHash?: string;
@@ -128,18 +111,6 @@ export type BookMetadata = {
   // (null for none). Refresh Metadata keeps the edits and updates these
   // values; putting one back resets its field.
   original?: Record<string, unknown>;
-};
-
-/**
- * BookMetadata subset an OPDS entry can provide. Mirrors MarkdownMetadata's
- * widening of `author`: a feed with several <author> entries stays a list of
- * names (formatAuthors handles both shapes).
- */
-export type OPDSBookMetadata = Omit<
-  Partial<BookMetadata>,
-  'author' | 'opds' | 'stableHash' | 'original'
-> & {
-  author?: string | string[];
 };
 
 export type BookMediaSource =
@@ -204,12 +175,6 @@ export const EXTS: Record<BookFormat, string> = {
   // EPUB by what the zip holds, not by its name.
   TEXTBUNDLE: 'zip',
   HTML: 'html',
-  // ABS books stream from the server and never have a real on-disk file, so
-  // this extension is never used to write or look up a file. It exists only
-  // to satisfy the Record<BookFormat, string> exhaustiveness check.
-  ABS: 'abs',
-  // Same for OPDS audio: the tracks are fetched from the catalog, never stored.
-  OPDSAUDIO: 'opdsaudio',
   M4B: 'm4b',
 };
 
@@ -227,12 +192,6 @@ export const MIMETYPES: Record<BookFormat, string[]> = {
   // Listed after CBZ, so an application/zip download still saves as a comic.
   TEXTBUNDLE: ['application/zip'],
   HTML: ['text/html'],
-  // Never matched against a real download; see the EXTS.ABS comment above.
-  ABS: ['application/vnd.audiobookshelf'],
-  // OPDS audio is identified from the acquisition link (services/opds/formats),
-  // never by looking a BookFormat up here.
-  OPDSAUDIO: [],
-  // Imported by its extension only: an OPDS audio/mp4 link streams instead.
   M4B: [],
 };
 

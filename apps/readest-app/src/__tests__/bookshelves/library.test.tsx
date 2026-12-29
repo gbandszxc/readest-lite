@@ -74,10 +74,6 @@ vi.mock('@/app/library/hooks/useSpatialNavigation', () => ({ useSpatialNavigatio
 vi.mock('@/app/library/hooks/useOpenBook', () => ({
   useOpenBook: () => ({ openBook: mocks.open }),
 }));
-vi.mock('@/store/absServerStore', () => ({
-  useABSServerStore: () => mocks.servers,
-  isAbsBookOrphaned: () => false,
-}));
 vi.mock('overlayscrollbars-react', () => ({
   useOverlayScrollbars: () => [mocks.initialize, mocks.instance],
 }));
@@ -966,7 +962,7 @@ describe('library bookshelf integration', () => {
         s.id === 'finished' ? { ...s, enabled: true, exclusive: true } : s,
       ),
     ]);
-    const audioBooks: Book[] = [{ ...books[0]!, format: 'ABS', readingStatus: 'reading' }];
+    const audioBooks: Book[] = [{ ...books[0]!, format: 'M4B', readingStatus: 'reading' }];
     useLibraryStore.setState({ library: audioBooks });
     const { rerender } = render(<Bookshelf {...props} libraryBooks={audioBooks} />);
     expect(screen.getByTestId(audio.id).textContent).toBe('Book 0');
@@ -1488,7 +1484,7 @@ describe('library bookshelf integration', () => {
     });
     const mixed: Book[] = [
       ...books,
-      { ...books[0]!, hash: 'abs', title: 'Audio book', format: 'ABS' },
+      { ...books[0]!, hash: 'abs', title: 'Audio book', format: 'M4B' },
     ];
     useLibraryStore.setState({ library: mixed });
     const group = createBookGroups(mixed, LibraryGroupByType.Author).find(

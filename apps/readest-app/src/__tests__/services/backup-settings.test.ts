@@ -47,31 +47,6 @@ function makeSettings(overrides: Partial<SystemSettings> = {}): SystemSettings {
     libraryColumns: 4,
     replicaDeviceId: 'device-uuid-aaa',
     deviceAnchor: 'device-anchor-aaa',
-    opdsCatalogs: [
-      {
-        id: 'cat-1',
-        contentId: 'cat-1',
-        name: 'Cat',
-        url: 'https://example.com/opds',
-        username: 'opds-user',
-        password: 'opds-pass',
-        customHeaders: { 'CF-Access-Client-Secret': 'opds-header-secret' },
-        accessToken: 'opds-access-token',
-      },
-    ],
-    absServers: [
-      {
-        id: 'abs-1',
-        contentId: 'abs-1',
-        name: 'ABS',
-        url: 'https://abs.example',
-        username: 'abs-user',
-        password: 'abs-pass',
-        accessToken: 'abs-access-token',
-        refreshToken: 'abs-refresh-token',
-        addedAt: 1,
-      },
-    ],
     customTranslators: [
       {
         id: 'tr-1',
@@ -104,28 +79,6 @@ function makeSettings(overrides: Partial<SystemSettings> = {}): SystemSettings {
       lastSyncedAt: 666,
       providerSelectedAt: 777,
     },
-    readwise: {
-      enabled: true,
-      accessToken: 'rw-token',
-      lastSyncedAt: 999,
-      baseUrl: 'https://rw.example',
-    },
-    neodb: {
-      enabled: true,
-      server: 'https://neodb.social',
-      accessToken: 'neo-token',
-      username: 'me',
-      client: { clientId: 'cid', clientSecret: 'secret' },
-      lastSyncedAt: 888,
-    },
-    anilist: {
-      enabled: true,
-      accessToken: 'anilist-token',
-      username: 'me',
-      series: { Berserk: { mediaId: 30002, title: 'Berserk', progress: 12 } },
-      lastSyncedAt: 777,
-    },
-    obsidian: { enabled: true, folder: '/Users/me/Vault/Readest' },
     aiSettings: {
       enabled: true,
       provider: 'ollama',
@@ -184,15 +137,6 @@ describe('sanitizeSettingsForBackup - blacklist', () => {
     expect(out['savedBookCoverForLockScreenPath']).toBeUndefined();
   });
 
-  it('strips the per-device Obsidian vault settings', () => {
-    const out = rec(
-      sanitizeSettingsForBackup(
-        makeSettings({ obsidian: { enabled: true, folder: '/Users/me/Vault/Readest' } }),
-      ),
-    );
-    expect(out['obsidian']).toBeUndefined();
-  });
-
   it('strips per-device identity fields and WebDAV bookkeeping', () => {
     const out = rec(sanitizeSettingsForBackup(makeSettings()));
     expect(out['replicaDeviceId']).toBeUndefined();
@@ -204,13 +148,6 @@ describe('sanitizeSettingsForBackup - blacklist', () => {
     const full = sanitizeSettingsForBackup(makeSettings(), { includeCredentials: true });
     expect(rec(full.webdav)['deviceId']).toBeUndefined();
     expect(rec(full.webdav)['serverUrl']).toBe('https://dav.example');
-  });
-
-  it('strips sync cursors for reading integrations', () => {
-    const out = rec(sanitizeSettingsForBackup(makeSettings()));
-    expect(rec(out['readwise'])['lastSyncedAt']).toBeUndefined();
-    expect(rec(out['neodb'])['lastSyncedAt']).toBeUndefined();
-    expect(rec(out['anilist'])['lastSyncedAt']).toBeUndefined();
   });
 
   it('strips transient runtime state', () => {
@@ -255,20 +192,10 @@ describe('sanitizeSettingsForBackup - blacklist', () => {
 describe('sanitizeSettingsForBackup - credentials', () => {
   it('strips credentials by default', () => {
     const out = sanitizeSettingsForBackup(makeSettings());
-    expect(rec(out.readwise)['accessToken']).toBeUndefined();
-    expect(rec(out.neodb)['accessToken']).toBeUndefined();
-    expect(rec(out.neodb)['client']).toBeUndefined();
-    expect(rec(out.anilist)['accessToken']).toBeUndefined();
     expect(rec(out.aiSettings)['aiGatewayApiKey']).toBeUndefined();
     expect(rec(out.aiSettings)['openrouterApiKey']).toBeUndefined();
     // non-credential aiSettings fields survive
     expect(rec(out.aiSettings)['ollamaBaseUrl']).toBe('http://localhost');
-    expect(out.opdsCatalogs[0]!.username).toBeUndefined();
-    expect(out.opdsCatalogs[0]!.password).toBeUndefined();
-    expect(out.opdsCatalogs[0]!.accessToken).toBeUndefined();
-    expect(out.opdsCatalogs[0]!.customHeaders).toBeUndefined();
-    expect(out.absServers[0]!.accessToken).toBeUndefined();
-    expect(out.absServers[0]!.refreshToken).toBeUndefined();
     expect(out.customTranslators![0]!.apiKey).toBeUndefined();
     expect(out.customTranslators![0]!.baseUrl).toBe('https://api.example.com/v1');
     expect(out.customTTSServices![0]!.apiKey).toBeUndefined();
@@ -277,14 +204,7 @@ describe('sanitizeSettingsForBackup - credentials', () => {
 
   it('strips each server address with the credentials sent to it', () => {
     const out = sanitizeSettingsForBackup(makeSettings());
-    expect(rec(out.readwise)['baseUrl']).toBeUndefined();
-    expect(rec(out.readwise)['enabled']).toBeUndefined();
     expect(rec(out.aiSettings)['openrouterBaseUrl']).toBeUndefined();
-    expect(rec(out.neodb)['server']).toBeUndefined();
-    expect(rec(out.neodb)['enabled']).toBeUndefined();
-    expect(rec(out.neodb)['username']).toBeUndefined();
-    expect(rec(out.anilist)['enabled']).toBeUndefined();
-    expect(rec(out.anilist)['username']).toBeUndefined();
   });
 
   it('strips the WebDAV server with its sign-in, and whether it is switched on', () => {
@@ -297,27 +217,10 @@ describe('sanitizeSettingsForBackup - credentials', () => {
     expect(webdav['enabled']).toBeUndefined();
   });
 
-  it('keeps non-credential OPDS and ABS fields when stripping credentials', () => {
-    const out = sanitizeSettingsForBackup(makeSettings());
-    expect(out.opdsCatalogs[0]!.id).toBe('cat-1');
-    expect(out.opdsCatalogs[0]!.url).toBe('https://example.com/opds');
-    expect(out.absServers[0]!.id).toBe('abs-1');
-    expect(out.absServers[0]!.url).toBe('https://abs.example');
-  });
-
   it('keeps credentials when includeCredentials is true', () => {
     const out = sanitizeSettingsForBackup(makeSettings(), { includeCredentials: true });
-    expect(out.readwise.accessToken).toBe('rw-token');
-    expect(out.readwise.baseUrl).toBe('https://rw.example');
-    expect(out.neodb.accessToken).toBe('neo-token');
-    expect(out.neodb.client).toEqual({ clientId: 'cid', clientSecret: 'secret' });
-    expect(out.anilist.accessToken).toBe('anilist-token');
     expect(rec(out.aiSettings)['aiGatewayApiKey']).toBe('ai-secret-key');
     expect(rec(out.aiSettings)['openrouterApiKey']).toBe('or-secret-key');
-    expect(out.opdsCatalogs[0]!.username).toBe('opds-user');
-    expect(out.opdsCatalogs[0]!.password).toBe('opds-pass');
-    expect(out.opdsCatalogs[0]!.accessToken).toBe('opds-access-token');
-    expect(out.absServers[0]!.accessToken).toBe('abs-access-token');
     expect(out.customTranslators![0]!.apiKey).toBe('tr-secret');
     expect(out.customTTSServices![0]!.apiKey).toBe('tts-secret');
   });
@@ -326,10 +229,6 @@ describe('sanitizeSettingsForBackup - credentials', () => {
     const out = rec(sanitizeSettingsForBackup(makeSettings(), { includeCredentials: true }));
     expect(out['localBooksDir']).toBeUndefined();
     expect(out['replicaDeviceId']).toBeUndefined();
-    expect(rec(out['anilist'])['lastSyncedAt']).toBeUndefined();
-    expect(rec(out['anilist'])['series']).toEqual({
-      Berserk: { mediaId: 30002, title: 'Berserk', progress: 12 },
-    });
   });
 
   it('every credential path is a string', () => {
@@ -358,124 +257,6 @@ describe('mergeRestoredSettings', () => {
     expect(merged.version).toBe(9);
     expect(merged.migrationVersion).toBe(7);
     expect(merged.replicaDeviceId).toBe('device-uuid-aaa');
-  });
-
-  it('keeps a NeoDB token with the server that issued it', () => {
-    const device = {
-      enabled: true,
-      server: 'https://neodb.social',
-      accessToken: 'device-token',
-      username: 'me',
-      client: { clientId: 'cid', clientSecret: 'secret' },
-      lastSyncedAt: 0,
-    };
-    const current = makeSettings({ neodb: device });
-    const backup = sanitizeSettingsForBackup(
-      makeSettings({
-        neodb: { ...device, server: 'https://eggplant.place', accessToken: 'x', username: 'other' },
-      }),
-    );
-    const merged = mergeRestoredSettings(current, backup);
-    // A backup without credentials cannot move this device to another server.
-    expect(merged.neodb).toMatchObject({
-      server: 'https://neodb.social',
-      accessToken: 'device-token',
-      username: 'me',
-    });
-  });
-
-  it('restores a NeoDB connection whole, never with this device’s app credentials', () => {
-    const current = makeSettings({
-      neodb: {
-        enabled: true,
-        server: 'https://neodb.social',
-        accessToken: 'device-token',
-        username: 'me',
-        client: { clientId: 'cid', clientSecret: 'secret' },
-        lastSyncedAt: 0,
-      },
-    });
-    const backup = sanitizeSettingsForBackup(
-      makeSettings({
-        neodb: {
-          enabled: true,
-          server: 'https://eggplant.place',
-          accessToken: 'pasted-token',
-          username: 'other',
-          lastSyncedAt: 0,
-        },
-      }),
-      { includeCredentials: true },
-    );
-    const merged = mergeRestoredSettings(current, backup);
-    expect(merged.neodb).toMatchObject({
-      server: 'https://eggplant.place',
-      accessToken: 'pasted-token',
-    });
-    expect(merged.neodb?.client).toBeUndefined();
-  });
-
-  it('keeps this device’s last sync time when restoring the same NeoDB account, not its app', () => {
-    const device = {
-      enabled: true,
-      server: 'https://neodb.social',
-      accessToken: 'device-token',
-      username: 'me',
-      client: { clientId: 'cid', clientSecret: 'secret' },
-      lastSyncedAt: 1234,
-    };
-    const current = makeSettings({ neodb: device });
-    const { client: _client, ...pasted } = device;
-    const backup = sanitizeSettingsForBackup(
-      makeSettings({ neodb: { ...pasted, accessToken: 'pasted-token', lastSyncedAt: 99 } }),
-      { includeCredentials: true },
-    );
-    const merged = mergeRestoredSettings(current, backup);
-    expect(merged.neodb).toMatchObject({ accessToken: 'pasted-token', lastSyncedAt: 1234 });
-    expect(merged.neodb?.client).toBeUndefined();
-  });
-
-  it('leaves the AniList sign-in out of a backup, and this device’s alone on restore', () => {
-    const anilist = {
-      enabled: true,
-      accessToken: 'device-token',
-      username: 'me',
-      series: {},
-      lastSyncedAt: 0,
-    };
-    const link = { mediaId: 30642, title: 'Vinland Saga' };
-    const series = { 'Vinland Saga': { ...link, progress: 6 } };
-    const backup = sanitizeSettingsForBackup(
-      makeSettings({ anilist: { ...anilist, accessToken: 'x', username: 'other', series } }),
-    );
-    expect(JSON.stringify(backup.anilist)).not.toMatch(/"x"|other/);
-    const merged = mergeRestoredSettings(makeSettings({ anilist }), backup);
-    expect(merged.anilist).toMatchObject({
-      accessToken: 'device-token',
-      username: 'me',
-      // Chapter 6 went to the other account: this one's list has to be asked.
-      series: { 'Vinland Saga': { ...link, progress: 0 } },
-    });
-  });
-
-  it('asks AniList about every linked series again after a restore', () => {
-    const anilist = { enabled: true, username: 'me', lastSyncedAt: 0 };
-    const own = { mediaId: 30642, title: 'Vinland Saga', progress: 6 };
-    const theirs = { mediaId: 30002, title: 'Berserk', progress: 12 };
-    const backup = sanitizeSettingsForBackup(
-      makeSettings({ anilist: { ...anilist, accessToken: 'theirs', series: { Berserk: theirs } } }),
-      { includeCredentials: true },
-    );
-    const merged = mergeRestoredSettings(
-      makeSettings({
-        anilist: { ...anilist, accessToken: 'mine', series: { 'Vinland Saga': own } },
-      }),
-      backup,
-    );
-    expect(merged.anilist).toMatchObject({
-      accessToken: 'theirs',
-      series: { 'Vinland Saga': { ...own, progress: 0 }, Berserk: { ...theirs, progress: 0 } },
-    });
   });
 
   it("keeps this device's WebDAV server and sign-in when the backup has none", () => {
@@ -518,43 +299,15 @@ describe('mergeRestoredSettings', () => {
     });
   });
 
-  it("keeps this device's readwise, AI gateway and translation servers when the backup has no credentials", () => {
+  it("keeps this device's AI gateway and translation servers when the backup has no credentials", () => {
     const backup = sanitizeSettingsForBackup(
       makeSettings({
-        readwise: { enabled: true, accessToken: 'x', lastSyncedAt: 0, baseUrl: 'https://rw.other' },
         aiSettings: { ...makeSettings().aiSettings, openrouterBaseUrl: 'https://llm.other/v1' },
       }),
     );
     const merged = mergeRestoredSettings(makeSettings(), backup);
-    expect(merged.readwise).toMatchObject({
-      enabled: true,
-      accessToken: 'rw-token',
-      baseUrl: 'https://rw.example',
-    });
     expect(merged.aiSettings.openrouterBaseUrl).toBe('https://openrouter.ai/api/v1');
     expect(merged.aiSettings.openrouterApiKey).toBe('or-secret-key');
-  });
-
-  it('restores a server with its own credentials and none of this device’s', () => {
-    const device = makeSettings({
-      readwise: {
-        enabled: true,
-        accessToken: 'device-token',
-        lastSyncedAt: 0,
-        baseUrl: 'https://rw.device',
-      },
-    });
-    const backup = sanitizeSettingsForBackup(
-      makeSettings({
-        readwise: { enabled: true, accessToken: 'other-token', lastSyncedAt: 0 },
-      }),
-      { includeCredentials: true },
-    );
-    const merged = mergeRestoredSettings(device, backup);
-    // The backup's token goes to the official Readwise server, not this
-    // device's custom baseUrl.
-    expect(merged.readwise.accessToken).toBe('other-token');
-    expect(merged.readwise.baseUrl).toBeUndefined();
   });
 
   it('deep-merges nested objects, keeping current-only nested keys', () => {
@@ -609,79 +362,18 @@ describe('mergeRestoredSettings', () => {
   });
 
   it('keeps the sign-in of each listed server the device has', () => {
-    const signIn = {
-      username: 'opds-user',
-      password: 'opds-pass',
-      customHeaders: { 'X-Access': 'opds-header' },
-      accessToken: 'opds-access-token',
-    };
-    const device = makeSettings({
-      opdsCatalogs: [
-        {
-          id: 'cat-1',
-          contentId: 'cat-1',
-          name: 'Mine',
-          url: 'https://example.com/opds',
-          ...signIn,
-        },
-      ],
-      absServers: [
-        {
-          id: 'abs-1',
-          contentId: 'abs-1',
-          name: 'ABS',
-          url: 'https://abs.example',
-          username: 'abs-user',
-          password: 'abs-pass',
-          accessToken: 'a',
-          refreshToken: 'r',
-          addedAt: 1,
-        },
-      ],
-    });
-    // Set up on another device, so under other ids.
-    const other = makeSettings({
-      opdsCatalogs: [
-        { id: 'cat-2', contentId: 'cat-2', name: 'Theirs', url: 'https://example.com/opds' },
-      ],
-      absServers: [
-        { id: 'abs-2', contentId: 'abs-2', name: 'ABS', url: 'https://abs.example', addedAt: 2 },
-      ],
-    });
-    const merged = mergeRestoredSettings(device, sanitizeSettingsForBackup(other));
-    expect(merged.opdsCatalogs).toEqual([
-      {
-        id: 'cat-2',
-        contentId: 'cat-2',
-        name: 'Theirs',
-        url: 'https://example.com/opds',
-        ...signIn,
-      },
-    ]);
-    expect(merged.absServers[0]).toMatchObject({
-      id: 'abs-2',
-      username: 'abs-user',
-      password: 'abs-pass',
-      accessToken: 'a',
-      refreshToken: 'r',
-    });
+    const merged = mergeRestoredSettings(makeSettings(), sanitizeSettingsForBackup(makeSettings()));
     expect(merged.customTranslators![0]!.apiKey).toBe('tr-secret');
     expect(merged.customTTSServices![0]!.apiKey).toBe('tts-secret');
   });
 
   it('never gives a sign-in to another address', () => {
-    const other = makeSettings({
-      opdsCatalogs: [
-        { id: 'cat-1', contentId: 'cat-1', name: 'Moved', url: 'https://other.example/opds' },
-      ],
-    });
+    const other = makeSettings();
     const translator = makeSettings().customTranslators![0]!;
     other.customTranslators = [{ ...translator, baseUrl: 'https://llm.other/v1' }];
     const tts = makeSettings().customTTSServices![0]!;
     other.customTTSServices = [{ ...tts, baseUrl: 'https://tts.other/v1' }];
     const merged = mergeRestoredSettings(makeSettings(), sanitizeSettingsForBackup(other));
-    expect(merged.opdsCatalogs[0]!.username).toBeUndefined();
-    expect(merged.opdsCatalogs[0]!.password).toBeUndefined();
     expect(merged.customTranslators![0]!.apiKey).toBeUndefined();
     expect(merged.customTTSServices![0]!.apiKey).toBeUndefined();
   });
@@ -709,33 +401,6 @@ describe('mergeRestoredSettings', () => {
       ).customTranslators![0]!.apiKey;
     expect(restore('deepl-1')).toBe('deepl-key');
     expect(restore('deepl-2')).toBeUndefined();
-  });
-
-  it('keeps the OPDS sign-in token of a catalog this device signed in to', () => {
-    const catalog = {
-      id: 'cat-1',
-      contentId: 'cat-1',
-      name: 'Shelf',
-      url: 'https://example.com/opds',
-    };
-    const device = makeSettings({ opdsCatalogs: [{ ...catalog, accessToken: 'AT' }] });
-    const backup = sanitizeSettingsForBackup(makeSettings({ opdsCatalogs: [catalog] }));
-    expect(mergeRestoredSettings(device, backup).opdsCatalogs[0]!.accessToken).toBe('AT');
-  });
-
-  it('never signs this device out of or into a server it did not choose', () => {
-    const device = makeSettings({
-      readwise: { enabled: true, accessToken: 'device-token', lastSyncedAt: 0 },
-    });
-    // A backup with credentials from another account replaces the connection whole.
-    const backup = sanitizeSettingsForBackup(
-      makeSettings({
-        readwise: { enabled: false, accessToken: 'other-token', lastSyncedAt: 0 },
-      }),
-      { includeCredentials: true },
-    );
-    const merged = mergeRestoredSettings(device, backup);
-    expect(merged.readwise).toMatchObject({ enabled: false, accessToken: 'other-token' });
   });
 
   describe('bookshelf rows', () => {

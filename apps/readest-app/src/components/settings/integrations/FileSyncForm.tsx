@@ -47,8 +47,6 @@ interface FileSyncFormProps {
    * so a manual sync that would just fail isn't offered.
    */
   syncNowDisabled?: boolean;
-  /** Optional trailing actions rendered inside the Sync card (Browse, Disconnect). */
-  footer?: React.ReactNode;
 }
 
 /**
@@ -80,7 +78,6 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
   stored,
   persist,
   syncNowDisabled = false,
-  footer,
 }) => {
   const _ = useTranslation();
   const { settings } = useSettingsStore();
@@ -95,7 +92,8 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
   const endSync = useFileSyncStore((s) => s.endSync);
   const setLastError = useFileSyncStore((s) => s.setLastError);
 
-  const handleToggleSyncBooks = () => persist({ syncBooks: !(stored.syncBooks ?? false) });
+  const uploadBooks = stored.syncBooks ?? !stored.enabled;
+  const handleToggleSyncBooks = () => persist({ syncBooks: !uploadBooks });
   const handleToggleSyncProgress = () => persist({ syncProgress: !(stored.syncProgress ?? true) });
   const handleToggleSyncNotes = () => persist({ syncNotes: !(stored.syncNotes ?? true) });
   const handleToggleSyncFonts = () => persist({ syncFonts: !(stored.syncFonts ?? true) });
@@ -198,7 +196,7 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
       <SettingsSwitchRow
         label={_('Upload Book Files')}
         description={_('Uploads book files to your WebDAV server')}
-        checked={stored.syncBooks ?? false}
+        checked={uploadBooks}
         onChange={handleToggleSyncBooks}
       />
       <SettingsSwitchRow
@@ -237,37 +235,36 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
           ]}
         />
       </SettingsRow>
-      <SettingsRow
-        label={statusLabel}
-        description={
-          syncProgressDetail ? (
-            <span className='line-clamp-1'>{syncProgressDetail}</span>
-          ) : lastError ? (
-            <span className='line-clamp-1'>{lastError}</span>
-          ) : undefined
-        }
-      >
-        <button
-          type='button'
-          onClick={handleSyncNow}
-          disabled={isSyncing || syncNowDisabled}
-          className={clsx(
-            'btn btn-ghost btn-sm h-8 min-h-8 gap-1 px-2',
-            (isSyncing || syncNowDisabled) && 'opacity-60',
-          )}
-          title={_('Sync now')}
-          aria-label={_('Sync now')}
+      {stored.enabled && (
+        <SettingsRow
+          label={statusLabel}
+          description={
+            syncProgressDetail ? (
+              <span className='line-clamp-1'>{syncProgressDetail}</span>
+            ) : lastError ? (
+              <span className='line-clamp-1'>{lastError}</span>
+            ) : undefined
+          }
         >
-          {isSyncing ? (
-            <span className='loading loading-spinner loading-xs' />
-          ) : (
-            <MdCloudSync className='h-4 w-4' />
-          )}
-          {_('Sync now')}
-        </button>
-      </SettingsRow>
-      {footer && (
-        <div className='flex flex-wrap items-center justify-end gap-2 pe-4 py-3'>{footer}</div>
+          <button
+            type='button'
+            onClick={handleSyncNow}
+            disabled={isSyncing || syncNowDisabled}
+            className={clsx(
+              'btn btn-ghost btn-sm h-8 min-h-8 gap-1 px-2',
+              (isSyncing || syncNowDisabled) && 'opacity-60',
+            )}
+            title={_('Sync now')}
+            aria-label={_('Sync now')}
+          >
+            {isSyncing ? (
+              <span className='loading loading-spinner loading-xs' />
+            ) : (
+              <MdCloudSync className='h-4 w-4' />
+            )}
+            {_('Sync now')}
+          </button>
+        </SettingsRow>
       )}
     </BoxedList>
   );

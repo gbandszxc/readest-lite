@@ -195,7 +195,7 @@ vi.mock('@/hooks/useTranslation', () => ({
 // Track TTSController instantiations — this is the assertion target.
 const ttsControllerInstances: unknown[] = [];
 const mockLoadOverlayRecording = vi.hoisted(() => vi.fn(async () => null));
-vi.mock('@/services/audiobookshelf/overlayRecording', () => ({
+vi.mock('@/services/audiobook/overlayRecording', () => ({
   loadOverlayRecording: mockLoadOverlayRecording,
 }));
 
@@ -3840,17 +3840,11 @@ describe('useTTSControl overlay recording', () => {
       await p;
     });
     const controller = ttsControllerInstances[0] as {
-      loadOverlayRecording: (askServer: boolean) => Promise<unknown>;
+      loadOverlayRecording: () => Promise<unknown>;
     };
-    await controller.loadOverlayRecording(false);
+    await controller.loadOverlayRecording();
 
-    expect(mockLoadOverlayRecording).toHaveBeenCalledWith(
-      expect.anything(),
-      mockBookData.book,
-      mockView.book,
-      audiobook,
-      false,
-    );
+    expect(mockLoadOverlayRecording).toHaveBeenCalledWith(mockView.book, audiobook);
   });
 });
 
@@ -3908,35 +3902,6 @@ describe('useTTSControl narration that cannot be used (#9711)', () => {
       for (let i = 0; i < 10; i++) await Promise.resolve();
     });
 
-  it('starts with another voice and says why', async () => {
-    narrationState.problem = 'abs-sign-in';
-    render(<Harness />);
-    const controller = await start();
-
-    expect(controller.speak).toHaveBeenCalled();
-    expect(toasts).toEqual([
-      {
-        type: 'warning',
-        message:
-          'Narration unavailable, reading with another voice\nFailed to connect to the Audiobookshelf server. Check the URL and credentials.',
-      },
-    ]);
-  });
-
-  it('offers a retry when Audiobookshelf cannot be reached', async () => {
-    narrationState.problem = 'abs-unreachable';
-    render(<Harness />);
-    await start();
-    expect(toasts).toMatchObject([
-      {
-        type: 'warning',
-        message:
-          'Narration unavailable, reading with another voice\nUnable to connect to {{server}}',
-        action: { label: 'Retry' },
-      },
-    ]);
-  });
-
   it('says nothing for a book with nothing wrong', async () => {
     render(<Harness />);
     await start();
@@ -3964,7 +3929,7 @@ describe('useTTSControl narration that cannot be used (#9711)', () => {
   });
 
   it('switches to the narration when a retry finds it, and says so again when it does not', async () => {
-    narrationState.problem = 'abs-unreachable';
+    narrationState.problem = 'not-loaded';
     render(<Harness />);
     const controller = await start();
     expect(toasts).toHaveLength(1);
@@ -3984,7 +3949,7 @@ describe('useTTSControl narration that cannot be used (#9711)', () => {
   });
 
   it('drops a retry once Read Aloud was stopped or the book closed', async () => {
-    narrationState.problem = 'abs-unreachable';
+    narrationState.problem = 'not-loaded';
     render(<Harness />);
     const closed = await start();
     closed.retryNarration.mockResolvedValue(true);
@@ -4002,7 +3967,7 @@ describe('useTTSControl narration that cannot be used (#9711)', () => {
   it('says that a retry found the audiobook, but without highlights', async () => {
     // Its own audiobook: the reason is said once for each.
     (mockBookData as { config?: unknown }).config = { audiobook: { createdAt: 9734 } };
-    narrationState.problem = 'abs-unreachable';
+    narrationState.problem = 'not-loaded';
     render(<Harness />);
     const controller = await start();
     controller.retryNarration.mockImplementation(async () => {
@@ -4019,7 +3984,7 @@ describe('useTTSControl narration that cannot be used (#9711)', () => {
   });
 
   it('keeps a voice picked while the retry was looking', async () => {
-    narrationState.problem = 'abs-unreachable';
+    narrationState.problem = 'not-loaded';
     render(<ApiHarness />);
     const controller = await start();
     let answer = (_found: boolean) => {};
@@ -4039,7 +4004,7 @@ describe('useTTSControl narration that cannot be used (#9711)', () => {
   it('keeps a voice picked during the retry that is still waiting its turn', async () => {
     throttling.real = true;
     try {
-      narrationState.problem = 'abs-unreachable';
+      narrationState.problem = 'not-loaded';
       render(<ApiHarness />);
       const controller = await start();
       let answer = (_found: boolean) => {};

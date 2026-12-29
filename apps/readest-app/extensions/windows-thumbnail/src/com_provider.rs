@@ -4,13 +4,13 @@
 /// integration. This allows Windows Explorer to show book covers as thumbnails for eBook
 /// files, and to preview them in the preview pane.
 ///
-/// **Important**: Thumbnails and previews are only shown when Readest.exe is the default
+/// **Important**: Thumbnails and previews are only shown when readest-lite.exe is the default
 /// application for the file type.
 ///
-/// ## CLSID: {A1B2C3D4-E5F6-7890-ABCD-EF1234567890}
+/// ## CLSID: {BF538976-3D66-4EEA-93C2-B01782BEA468}
 use std::cell::UnsafeCell;
 use std::ffi::c_void;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
 
 use windows::core::{IUnknown, Interface, GUID, HRESULT, PCWSTR, PWSTR};
@@ -48,11 +48,11 @@ use super::cached_thumbnail_for_path;
 use crate::preview::{create_preview_window, destroy_preview_window};
 
 // ─────────────────────────────────────────────────────────────────────────────
-// CLSID for Readest Thumbnail Provider
+// CLSID for Readest Lite Thumbnail Provider
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// CLSID: {A1B2C3D4-E5F6-7890-ABCD-EF1234567890}
-pub const CLSID_READEST_THUMBNAIL: GUID = GUID::from_u128(0xA1B2C3D4_E5F6_7890_ABCD_EF1234567890);
+/// CLSID: {BF538976-3D66-4EEA-93C2-B01782BEA468}
+pub const CLSID_READEST_THUMBNAIL: GUID = GUID::from_u128(0xBF538976_3D66_4EEA_93C2_B01782BEA468);
 
 /// Supported file extensions
 pub const SUPPORTED_EXTENSIONS: &[&str] = &[
@@ -97,7 +97,7 @@ fn dll_instance() -> HINSTANCE {
 // File Association Check
 // ─────────────────────────────────────────────────────────────────────────────
 
-/// Check if Readest.exe is the default application for a given file extension.
+/// Check if readest-lite.exe is the default application for a given file extension.
 fn is_readest_default_for_extension(ext: &str) -> bool {
     let ext_wide: Vec<u16> = ext.encode_utf16().chain(std::iter::once(0)).collect();
     let mut buffer = [0u16; 260];
@@ -116,7 +116,7 @@ fn is_readest_default_for_extension(ext: &str) -> bool {
         if result.is_ok() {
             let len = buffer.iter().position(|&c| c == 0).unwrap_or(buffer.len());
             let path = String::from_utf16_lossy(&buffer[..len]).to_lowercase();
-            return path.contains("readest");
+            return path.ends_with(r"\readest-lite.exe");
         }
     }
 
@@ -124,7 +124,7 @@ fn is_readest_default_for_extension(ext: &str) -> bool {
 }
 
 /// Check if Readest is the default app for a specific file path.
-fn is_readest_default_for_file(path: &PathBuf) -> bool {
+fn is_readest_default_for_file(path: &Path) -> bool {
     if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
         let ext_with_dot = format!(".{}", ext.to_lowercase());
         return is_readest_default_for_extension(&ext_with_dot);
@@ -597,9 +597,9 @@ unsafe fn register_server_impl() -> Result<(), HRESULT> {
 
     // CLSID key
     let clsid_key = create_reg_key(HKEY_CLASSES_ROOT, &format!("CLSID\\{}", clsid))?;
-    set_reg_value(clsid_key, "", "Readest Thumbnail Provider")?;
+    set_reg_value(clsid_key, "", "Readest Lite Thumbnail Provider")?;
     set_reg_value(clsid_key, "AppID", APPID_PREVHOST)?;
-    set_reg_value(clsid_key, "DisplayName", "Readest Preview Handler")?;
+    set_reg_value(clsid_key, "DisplayName", "Readest Lite Preview Handler")?;
 
     // CRITICAL: DisableProcessIsolation = 1
     let disable_isolation_name = to_wide("DisableProcessIsolation");
@@ -636,7 +636,7 @@ unsafe fn register_server_impl() -> Result<(), HRESULT> {
     }
 
     let handlers_key = create_reg_key(HKEY_LOCAL_MACHINE, PREVIEW_HANDLERS_KEY)?;
-    set_reg_value(handlers_key, &clsid, "Readest Preview Handler")?;
+    set_reg_value(handlers_key, &clsid, "Readest Lite Preview Handler")?;
     let _ = RegCloseKey(handlers_key);
     Ok(())
 }
@@ -699,11 +699,11 @@ mod tests {
 
     #[test]
     fn claims_only_free_or_own_slots() {
-        let ours = "{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}";
+        let ours = "{BF538976-3D66-4EEA-93C2-B01782BEA468}";
         assert!(may_claim_slot(None, ours));
         assert!(may_claim_slot(Some(""), ours));
         assert!(may_claim_slot(
-            Some("{a1b2c3d4-e5f6-7890-abcd-ef1234567890}"),
+            Some("{bf538976-3d66-4eea-93c2-b01782bea468}"),
             ours
         ));
         // Edge's PDF previewer

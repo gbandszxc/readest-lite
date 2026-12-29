@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MdVisibility, MdVisibilityOff } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation, type TranslationFunc } from '@/hooks/useTranslation';
@@ -11,8 +11,14 @@ import {
   WebDAVConnectResult,
 } from '@/services/sync/providers/webdav/client';
 import { buildWebDAVConnectSettings } from '@/services/sync/providers/webdav/connectSettings';
-import { SYNC_BASE_DIR } from '@/services/sync/file/layout';
-import { BoxedList, SettingsInput, SettingsRow, SettingsSelect } from '../primitives';
+import { buildBasePath, SYNC_BASE_DIR } from '@/services/sync/file/layout';
+import {
+  BoxedList,
+  NavigationRow,
+  SettingsInput,
+  SettingsRow,
+  SettingsSelect,
+} from '../primitives';
 import FileSyncForm from './FileSyncForm';
 import WebDAVBrowsePane from './WebDAVBrowsePane';
 import { forgetCloudProviderConnection, persistCloudProviderEnabled } from './cloudSync';
@@ -20,7 +26,6 @@ import { forgetCloudProviderConnection, persistCloudProviderEnabled } from './cl
 const DEFAULT_FOLDER = 'readest';
 const NUTSTORE_URL = 'https://dav.jianguoyun.com/dav/';
 
-// Probe the parent. The engine creates the leaf with MKCOL on the first write.
 const splitDirectory = (value: string) => {
   const parts = value.trim().split('/').filter(Boolean);
   if (
@@ -42,6 +47,8 @@ const formatConnectError = (_: TranslationFunc, result: WebDAVConnectResult): st
       return _('Server URL is required');
     case 'AUTH_FAILED':
       return _('Authentication failed');
+    case 'NOT_DIRECTORY':
+      return _('The sync path is not a folder');
     case 'ROOT_NOT_FOUND':
       return _('Root directory not found');
     case 'UNEXPECTED_STATUS':
@@ -57,7 +64,13 @@ const formatConnectError = (_: TranslationFunc, result: WebDAVConnectResult): st
  * owns the header). Shows the connection form (with Test Connection and Save),
  * then the sync controls + optional server browser when a connection is active.
  */
-const WebDAVForm: React.FC = () => {
+const WebDAVForm = ({
+  managing = false,
+  onManage,
+}: {
+  managing?: boolean;
+  onManage?: () => void;
+}) => {
   const _ = useTranslation();
   const { settings, setSettings, saveSettings } = useSettingsStore();
   const { envConfig, appService } = useEnv();
@@ -113,7 +126,7 @@ const WebDAVForm: React.FC = () => {
     setIsTesting(true);
     const result = await checkConnection(
       { serverUrl: url.trim(), username, password },
-      folder.rootPath,
+      buildBasePath({ parent: folder.rootPath, folder: folder.syncFolder }),
     );
     setIsTesting(false);
     if (result.success) {
@@ -131,7 +144,8 @@ const WebDAVForm: React.FC = () => {
     setIsSaving(true);
     const result = await checkConnection(
       { serverUrl: url.trim(), username, password },
-      folder.rootPath,
+      buildBasePath({ parent: folder.rootPath, folder: folder.syncFolder }),
+      stored?.strategy !== 'receive',
     );
     if (!result.success) {
       eventDispatcher.dispatch('toast', {
@@ -182,11 +196,20 @@ const WebDAVForm: React.FC = () => {
     await saveSettings(envConfig, next);
   };
 
+  if (managing) {
+    return <FileSyncForm kind='webdav' stored={stored ?? {}} persist={persistWebdav} />;
+  }
+
   const busy = isSaving || isTesting || isForgetting;
   const canSubmit = !!url.trim() && !!username && !!folder && !busy;
 
   return (
     <div className='space-y-5'>
+      {onManage && (
+        <BoxedList>
+          <NavigationRow title={_('Manage Sync')} onClick={onManage} />
+        </BoxedList>
+      )}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -329,34 +352,27 @@ const WebDAVForm: React.FC = () => {
 
       {isActive && (
         <>
-          <FileSyncForm
-            kind='webdav'
-            stored={stored}
-            persist={persistWebdav}
-            footer={
-              <>
-                <button
-                  type='button'
-                  onClick={() => setShowBrowse((v) => !v)}
-                  aria-expanded={showBrowse}
-                  className='btn btn-ghost eink-bordered h-9 min-h-9 rounded-lg px-3 text-sm font-medium'
-                >
-                  {_('Browse server')}
-                </button>
-                <button
-                  type='button'
-                  onClick={() => void handleDisconnect()}
-                  disabled={busy}
-                  className={clsx(
-                    'btn btn-ghost eink-bordered text-error h-9 min-h-9 rounded-lg px-3 text-sm font-medium',
-                    busy && 'opacity-60',
-                  )}
-                >
-                  {_('Disconnect')}
-                </button>
-              </>
-            }
-          />
+          <div className='flex flex-wrap justify-end gap-2 px-4'>
+            <button
+              type='button'
+              onClick={() => setShowBrowse((v) => !v)}
+              aria-expanded={showBrowse}
+              className='btn btn-ghost eink-bordered h-9 min-h-9 rounded-lg px-3 text-sm font-medium'
+            >
+              {_('Browse server')}
+            </button>
+            <button
+              type='button'
+              onClick={() => void handleDisconnect()}
+              disabled={busy}
+              className={clsx(
+                'btn btn-ghost eink-bordered text-error h-9 min-h-9 rounded-lg px-3 text-sm font-medium',
+                busy && 'opacity-60',
+              )}
+            >
+              {_('Disconnect')}
+            </button>
+          </div>
           {showBrowse && (
             <WebDAVBrowsePane
               key={JSON.stringify([stored.serverUrl, stored.rootPath, stored.syncFolder])}

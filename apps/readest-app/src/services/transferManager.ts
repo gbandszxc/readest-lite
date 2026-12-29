@@ -7,7 +7,7 @@ import { recordFlow } from '@/services/sync/dataFlow/log';
 import { TranslationFunc } from '@/hooks/useTranslation';
 import { createProgressThrottle, ProgressPayload } from '@/utils/transfer';
 import { eventDispatcher } from '@/utils/event';
-import { isAbsOfflineCapable, isAudiobook } from '@/utils/audiobook';
+import { isAudiobook } from '@/utils/audiobook';
 import { isMetered } from '@/utils/network';
 import { discardDeletedDownload, getPurgeCount } from '@/services/deletedDownload';
 import { runFileBookDownload } from '@/services/sync/file/runLibrarySync';
@@ -138,31 +138,6 @@ class TransferManager {
     }
     this.persistQueue();
   }
-
-  /**
-   * Queue an offline download of an Audiobookshelf book's media (#6256). A
-   * 'book' download row, so the shelf's progress overlay tracks it like any
-   * book download; executeBookTransfer routes it to the ABS downloader.
-   */
-  queueAbsOfflineDownload(book: Book, priority: number = 10): string | null {
-    if (!this.isReady()) {
-      console.warn('TransferManager not initialized');
-      return null;
-    }
-    if (!isAbsOfflineCapable(book)) return null;
-
-    const store = useTransferStore.getState();
-    const existing = store.getTransferByBookHash(book.hash, 'download');
-    if (existing) {
-      return existing.id;
-    }
-
-    const transferId = store.addTransfer(book.hash, book.title, 'download', priority);
-    this.persistQueue();
-    this.processQueue();
-    return transferId;
-  }
-
   cancelTransfer(transferId: string): void {
     if (useTransferStore.getState().transfers[transferId]?.kind === 'file') return;
     const controller = this.abortControllers.get(transferId);
@@ -299,7 +274,7 @@ class TransferManager {
     };
 
     try {
-      await this.executeBookTransfer(transfer, progressHandler, abortController);
+      await this.executeBookTransfer(transfer, progressHandler);
       // A transfer that cannot stop mid-flight must not report success once cancelled.
       if (abortController.signal.aborted) return;
 
@@ -370,18 +345,6 @@ class TransferManager {
   /** A book entry in the data flow log is a file that moved, never its metadata. */
   private recordBookFile(transfer: TransferItem, error?: string): void {
     if (transfer.kind !== 'book' || transfer.type !== 'download') return;
-    const book = this.getLibrary!().find((b) => b.hash === transfer.bookHash);
-    const isAbs = book?.format === 'ABS';
-    if (isAbs) {
-      recordFlow({
-        connector: 'audiobookshelf',
-        direction: 'pull',
-        kind: 'books',
-        bookTitle: transfer.bookTitle,
-        error,
-      });
-      return;
-    }
     // Successful WebDAV downloads are recorded by runFileBookDownload.
     if (error) {
       recordFlow({
@@ -397,7 +360,6 @@ class TransferManager {
   private async executeBookTransfer(
     transfer: TransferItem,
     progressHandler: (p: ProgressPayload) => void,
-    abortController: AbortController,
   ): Promise<void> {
     const _ = this._!;
     const library = this.getLibrary!();
@@ -419,7 +381,7 @@ class TransferManager {
     const purgesBefore = getPurgeCount(book.hash);
     let failure: unknown;
     try {
-      await this.downloadBookFile(transfer, downloaded, progressHandler, abortController.signal);
+      await this.downloadBookFile(transfer, downloaded, progressHandler);
     } catch (error) {
       failure = error;
     }
@@ -429,27 +391,14 @@ class TransferManager {
       return;
     }
     if (failure) throw failure;
-    await this.saveTransferFields(before, downloaded, [
-      'downloadedAt',
-      'coverDownloadedAt',
-      'absDownloadedAt',
-    ]);
+    await this.saveTransferFields(before, downloaded, ['downloadedAt', 'coverDownloadedAt']);
   }
 
   private async downloadBookFile(
     transfer: TransferItem,
     book: Book,
     progressHandler: (p: ProgressPayload) => void,
-    signal: AbortSignal,
   ): Promise<void> {
-    if (book.format === 'ABS') {
-      const { downloadAbsForOffline } = await import('@/services/audiobookshelf/offline');
-      await downloadAbsForOffline(this.appService!, book, progressHandler, signal);
-      if (signal.aborted) throw new Error('Download cancelled');
-      book.absDownloadedAt = Date.now();
-      return;
-    }
-
     const settings = useSettingsStore.getState().settings;
     if (getActiveFileSyncBackends(settings).length === 0) {
       throw new Error(this._!('Failed to download book: {{title}}', { title: book.title }));

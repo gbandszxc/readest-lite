@@ -50,11 +50,6 @@ vi.mock('@/utils/book', () => ({
 vi.mock('@/utils/path', () => ({ getBaseFilename: vi.fn((n: string) => n) }));
 vi.mock('@/services/constants', () => ({ SUPPORTED_LANGNAMES: {} }));
 vi.mock('@/libs/document', () => ({ DocumentLoader: vi.fn() }));
-vi.mock('@/services/opds/pseStream', () => ({
-  isPseStreamFileName: () => false,
-  openPseStreamBook: vi.fn(),
-  parsePseStreamFileName: vi.fn(),
-}));
 vi.mock('@/services/rss/feedBookUrl', () => ({ isFeedBookUrl: () => false }));
 vi.mock('@/services/rss/feedReader', () => ({ openFeedBookDoc: vi.fn() }));
 

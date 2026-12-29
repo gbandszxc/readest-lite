@@ -158,6 +158,14 @@ describe('ViewMenu WebDAV sync row', () => {
     expect(screen.getByText('Syncing…')).toBeTruthy();
   });
 
+  it('opens connection settings instead of syncing a disconnected account', () => {
+    store.state.settings.webdav = { ...configuredWebdav, enabled: false };
+    render(<ViewMenu bookKey='book-1' />);
+    fireEvent.click(screen.getByText('Disconnected'));
+    expect(mockSetRequestedSubPage).toHaveBeenCalledWith('webdav');
+    expect(mockDispatch).not.toHaveBeenCalled();
+  });
+
   it('opens WebDAV settings when no server is configured', () => {
     store.state.settings.webdav = {
       enabled: false,
@@ -169,7 +177,7 @@ describe('ViewMenu WebDAV sync row', () => {
     render(<ViewMenu bookKey='book-1' />);
 
     expect(screen.getByText('Not connected')).toBeTruthy();
-    expect(screen.getByText('Configure WebDAV')).toBeTruthy();
+    expect(screen.getByText('WebDAV Sync')).toBeTruthy();
     fireEvent.click(screen.getByText('Not connected'));
 
     expect(mockSetRequestedPanel).toHaveBeenCalledWith('Integrations');

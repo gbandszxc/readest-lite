@@ -15,7 +15,6 @@ import { isWebAppPlatform } from '@/services/environment';
 import { eventDispatcher } from '@/utils/event';
 import { canPairAudiobook } from '@/utils/audiobook';
 import { DOWNLOAD_READEST_URL } from '@/services/constants';
-import { getChapterSeries } from '@/services/anilist';
 import { saveViewSettings } from '@/helpers/settings';
 import { setProofreadRulesVisibility } from '@/app/reader/components/ProofreadRules';
 import { setAboutDialogVisible } from '@/components/AboutWindow';
@@ -142,42 +141,6 @@ const BookMenu: React.FC<BookMenuProps> = ({
     eventDispatcher.dispatch('pull-file-sync', { bookKey: sideBarBookKey });
     setIsDropdownOpen?.(false);
   };
-  const handlePushReadwise = () => {
-    eventDispatcher.dispatch('readwise-push-all', { bookKey: sideBarBookKey });
-    setIsDropdownOpen?.(false);
-  };
-  const handlePushObsidian = () => {
-    eventDispatcher.dispatch('obsidian-push-all', { bookKey: sideBarBookKey });
-    setIsDropdownOpen?.(false);
-  };
-  const handlePushNeoDBProgress = () => {
-    eventDispatcher.dispatch('neodb-push-progress', { bookKey: sideBarBookKey });
-    setIsDropdownOpen?.(false);
-  };
-  const handlePushNeoDBNotes = () => {
-    eventDispatcher.dispatch('neodb-push-notes', { bookKey: sideBarBookKey });
-    setIsDropdownOpen?.(false);
-  };
-  const handleLinkNeoDBBook = () => {
-    eventDispatcher.dispatch('neodb-link-book', { bookKey: sideBarBookKey });
-    setIsDropdownOpen?.(false);
-  };
-  const neodbEnabled = !!(settings.neodb?.enabled && settings.neodb.accessToken);
-  const neodbLink =
-    bookConfig?.neodb?.server === settings.neodb?.server ? bookConfig?.neodb : undefined;
-  const handlePushAniListProgress = () => {
-    eventDispatcher.dispatch('anilist-push-progress', { bookKey: sideBarBookKey });
-    setIsDropdownOpen?.(false);
-  };
-  const handleLinkAniListSeries = () => {
-    eventDispatcher.dispatch('anilist-link-series', { bookKey: sideBarBookKey });
-    setIsDropdownOpen?.(false);
-  };
-  const anilistEnabled = !!(settings.anilist?.enabled && settings.anilist.accessToken);
-  const anilistSeries =
-    anilistEnabled && bookData?.book ? getChapterSeries(bookData.book) : undefined;
-  const anilistLink = anilistSeries ? settings.anilist.series[anilistSeries] : undefined;
-  const obsidianEnabled = !!(settings.obsidian?.enabled && settings.obsidian.folder);
   const webdavEnabled = !!settings.webdav?.enabled;
   // Routed through Annotator (per-book, long-lived) so that the
   // confirmation dialog isn't unmounted with the dropdown menu.
@@ -236,59 +199,12 @@ const BookMenu: React.FC<BookMenuProps> = ({
         ) : (
           <MenuItem label={_('Enter Parallel Sync')} onClick={handleSetParallel} />
         ))}
-      {(webdavEnabled ||
-        settings.readwise.enabled ||
-        neodbEnabled ||
-        anilistSeries ||
-        obsidianEnabled) && <hr aria-hidden='true' className='border-base-200 my-1' />}
+      {webdavEnabled && <hr aria-hidden='true' className='border-base-200 my-1' />}
       {webdavEnabled && (
         <MenuItem label={_('WebDAV Sync')} detailsOpen={false} buttonClass='py-2'>
           <ul className='flex flex-col ps-1'>
             <MenuItem label={_('Push Progress')} noIcon onClick={handlePushFileSync} />
             <MenuItem label={_('Pull Progress')} noIcon onClick={handlePullFileSync} />
-          </ul>
-        </MenuItem>
-      )}
-      {settings.readwise.enabled && (
-        <MenuItem label={_('Readwise Sync')} detailsOpen={false} buttonClass='py-2'>
-          <ul className='flex flex-col ps-1'>
-            <MenuItem label={_('Push Highlights')} noIcon onClick={handlePushReadwise} />
-          </ul>
-        </MenuItem>
-      )}
-      {obsidianEnabled && (
-        <MenuItem label={_('Obsidian Sync')} detailsOpen={false} buttonClass='py-2'>
-          <ul className='flex flex-col ps-1'>
-            <MenuItem label={_('Push Notes')} noIcon onClick={handlePushObsidian} />
-          </ul>
-        </MenuItem>
-      )}
-      {neodbEnabled && (
-        <MenuItem label={_('NeoDB Sync')} detailsOpen={false} buttonClass='py-2'>
-          <ul className='flex flex-col ps-1'>
-            <MenuItem label={_('Push Progress')} noIcon onClick={handlePushNeoDBProgress} />
-            <MenuItem label={_('Push Notes')} noIcon onClick={handlePushNeoDBNotes} />
-            <MenuItem
-              label={_('Link Book')}
-              description={neodbLink?.title}
-              noIcon
-              onClick={handleLinkNeoDBBook}
-            />
-          </ul>
-        </MenuItem>
-      )}
-      {anilistSeries && (
-        <MenuItem label={_('AniList Sync')} detailsOpen={false} buttonClass='py-2'>
-          <ul className='flex flex-col ps-1'>
-            {anilistLink && (
-              <MenuItem label={_('Push Progress')} noIcon onClick={handlePushAniListProgress} />
-            )}
-            <MenuItem
-              label={_('Link Series')}
-              description={anilistLink?.title}
-              noIcon
-              onClick={handleLinkAniListSeries}
-            />
           </ul>
         </MenuItem>
       )}
@@ -323,7 +239,7 @@ const BookMenu: React.FC<BookMenuProps> = ({
       <MenuItem label={_('Reload Page')} shortcut='Shift+R' onClick={handleReloadPage} />
       <hr aria-hidden='true' className='border-base-200 my-1' />
       {isWebAppPlatform() && <MenuItem label={_('Download Readest')} onClick={downloadReadest} />}
-      <MenuItem label={_('About Readest')} onClick={showAboutReadest} />
+      <MenuItem label={_('About Readest Lite')} onClick={showAboutReadest} />
     </Menu>
   );
 };

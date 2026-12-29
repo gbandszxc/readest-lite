@@ -2,39 +2,18 @@ import clsx from 'clsx';
 import React, { useEffect, useState } from 'react';
 import { MdChevronRight } from 'react-icons/md';
 import { PiSparkle } from 'react-icons/pi';
-import {
-  RiRssLine,
-  RiBookReadLine,
-  RiBookMarkedLine,
-  RiBookletLine,
-  RiMarkdownLine,
-  RiWifiLine,
-  RiCloudLine,
-  RiHeadphoneLine,
-  RiAlertLine,
-  RiInformationLine,
-} from 'react-icons/ri';
-import { useEnv } from '@/context/EnvContext';
+import { RiWifiLine, RiCloudLine, RiAlertLine, RiInformationLine } from 'react-icons/ri';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
-import { useCustomOPDSStore } from '@/store/customOPDSStore';
-import { useABSServerStore } from '@/store/absServerStore';
 import { useFileSyncStore } from '@/store/fileSyncStore';
 import { useLocalSendStore } from '@/store/localsendStore';
-import { CatalogManager } from '@/app/opds/components/CatalogManager';
 import { isTauriAppPlatform } from '@/services/environment';
-import { canSignInToAniList } from '@/services/anilist/anilistOAuth';
 import {
   getLocalSendAlias,
   isLocalSendEnabled,
   setLocalSendEnabled,
 } from '@/services/localsend/devicePrefs';
 import { eventDispatcher } from '@/utils/event';
-import ABSForm from './integrations/ABSForm';
-import ReadwiseForm from './integrations/ReadwiseForm';
-import NeoDBForm from './integrations/NeoDBForm';
-import AniListForm from './integrations/AniListForm';
-import ObsidianForm from './integrations/ObsidianForm';
 import LocalSendForm from './integrations/LocalSendForm';
 import WebDAVForm from './integrations/WebDAVForm';
 import { getWebDAVRowStatus } from './integrations/cloudSyncStatus';
@@ -44,50 +23,14 @@ import { useFlowConnectors, useFlowState } from './integrations/useFlowConnector
 import AIServices from './AIServices';
 import AIServicesRow from './AIServicesRow';
 import SubPageHeader from './SubPageHeader';
-import { BoxedList, SectionTitle, SettingLabel } from './primitives';
+import { BoxedList, NavigationRow, SectionTitle, SettingLabel } from './primitives';
 
-type SubPage =
-  | 'webdav'
-  | 'readwise'
-  | 'neodb'
-  | 'anilist'
-  | 'obsidian'
-  | 'opds'
-  | 'audiobookshelf'
-  | 'localsend'
-  | 'ai-services'
-  | 'data-flow'
-  | null;
+const SUB_PAGES = ['webdav', 'manage-sync', 'localsend', 'ai-services', 'data-flow'] as const;
+type SubPage = (typeof SUB_PAGES)[number];
 
-const SUB_PAGES: SubPage[] = [
-  'webdav',
-  'readwise',
-  'neodb',
-  'anilist',
-  'obsidian',
-  'opds',
-  'audiobookshelf',
-  'localsend',
-  'ai-services',
-  'data-flow',
-];
-
-/**
- * Integrations panel — single point of discovery for external service config:
- * WebDAV Sync, Readwise, OPDS Catalogs and more.
- *
- * Pattern: boxed list of NavigationRows. Each row pushes the panel into an
- * inline sub-page (with breadcrumb back-navigation matching the Dictionaries
- * pattern) — no nested modals.
- */
 const IntegrationsPanel: React.FC = () => {
   const _ = useTranslation();
-  const { envConfig, appService } = useEnv();
   const { settings, requestedSubPage, setRequestedSubPage } = useSettingsStore();
-  const opdsCatalogs = useCustomOPDSStore((s) => s.catalogs);
-  const opdsCount = opdsCatalogs.filter((c) => !c.deletedAt).length;
-  const absServers = useABSServerStore((s) => s.servers);
-  const absCount = absServers.filter((s) => !s.deletedAt).length;
   // The device name Nearby BookDrop announces once its service is running,
   // so the integrations row can show it in place of a bare "On".
   const localSendAlias = useLocalSendStore((s) => s.status?.alias);
@@ -104,20 +47,9 @@ const IntegrationsPanel: React.FC = () => {
   const isWebDAVSyncing = useFileSyncStore((s) => s.byKind.webdav?.isSyncing ?? false);
   const webdavLastError = useFileSyncStore((s) => s.lastErrorByKind.webdav);
 
-  const [subPage, setSubPage] = useState<SubPage>(null);
+  const [subPage, setSubPage] = useState<SubPage | null>(null);
   const flowConnectors = useFlowConnectors();
   const flowState = useFlowState();
-
-  // Hydrate the OPDS store from settings so the row's catalog count is
-  // accurate on first open.
-  useEffect(() => {
-    void useCustomOPDSStore.getState().loadCustomOPDSCatalogs(envConfig);
-  }, [envConfig]);
-
-  // Same hydration as above, for the Audiobookshelf server list.
-  useEffect(() => {
-    void useABSServerStore.getState().loadABSServers(envConfig);
-  }, [envConfig]);
 
   // Deep-link consumption: when a caller sets `requestedSubPage` before opening
   // the dialog, drill straight into that sub-page on mount and clear it. The
@@ -131,66 +63,26 @@ const IntegrationsPanel: React.FC = () => {
     setRequestedSubPage(null);
   }, [requestedSubPage, setRequestedSubPage]);
 
-  if (subPage === 'webdav')
+  if (subPage === 'webdav' || subPage === 'manage-sync') {
+    const managing = subPage === 'manage-sync';
     return (
       <div className='my-4 w-full'>
         <SubPageHeader
-          parentLabel={_('Integrations')}
-          currentLabel={_('WebDAV Sync')}
+          parentLabel={managing ? _('WebDAV Sync') : _('Integrations')}
+          currentLabel={managing ? _('Manage Sync') : _('WebDAV Sync')}
           description={_('Sync books, reading progress, notes and fonts to your own WebDAV server')}
-          onBack={() => setSubPage(null)}
+          onBack={() => setSubPage(managing ? 'webdav' : null)}
         />
-        <WebDAVForm />
+        <WebDAVForm managing={managing} onManage={() => setSubPage('manage-sync')} />
       </div>
     );
+  }
   if (subPage === 'ai-services')
     return <AIServices parentLabel={_('Integrations')} onBack={() => setSubPage(null)} />;
   if (subPage === 'localsend')
     return (
       <div className='my-4 w-full'>
         <LocalSendForm onBack={() => setSubPage(null)} />
-      </div>
-    );
-  if (subPage === 'readwise')
-    return (
-      <div className='my-4 w-full'>
-        <ReadwiseForm onBack={() => setSubPage(null)} />
-      </div>
-    );
-  if (subPage === 'neodb')
-    return (
-      <div className='my-4 w-full'>
-        <NeoDBForm onBack={() => setSubPage(null)} />
-      </div>
-    );
-  if (subPage === 'anilist')
-    return (
-      <div className='my-4 w-full'>
-        <AniListForm onBack={() => setSubPage(null)} />
-      </div>
-    );
-  if (subPage === 'obsidian')
-    return (
-      <div className='my-4 w-full'>
-        <ObsidianForm onBack={() => setSubPage(null)} />
-      </div>
-    );
-  if (subPage === 'opds')
-    return (
-      <div className='my-4 w-full'>
-        <SubPageHeader
-          parentLabel={_('Integrations')}
-          currentLabel={_('OPDS Catalogs')}
-          description={_('Browse and download books from online catalogs.')}
-          onBack={() => setSubPage(null)}
-        />
-        <CatalogManager inSubPage />
-      </div>
-    );
-  if (subPage === 'audiobookshelf')
-    return (
-      <div className='my-4 w-full'>
-        <ABSForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'data-flow')
@@ -211,18 +103,6 @@ const IntegrationsPanel: React.FC = () => {
       ? `${_('Data Flow')}: ${_('Needs attention')}: ${flowProblems}`
       : _('Data Flow');
 
-  const readwiseStatus = settings.readwise?.enabled ? _('Connected') : _('Not connected');
-  const neodbStatus =
-    settings.neodb?.enabled && settings.neodb.accessToken
-      ? _('Connected as {{user}}', { user: settings.neodb.username })
-      : _('Not connected');
-  const anilistStatus =
-    settings.anilist?.enabled && settings.anilist.accessToken
-      ? _('Connected as {{user}}', { user: settings.anilist.username })
-      : _('Not connected');
-  const obsidianStatus =
-    settings.obsidian?.enabled && settings.obsidian.folder ? _('On') : _('Off');
-
   const webdavConfigured = !!(settings.webdav?.serverUrl && settings.webdav?.username);
   const webdavStatus = getWebDAVRowStatus(_, {
     enabled: !!settings.webdav?.enabled,
@@ -231,9 +111,6 @@ const IntegrationsPanel: React.FC = () => {
     lastError: webdavLastError,
   });
 
-  const opdsStatus =
-    opdsCount > 0 ? _('{{count}} catalog', { count: opdsCount }) : _('No catalogs');
-  const absStatus = absCount > 0 ? _('{{count}} server', { count: absCount }) : _('No servers');
   const localSendName = localSendAlias || getLocalSendAlias();
   const localSendStatus = !localSendEnabled
     ? _('Off')
@@ -266,9 +143,6 @@ const IntegrationsPanel: React.FC = () => {
             {flowProblems > 0 && <span className='text-sm tabular-nums'>{flowProblems}</span>}
           </button>
         </div>
-        <p className='text-base-content/70 text-sm leading-relaxed'>
-          {_('Connect Readest to external services for sync, highlights, and catalogs.')}
-        </p>
       </div>
 
       {/* Nearby BookDrop is the one integration that is on by default, and it
@@ -287,117 +161,19 @@ const IntegrationsPanel: React.FC = () => {
         </div>
       )}
 
-      <div className='w-full' data-setting-id='settings.integrations.cloudSync'>
-        <SectionTitle className='mb-2'>{_('Cloud Sync')}</SectionTitle>
-        <div className='card eink-bordered border-base-200 bg-base-100 border'>
-          <WebDAVRow status={webdavStatus} onClick={() => setSubPage('webdav')} />
-        </div>
-      </div>
-
-      <div className='w-full' data-setting-id='settings.integrations.sync'>
-        <SectionTitle className='mb-2'>{_('Reading Sync')}</SectionTitle>
-        <div className='card eink-bordered border-base-200 bg-base-100 overflow-hidden border'>
-          <div className='divide-base-200 divide-y'>
-            <IntegrationRow
-              icon={RiBookReadLine}
-              title={_('Readwise')}
-              status={readwiseStatus}
-              onClick={() => setSubPage('readwise')}
-            />
-            <IntegrationRow
-              icon={RiBookMarkedLine}
-              title={_('NeoDB')}
-              status={neodbStatus}
-              onClick={() => setSubPage('neodb')}
-            />
-            {canSignInToAniList() && (
-              <IntegrationRow
-                icon={RiBookletLine}
-                title={_('AniList')}
-                status={anilistStatus}
-                onClick={() => setSubPage('anilist')}
-              />
-            )}
-            {/* Writes into a local vault folder: desktop and Android only for now. */}
-            {(appService?.isDesktopApp || appService?.isAndroidApp) && (
-              <IntegrationRow
-                icon={RiMarkdownLine}
-                title={_('Obsidian')}
-                status={obsidianStatus}
-                onClick={() => setSubPage('obsidian')}
-              />
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className='w-full' data-setting-id='settings.integrations.catalogs'>
-        <SectionTitle className='mb-2'>{_('Content Sources')}</SectionTitle>
-        <div className='card eink-bordered border-base-200 bg-base-100 overflow-hidden border'>
-          <div className='divide-base-200 divide-y'>
-            <IntegrationRow
-              icon={RiRssLine}
-              title={_('OPDS Catalogs')}
-              status={opdsStatus}
-              onClick={() => setSubPage('opds')}
-            />
-            <IntegrationRow
-              icon={RiHeadphoneLine}
-              title={_('Audiobookshelf')}
-              status={absStatus}
-              onClick={() => setSubPage('audiobookshelf')}
-            />
-          </div>
-        </div>
-      </div>
+      <BoxedList title={_('Cloud Sync')} data-setting-id='settings.integrations.cloudSync'>
+        <NavigationRow
+          icon={RiCloudLine}
+          title={_('WebDAV Sync')}
+          status={webdavStatus}
+          onClick={() => setSubPage('webdav')}
+        />
+      </BoxedList>
 
       <BoxedList title={_('AI')} data-setting-id='settings.integrations.aiServices'>
         <AIServicesRow icon={PiSparkle} onOpen={() => setSubPage('ai-services')} />
       </BoxedList>
     </div>
-  );
-};
-
-interface WebDAVRowProps {
-  status: string;
-  onClick: () => void;
-}
-
-/** The single WebDAV sync card/row: status at a glance, opens the WebDAV sub-page. */
-const WebDAVRow: React.FC<WebDAVRowProps> = ({ status, onClick }) => {
-  const _ = useTranslation();
-  return (
-    <button
-      type='button'
-      onClick={onClick}
-      className={clsx(
-        'group flex w-full items-center gap-3 px-4 py-3 text-start',
-        'transition-colors duration-150',
-        'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset',
-      )}
-    >
-      <span
-        className={clsx(
-          'flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
-          'bg-base-200 text-base-content/70',
-          'transition-colors duration-150',
-          'group-hover:bg-base-300/70',
-        )}
-      >
-        <RiCloudLine className='h-5 w-5' />
-      </span>
-      <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-        <SettingLabel>{_('WebDAV Sync')}</SettingLabel>
-        <span className='text-base-content/65 text-[0.85em] leading-snug'>
-          {_('Sync books, reading progress, notes and fonts to your own WebDAV server.')}
-        </span>
-        <span className='text-base-content/60 text-[0.85em]'>{status}</span>
-      </div>
-      <span className='text-base-content/70 flex shrink-0 items-center gap-0.5 text-[0.85em]'>
-        {_('Configure')}
-        <MdChevronRight className='text-base-content/50 h-5 w-5 rtl:-scale-x-100' />
-      </span>
-    </button>
   );
 };
 
@@ -455,43 +231,6 @@ const BookDropRow: React.FC<BookDropRowProps> = ({ status, checked, onToggle, on
         <MdChevronRight className='h-5 w-5 rtl:-scale-x-100' />
       </button>
     </div>
-  );
-};
-
-interface IntegrationRowProps {
-  icon: React.ElementType;
-  title: string;
-  status: string;
-  onClick: () => void;
-}
-
-const IntegrationRow: React.FC<IntegrationRowProps> = ({ icon: Icon, title, status, onClick }) => {
-  return (
-    <button
-      type='button'
-      onClick={onClick}
-      className={clsx(
-        'group flex w-full items-center gap-3 px-4 py-3 text-start',
-        'transition-colors duration-150',
-        'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset',
-      )}
-    >
-      <span
-        className={clsx(
-          'flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
-          'bg-base-200 text-base-content/70',
-          'transition-colors duration-150',
-          'group-hover:bg-base-300/70',
-        )}
-      >
-        <Icon className='h-5 w-5' />
-      </span>
-      <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-        <SettingLabel>{title}</SettingLabel>
-        <span className='text-base-content/65 truncate text-[0.85em]'>{status}</span>
-      </div>
-      <MdChevronRight className='text-base-content/50 h-5 w-5 shrink-0 rtl:-scale-x-100' />
-    </button>
   );
 };
 

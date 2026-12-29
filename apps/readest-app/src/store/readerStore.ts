@@ -13,14 +13,7 @@ import {
 import { Insets } from '@/types/misc';
 import { EnvConfigType } from '@/services/environment';
 import { FoliateView } from '@/types/view';
-import { isAbsEbook } from '@/utils/audiobook';
-import { partialMD5 } from '@/utils/md5';
 import { DocumentLoader, TOCItem } from '@/libs/document';
-import {
-  isPseStreamFileName,
-  openPseStreamBook,
-  parsePseStreamFileName,
-} from '@/services/opds/pseStream';
 import type { AppService } from '@/types/system';
 import type { SystemSettings } from '@/types/settings';
 import { isFeedBook, isFeedBookUrl, parseFeedBookUrl } from '@/services/rss/feedBookUrl';
@@ -268,13 +261,6 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
     if (next) viewStates[next] = { ...viewStates[next]!, isPrimary: true };
     set({ viewStates });
     if (next) saveAsBook(next, viewStates[next]!, closedAt);
-    // A streamed ABS ebook reads through a RemoteFile that authenticates with
-    // a short-lived access token, so its cached BookDoc must not outlive the
-    // last open view: the next open resolves the stream afresh against the
-    // store's current token. Local books keep their cache for instant reopens.
-    if (Object.keys(viewStates).some((k) => k.split('-')[0] === id)) return;
-    const book = useLibraryStore.getState().getBookByHash(id);
-    if (book && isAbsEbook(book)) useBookDataStore.getState().clearBookData(id);
   },
   getViewState: (key: string) => get().viewStates[key] || null,
   // Closed books keep their keys but drop their view states; failed ones load again.
@@ -329,7 +315,6 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
         );
         throw new Error('Book not found');
       }
-      const isPseStream = !!book.url && isPseStreamFileName(book.url);
       const isFeed = !!book.url && isFeedBookUrl(book.url);
       let bookDoc = bookData?.bookDoc;
       let docFormat = bookData?.docFormat;
@@ -358,14 +343,9 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
       // A closed feed has gathered articles since; views of an open one share it.
       const isFeedReopened =
         isFeed && !Object.keys(get().viewStates).some((k) => k !== key && k.split('-')[0] === id);
-      if (!bookDoc || (!isPseStream && !isFeed && !file) || isFeedReopened || reload) {
+      if (!bookDoc || (!isFeed && !file) || isFeedReopened || reload) {
         console.log('Loading book', key);
-        if (isPseStream) {
-          const data = parsePseStreamFileName(book.url!);
-          const doc = await openPseStreamBook(data, makeWidePages(await configPromise));
-          bookDoc = doc.book;
-          file = null;
-        } else if (isFeed) {
+        if (isFeed) {
           const { feedUrl } = parseFeedBookUrl(book.url!);
           bookDoc = await openFeedBookDoc(appService, book.hash, feedUrl, book.title, {
             reload,
@@ -378,9 +358,7 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
           });
           file = null;
         } else {
-          // An EPUB keeps what its first open parsed from its package and
-          // navigation, restored on later opens instead of parsed again (not an
-          // Audiobookshelf ebook, format ABS: the server can replace its file).
+          // Restore cached EPUB package metadata and navigation when available.
           const opening: Promise<BookContent> = appService.loadBookContent(book);
           const loadSnapshot = async () => {
             if (book.format !== 'EPUB') return undefined;
@@ -415,20 +393,6 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
           docFormat = doc.format;
           if (doc.format === 'CBZ') config.widePages = getWidePages(bookDoc.sections);
         }
-      }
-      // KOReader keys a book by its file's partial MD5, but an Audiobookshelf
-      // ebook's hash comes from its abs:// path: keep the file's own id with
-      // the book for KOReader Sync (#7088). Hashed on every open, since the
-      // server can replace an item's file, and waited for only briefly: a
-      // stalled range read must not keep the book from opening.
-      if (file && isAbsEbook(book)) {
-        const hashing = partialMD5(file).then(
-          (hash) => {
-            book.metadata!.absFileHash = hash;
-          },
-          (err) => console.warn('Failed to hash the Audiobookshelf ebook', err),
-        );
-        await Promise.race([hashing, new Promise((resolve) => setTimeout(resolve, 5000))]);
       }
       const config = await configPromise;
       // Import annotations from third-party readers on first open. The

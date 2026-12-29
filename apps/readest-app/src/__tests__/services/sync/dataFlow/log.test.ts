@@ -23,12 +23,12 @@ describe('data flow log', () => {
   });
 
   it('adds every entry to the totals for its connector and direction', () => {
-    recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', count: 3 });
-    recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', count: 2 });
+    recordFlow({ connector: 'localsend', direction: 'push', kind: 'notes', count: 3 });
+    recordFlow({ connector: 'localsend', direction: 'push', kind: 'notes', count: 2 });
     recordFlow({ connector: 'webdav', direction: 'pull', kind: 'progress', count: 1 });
 
     const state = readFlowState();
-    expect(getConnectorTotals(state, 'readwise')).toEqual({ pulled: 0, pushed: 5 });
+    expect(getConnectorTotals(state, 'localsend')).toEqual({ pulled: 0, pushed: 5 });
     expect(getConnectorTotals(state, 'webdav')).toEqual({ pulled: 1, pushed: 0 });
   });
 
@@ -67,27 +67,27 @@ describe('data flow log', () => {
   });
 
   it('keeps a sync that moved nothing out of the history but counts it as working', () => {
-    recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', error: 'HTTP 500' });
+    recordFlow({ connector: 'localsend', direction: 'push', kind: 'notes', error: 'HTTP 500' });
     vi.advanceTimersByTime(1000);
-    recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', count: 0 });
+    recordFlow({ connector: 'localsend', direction: 'push', kind: 'notes', count: 0 });
 
     const state = readFlowState();
     expect(state.entries).toHaveLength(1);
-    expect(getConnectorSyncStatus(state, 'readwise').status).toBe('ok');
+    expect(getConnectorSyncStatus(state, 'localsend').status).toBe('ok');
   });
 
   it('reports the last failure until a later sync succeeds', () => {
-    const entry = { connector: 'anilist', direction: 'push', kind: 'progress' } as const;
+    const entry = { connector: 'webdav', direction: 'push', kind: 'progress' } as const;
     recordFlow({ ...entry, count: 1 });
     vi.advanceTimersByTime(1000);
     recordFlow({ ...entry, error: 'Invalid token' });
 
-    const failed = getConnectorSyncStatus(readFlowState(), 'anilist');
+    const failed = getConnectorSyncStatus(readFlowState(), 'webdav');
     expect(failed).toMatchObject({ status: 'failed', error: 'Invalid token' });
 
     vi.advanceTimersByTime(1000);
     recordFlow({ ...entry, count: 1 });
-    expect(getConnectorSyncStatus(readFlowState(), 'anilist').status).toBe('ok');
+    expect(getConnectorSyncStatus(readFlowState(), 'webdav').status).toBe('ok');
   });
 
   it('does not let a working pull hide a push that keeps failing', () => {
@@ -122,7 +122,7 @@ describe('data flow log', () => {
   it('caps the history, newest first, without losing the totals', () => {
     for (let i = 0; i < 350; i++) {
       recordFlow({
-        connector: 'readwise',
+        connector: 'localsend',
         direction: 'push',
         kind: 'notes',
         count: 1,
@@ -133,7 +133,7 @@ describe('data flow log', () => {
     const state = readFlowState();
     expect(state.entries).toHaveLength(300);
     expect(state.entries[0]?.bookTitle).toBe('Book 349');
-    expect(getConnectorTotals(state, 'readwise').pushed).toBe(350);
+    expect(getConnectorTotals(state, 'localsend').pushed).toBe(350);
   });
 
   it('stores connection checks apart from sync results', () => {
@@ -187,7 +187,7 @@ describe('data flow log', () => {
     const before = readFlowState();
     expect(readFlowState()).toBe(before);
 
-    recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', count: 1 });
+    recordFlow({ connector: 'localsend', direction: 'push', kind: 'notes', count: 1 });
 
     expect(listener).toHaveBeenCalledTimes(1);
     expect(readFlowState()).not.toBe(before);
@@ -195,7 +195,7 @@ describe('data flow log', () => {
   });
 
   it('picks up what another window wrote', () => {
-    recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', count: 1 });
+    recordFlow({ connector: 'localsend', direction: 'push', kind: 'notes', count: 1 });
     const listener = vi.fn();
     const unsubscribe = subscribeFlowState(listener);
 
@@ -206,8 +206,8 @@ describe('data flow log', () => {
   });
 
   it('resets counts and history but keeps the last connection checks', () => {
-    recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', count: 5 });
-    recordConnectionCheck('readwise', { ok: true });
+    recordFlow({ connector: 'localsend', direction: 'push', kind: 'notes', count: 5 });
+    recordConnectionCheck('localsend', { ok: true });
     const listener = vi.fn();
     const unsubscribe = subscribeFlowState(listener);
 
@@ -216,7 +216,7 @@ describe('data flow log', () => {
     const state = readFlowState();
     expect(state.totals).toEqual({});
     expect(state.entries).toEqual([]);
-    expect(state.checks.readwise?.ok).toBe(true);
+    expect(state.checks.localsend?.ok).toBe(true);
     expect(listener).toHaveBeenCalled();
     unsubscribe();
   });
@@ -225,7 +225,7 @@ describe('data flow log', () => {
     localStorage.setItem('readest-data-flow', '{not json');
 
     expect(readFlowState().entries).toEqual([]);
-    recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', count: 1 });
+    recordFlow({ connector: 'localsend', direction: 'push', kind: 'notes', count: 1 });
     expect(readFlowState().entries).toHaveLength(1);
   });
 
@@ -235,7 +235,7 @@ describe('data flow log', () => {
     });
 
     expect(() =>
-      recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', count: 1 }),
+      recordFlow({ connector: 'localsend', direction: 'push', kind: 'notes', count: 1 }),
     ).not.toThrow();
     spy.mockRestore();
   });

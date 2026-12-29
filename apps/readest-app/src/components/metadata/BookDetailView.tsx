@@ -1,13 +1,6 @@
 import clsx from 'clsx';
 import React, { useState } from 'react';
-import {
-  MdOutlineDelete,
-  MdOutlineDownloadForOffline,
-  MdOutlineEdit,
-  MdMenu,
-  MdExpandMore,
-  MdExpandLess,
-} from 'react-icons/md';
+import { MdOutlineDelete, MdOutlineEdit, MdMenu, MdExpandMore, MdExpandLess } from 'react-icons/md';
 
 import { Book } from '@/types/book';
 import { BookMetadata } from '@/libs/document';
@@ -53,7 +46,6 @@ interface BookDetailViewProps {
   onPreview?: () => void;
   onExport?: () => void;
   /** Download an Audiobookshelf book for offline use (#6256). */
-  onDownloadOffline?: () => void;
   onMetadataValueClick?: (type: MetadataValueType, value: string) => void;
 }
 
@@ -68,7 +60,6 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
   onDeleteLocalCopy,
   onPreview,
   onExport,
-  onDownloadOffline,
   onMetadataValueClick,
 }) => {
   const _ = useTranslation();
@@ -203,16 +194,6 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                 <MdOutlineEdit className='hover:fill-blue-500' />
               </button>
             )}
-            {onDownloadOffline && !book.absDownloadedAt && (
-              <button
-                onClick={onDownloadOffline}
-                title={_('Download for Offline')}
-                aria-label={_('Download for Offline')}
-                className='flex items-center gap-1'
-              >
-                <MdOutlineDownloadForOffline className='fill-base-content' />
-              </button>
-            )}
             {onDelete && (
               <Dropdown
                 label={_('Delete Book Options')}
@@ -237,7 +218,7 @@ const BookDetailView: React.FC<BookDetailViewProps> = ({
                     transient
                     label={_('Remove from Device Only')}
                     onClick={onDeleteLocalCopy}
-                    disabled={!book.downloadedAt && !book.absDownloadedAt}
+                    disabled={!book.downloadedAt}
                   />
                 </div>
               </Dropdown>

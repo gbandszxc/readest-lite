@@ -51,7 +51,6 @@ export const getCacheSources = async (appService: AppService): Promise<CacheSour
     return [
       { base: 'Cache', dir: 'browser-downloads' },
       { base: 'Cache', dir: 'page-thumbnails' },
-      { base: 'Cache', dir: 'opds-audio' },
     ];
   }
   const sources: CacheSource[] = [

@@ -152,20 +152,6 @@ describe('AudiobookPreviewPlayer', () => {
     expect(onStopped).not.toHaveBeenCalledWith('second');
   });
 
-  it('streams a remote clip URL straight into the element', async () => {
-    const appService = makeAppService();
-    const player = new AudiobookPreviewPlayer(appService, vi.fn());
-
-    await player.toggle({ id: 'abs:0', url: 'http://abs/track?token=t', start: 7, end: 40 });
-
-    const audio = FakeAudio.instances[0]!;
-    expect(audio.src).toBe('http://abs/track?token=t');
-    expect(audio.currentTime).toBe(7);
-    expect(createObjectURL).not.toHaveBeenCalled();
-    expect(appService.openFile).not.toHaveBeenCalled();
-    expect(appService.resolveFilePath).not.toHaveBeenCalled();
-  });
-
   it('streams a stored file through the media proxy on desktop (#6848)', async () => {
     tauriMocks.getLocalMediaUrl.mockResolvedValue('http://127.0.0.1:5/s/file/abc');
     const appService = makeAppService({
@@ -208,18 +194,6 @@ describe('AudiobookPreviewPlayer', () => {
     expect(FakeAudio.instances[0]!.src).toBe('/books/hash/audiobook/small.mp3');
   });
 
-  it('hands a remote clip URL to the native player on mobile', async () => {
-    const appService = makeAppService({ appPlatform: 'tauri', isMobileApp: true });
-    const player = new AudiobookPreviewPlayer(appService, vi.fn());
-
-    await player.toggle({ id: 'abs:0', url: 'http://abs/track?token=t', start: 7, end: 40 });
-
-    expect(tauriMocks.invoke).toHaveBeenCalledWith('plugin:native-tts|playout_control', {
-      payload: { action: 'load', path: 'http://abs/track?token=t', positionMs: 7000 },
-    });
-    expect(appService.resolveFilePath).not.toHaveBeenCalled();
-  });
-
   it('unregisters the native playback listener when a mobile preview stops', async () => {
     const appService = makeAppService({
       appPlatform: 'tauri',
@@ -232,33 +206,5 @@ describe('AudiobookPreviewPlayer', () => {
     await player.stop();
 
     expect(tauriMocks.unregister).toHaveBeenCalledOnce();
-  });
-
-  it('requests an Audiobookshelf clip with CORS on the web app', async () => {
-    vi.stubEnv('NEXT_PUBLIC_APP_PLATFORM', 'web');
-    const player = new AudiobookPreviewPlayer(makeAppService(), vi.fn());
-
-    await player.toggle({
-      id: 'abs:0',
-      url: 'https://abs.example/api/items/1/file/2?token=t',
-      start: 0,
-      end: 15,
-    });
-
-    expect(FakeAudio.instances[0]!.crossOrigin).toBe('anonymous');
-  });
-
-  it('requests a clip whose URL has an uppercase scheme with CORS on the web app', async () => {
-    vi.stubEnv('NEXT_PUBLIC_APP_PLATFORM', 'web');
-    const player = new AudiobookPreviewPlayer(makeAppService(), vi.fn());
-
-    await player.toggle({
-      id: 'abs:0',
-      url: 'HTTPS://abs.example/api/items/1/file/2?token=t',
-      start: 0,
-      end: 15,
-    });
-
-    expect(FakeAudio.instances[0]!.crossOrigin).toBe('anonymous');
   });
 });

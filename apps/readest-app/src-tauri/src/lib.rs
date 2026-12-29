@@ -64,8 +64,6 @@ mod nightly_update;
 mod parser_common;
 mod pdf_parser;
 mod range_file;
-#[cfg(desktop)]
-mod spawn_fresh_browser;
 mod transfer_file;
 mod tts_pack;
 mod web_browser;
@@ -645,7 +643,6 @@ pub fn run() {
             clip_url::clip_url,
             web_browser::open_web_browser,
             browser_fetch::fetch_web_browser_resource,
-            media_proxy::get_media_proxy_base,
             media_proxy::get_media_file_url,
             web_browser::set_web_browser_status,
             web_browser::extract_web_browser_archive,
@@ -660,8 +657,6 @@ pub fn run() {
             localsend::commands::localsend_cancel_receive,
             localsend::commands::localsend_send_files,
             localsend::commands::localsend_cancel_send,
-            #[cfg(desktop)]
-            spawn_fresh_browser::spawn_fresh_browser,
             nightly_update::verify_update_signature,
             #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             nightly_update::install_nightly_update,
@@ -972,7 +967,7 @@ pub fn run() {
             let win_builder = win_builder
                 .decorations(true)
                 .title_bar_style(TitleBarStyle::Overlay)
-                .title("Readest");
+                .title("Readest Lite");
 
             #[cfg(all(not(target_os = "macos"), desktop))]
             let win_builder = {
@@ -980,7 +975,7 @@ pub fn run() {
                     .decorations(false)
                     .visible(false)
                     .shadow(undecorated_shadow_is_symmetric())
-                    .title("Readest");
+                    .title("Readest Lite");
 
                 #[cfg(target_os = "windows")]
                 {

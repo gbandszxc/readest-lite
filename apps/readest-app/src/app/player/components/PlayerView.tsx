@@ -8,7 +8,6 @@ import {
   MdMenuBook,
   MdOutlinePause,
   MdPlayArrow,
-  MdPodcasts,
   MdSkipNext,
   MdSkipPrevious,
 } from 'react-icons/md';
@@ -16,11 +15,9 @@ import { TbRewindBackward15, TbRewindForward30 } from 'react-icons/tb';
 
 import { BookCoverImage } from '@/components/BookCoverImage';
 import type { Book } from '@/types/book';
-import type { ABSChapter, ABSEpisode, ABSMediaProgress } from '@/types/audiobookshelf';
+import type { AudiobookChapter } from '@/types/audiobook';
 import type { AudiobookController } from '@/services/audiobook/AudiobookController';
-import { loadAbsEpisodes } from '@/services/audiobook/openAudiobook';
 import { ttsSessionManager, TTS_STOP_AT_CHAPTER_END } from '@/services/tts/TTSSessionManager';
-import { useEnv } from '@/context/EnvContext';
 import { useAudiobookDownload } from '@/hooks/useAudiobookDownload';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
@@ -32,41 +29,20 @@ import SpeedRuler, { formatRate } from '@/app/reader/components/tts/SpeedRuler';
 import { getTTSTimeoutOptions } from '@/app/reader/components/tts/TTSPlayerSheet';
 import { useCountdownLabel } from '@/app/reader/components/tts/useCountdownLabel';
 import Dialog from '@/components/Dialog';
-import Spinner from '@/components/Spinner';
 import { showToastAfterNavigation } from '@/components/Toast';
-import EpisodesView from './EpisodesView';
 import PlayerHeader from './PlayerHeader';
 
-type PlayerSubView = 'main' | 'speed' | 'timer' | 'chapters' | 'episodes';
+type PlayerSubView = 'main' | 'speed' | 'timer' | 'chapters';
 
 interface PlayerViewProps {
   book: Book;
   bookKey: string;
   controller: AudiobookController;
   onGoBack: () => void;
-  onSelectEpisode: (episode: ABSEpisode) => void;
-  /**
-   * The episode just tapped (from this view's own embedded Episodes
-   * subview), while its claim is still in flight up in page.tsx. Owned by
-   * the parent, not this component - only the parent's handleSelectEpisode
-   * knows whether a claim actually succeeded, failed, or threw, so only it
-   * can correctly clear this on every outcome (see page.tsx). This
-   * component only ever READS it, to know when to leave the Episodes
-   * subview and to relay it to EpisodesView for the row's busy indicator.
-   */
-  pendingEpisodeId: string | null;
 }
 
-const PlayerView = ({
-  book,
-  bookKey,
-  controller,
-  onGoBack,
-  onSelectEpisode,
-  pendingEpisodeId,
-}: PlayerViewProps) => {
+const PlayerView = ({ book, bookKey, controller, onGoBack }: PlayerViewProps) => {
   const _ = useTranslation();
-  const { envConfig, appService } = useEnv();
   const { settings } = useSettingsStore();
   const isEink = settings.globalViewSettings?.isEink ?? false;
   const iconSize18 = useResponsiveSize(18);
@@ -75,12 +51,8 @@ const PlayerView = ({
   const iconSize32 = useResponsiveSize(32);
 
   const [view, setView] = useState<PlayerSubView>('main');
-  const [episodesData, setEpisodesData] = useState<{
-    episodes: ABSEpisode[];
-    progressByEpisodeId: Map<string, ABSMediaProgress>;
-  } | null>(null);
   const [isPlaying, setIsPlaying] = useState(controller.state === 'playing');
-  const [currentChapter, setCurrentChapter] = useState<ABSChapter | null>(
+  const [currentChapter, setCurrentChapter] = useState<AudiobookChapter | null>(
     controller.getCurrentChapter(),
   );
   const [rate, setRate] = useState(controller.rate);
@@ -138,16 +110,10 @@ const PlayerView = ({
     return () => controller.removeEventListener('tts-speak-mark', update);
   }, [controller, bookKey]);
 
-  // Leaving this route does NOT stop playback (the session survives
-  // headless, same as closing the reader on a TTS session). Only a session
-  // that ended elsewhere (sleep timer, NowPlayingBar's stop, natural end,
-  // an error) should bounce the player back - except for a podcast episode,
-  // whose end the player route itself handles by falling back to this
-  // show's episode list (see page.tsx), not the library.
+  // Playback can outlive this route. Return to the library when the session ends.
   useEffect(() => {
     const onSessionChanged = () => {
       if (ttsSessionManager.getSessionByHash(book.hash)) return;
-      if (controller.getEpisodeId()) return;
       onGoBack();
     };
     ttsSessionManager.addEventListener('session-changed', onSessionChanged);
@@ -161,7 +127,7 @@ const PlayerView = ({
       const { reason, undecodable } = (
         e as CustomEvent<{ reason: 'ended' | 'error'; undecodable?: boolean }>
       ).detail;
-      if (reason !== 'error' || controller.getEpisodeId()) return;
+      if (reason !== 'error') return;
       showToastAfterNavigation({
         type: 'error',
         message: undecodable
@@ -172,48 +138,6 @@ const PlayerView = ({
     controller.addEventListener('tts-session-ended', onSessionEnded);
     return () => controller.removeEventListener('tts-session-ended', onSessionEnded);
   }, [controller, _]);
-
-  // The embedded Episodes subview loads (and reloads, for fresh progress)
-  // each time it's opened, mirroring how the main scrubber always reflects
-  // the controller's current position rather than a cached snapshot. Resets
-  // to null (Spinner) synchronously on every open rather than leaving the
-  // previous open's snapshot on screen while the fresh fetch is in flight -
-  // a re-open must never show stale progress as if it were current. The
-  // `cancelled` flag is the standard guard against a stale fetch's result
-  // landing after a newer open (or StrictMode's dev-only replay) superseded
-  // it; unlike the mount effect in page.tsx, there is no "guard set before
-  // the first await and never cleared" failure mode here to work around, so
-  // the plain flag (not a promise cache) is enough.
-  useEffect(() => {
-    if (view !== 'episodes') return;
-    let cancelled = false;
-    setEpisodesData(null);
-    (async () => {
-      const activeAppService = appService ?? (await envConfig.getAppService());
-      const result = await loadAbsEpisodes(activeAppService, book);
-      if (!cancelled) setEpisodesData(result);
-    })();
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view, book]);
-
-  // Once the parent hands down a controller for the tapped episode (a fresh
-  // claim landing, or the reuse path resolving instantly for an already-
-  // playing episode), leave the Episodes subview for the transport view.
-  // Keyed on the controller's OWN episodeId rather than firing eagerly from
-  // the tap itself, so a still-in-flight claim for a DIFFERENT episode
-  // leaves the subview showing its pending row instead of flashing the
-  // previous episode's transport. Does NOT clear `pendingEpisodeId` itself
-  // (that's the parent's job, via page.tsx's own matching effect - see its
-  // comment) - this only reacts to it, the same prop a failed claim also
-  // clears to reset the busy row without ever switching views.
-  useEffect(() => {
-    if (pendingEpisodeId && controller.getEpisodeId() === pendingEpisodeId) {
-      setView('main');
-    }
-  }, [controller, pendingEpisodeId]);
 
   const handleTogglePlay = () => {
     void (isPlaying ? controller.pause() : controller.start());
@@ -247,11 +171,8 @@ const PlayerView = ({
   };
 
   const chapters = controller.getChapters();
-  const episodeId = controller.getEpisodeId();
-  // A podcast episode's title lives on the controller's source, not on
-  // `book` (the show); falls back to the show for a plain audiobook.
-  const headingTitle = episodeId ? controller.getTitle() : book.title;
-  const headingSubtitle = episodeId ? book.title : book.author;
+  const headingTitle = book.title;
+  const headingSubtitle = book.author;
   const timeoutOptions = getTTSTimeoutOptions(_);
   const timerCaption =
     timeoutOption === TTS_STOP_AT_CHAPTER_END
@@ -260,21 +181,9 @@ const PlayerView = ({
         ? timerLabel
         : _('Sleep Timer');
 
-  // The four pickers (speed / sleep timer / chapters / episodes) no longer
-  // replace this view - they open in a Dialog sheet over it (snapHeight on
-  // mobile presents it as a bottom action sheet with the standard drag bar;
-  // desktop gets the Dialog's own default centered-modal presentation, same
-  // as Settings and the reader's TTSPlayerSheet). The transport below stays
-  // mounted the whole time, so dismissing the sheet (drag down / scrim tap /
-  // back) just returns to it without any view-switch flicker.
+  // Keep playback mounted while a speed, timer or chapter sheet is open.
   const pickerTitle =
-    view === 'speed'
-      ? _('Speed')
-      : view === 'chapters'
-        ? _('Chapters')
-        : view === 'episodes'
-          ? _('Episodes')
-          : _('Set Timeout');
+    view === 'speed' ? _('Speed') : view === 'chapters' ? _('Chapters') : _('Set Timeout');
 
   return (
     <div className='bg-base-100 flex h-full w-full flex-col overflow-hidden'>
@@ -396,19 +305,6 @@ const PlayerView = ({
               </span>
             </button>
           )}
-          {episodeId && (
-            <button
-              type='button'
-              aria-label={_('Episodes')}
-              onClick={() => setView('episodes')}
-              className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
-            >
-              <MdPodcasts size={iconSize18} />
-              <span className='text-base-content/60 max-w-full truncate px-1 text-xs'>
-                {_('Episodes')}
-              </span>
-            </button>
-          )}
         </div>
       </div>
       <Dialog
@@ -476,22 +372,6 @@ const PlayerView = ({
             })}
           </div>
         )}
-        {view === 'episodes' &&
-          (episodesData ? (
-            <EpisodesView
-              episodes={episodesData.episodes}
-              progressByEpisodeId={episodesData.progressByEpisodeId}
-              activeEpisodeId={episodeId}
-              pendingEpisodeId={pendingEpisodeId ?? undefined}
-              // Sets pendingEpisodeId itself (page.tsx's handleSelectEpisode)
-              // before the claim starts - this component only reacts to that
-              // prop (see the pending-controller effect above), it never
-              // sets it, so no local wrapper is needed here.
-              onSelectEpisode={onSelectEpisode}
-            />
-          ) : (
-            <Spinner loading />
-          ))}
       </Dialog>
     </div>
   );

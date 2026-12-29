@@ -7,7 +7,7 @@ import { useAppRouter } from '@/hooks/useAppRouter';
 import { hasFileSyncMirror, useMakeBookAvailable } from '@/hooks/useMakeBookAvailable';
 import { eventDispatcher } from '@/utils/event';
 import { navigateToReader, openReaderTab, showReaderWindow } from '@/utils/nav';
-import { isAbsEbook, isAudiobook } from '@/utils/audiobook';
+import { isAudiobook, isLegacyStream } from '@/utils/audiobook';
 
 interface UseOpenBookOptions {
   setLoading: Dispatch<SetStateAction<boolean>>;
@@ -39,10 +39,8 @@ export const useOpenBook = ({ setLoading, handleBookDownload }: UseOpenBookOptio
       cfi?: string,
       options?: { highlightSearchResult?: boolean; newTab?: boolean },
     ) => {
-      // A streaming audiobook has no local file and no document loader path -
-      // it opens in the full-screen player instead of the reader. Short-circuit
-      // before any of the file-availability logic below, which assumes a real
-      // file backs `book.filePath`.
+      // Never treat a retired stream as a missing local file and delete its record.
+      if (isLegacyStream(book)) return false;
       if (isAudiobook(book)) {
         router.push(`/player?id=${book.hash}`);
         return true;
@@ -64,13 +62,7 @@ export const useOpenBook = ({ setLoading, handleBookDownload }: UseOpenBookOptio
       // missing LOCAL file is not evidence that the user wants the REMOTE copy
       // destroyed, and there the book is very likely still on the mirror;
       // `makeBookAvailable` below fetches it back instead.
-      if (
-        book.filePath &&
-        !isAbsEbook(book) &&
-        !book.uploadedAt &&
-        !book.deletedAt &&
-        !hasFileSyncMirror()
-      ) {
+      if (book.filePath && !book.uploadedAt && !book.deletedAt && !hasFileSyncMirror()) {
         const available = await appService?.isBookAvailable(book);
         if (!available) {
           eventDispatcher.dispatch('toast', {

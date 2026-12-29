@@ -19,9 +19,10 @@ export function useTrayMenuLabels() {
   useEffect(() => {
     if (!appService?.isWindowsApp) return;
     const update = () => {
-      invoke('set_tray_labels', { show: _('Show Readest'), quit: _('Quit Readest') }).catch(
-        () => {},
-      );
+      invoke('set_tray_labels', {
+        show: _('Show Readest Lite'),
+        quit: _('Quit Readest Lite'),
+      }).catch(() => {});
     };
     update();
     i18n.on('languageChanged', update);

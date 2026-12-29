@@ -2,7 +2,6 @@ import type { DeleteAction, FileSystem } from '@/types/system';
 import type { Book } from '@/types/book';
 import { getCoverFilename, getDir } from '@/utils/book';
 import { resolveBookContentSource } from './bookContent';
-import { getAbsOfflineDir } from '@/utils/audiobook';
 import { getBookTranslationsDir } from '@/services/translators/bookSync';
 
 /**
@@ -48,15 +47,6 @@ export async function deleteLocalBook(
   if (deleteAction === 'both' || deleteAction === 'purge') {
     await fs.removeDir(`cover-thumbnails/${book.hash}`, 'Cache', true).catch(() => {});
   }
-
-  // An offline Audiobookshelf download keeps its tracks beside the book.
-  if (book.format === 'ABS' && deleteAction !== 'purge') {
-    const offlineDir = getAbsOfflineDir(book.hash);
-    if (await fs.exists(offlineDir, 'Books')) {
-      await fs.removeDir(offlineDir, 'Books', true);
-    }
-  }
-  book.absDownloadedAt = null;
 
   if (deleteAction === 'both' && (await fs.exists(getCoverFilename(book), 'Books'))) {
     await fs.removeFile(getCoverFilename(book), 'Books');

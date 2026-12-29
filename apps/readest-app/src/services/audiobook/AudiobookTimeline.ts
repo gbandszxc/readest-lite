@@ -1,14 +1,14 @@
-import type { ABSChapter, ABSTrack } from '@/types/audiobookshelf';
+import type { AudiobookChapter, AudiobookTrack } from '@/types/audiobook';
 
 export class AudiobookTimeline {
-  private sortedTracks: ABSTrack[];
-  private sortedChapters: ABSChapter[];
+  private sortedTracks: AudiobookTrack[];
+  private sortedChapters: AudiobookChapter[];
   /** Where the transport jumps go: the chapters, or the tracks of a book without any. */
   private jumpStarts: number[];
   readonly duration: number;
 
-  constructor(tracks: ABSTrack[], chapters: ABSChapter[]) {
-    // Sort tracks by startOffset (ABS's startOffset is authoritative)
+  constructor(tracks: AudiobookTrack[], chapters: AudiobookChapter[]) {
+    // Sort tracks by startOffset
     this.sortedTracks = [...tracks].sort((a, b) => a.startOffset - b.startOffset);
 
     // Sort chapters by start time
@@ -77,13 +77,13 @@ export class AudiobookTimeline {
    * Find the chapter containing a global position.
    * Returns the last chapter whose start <= globalSec, or null if no chapters.
    */
-  chapterAt(globalSec: number): ABSChapter | null {
+  chapterAt(globalSec: number): AudiobookChapter | null {
     if (this.sortedChapters.length === 0) {
       return null;
     }
 
     // Binary search for the last chapter whose start <= globalSec
-    let result: ABSChapter | null = null;
+    let result: AudiobookChapter | null = null;
 
     for (const chapter of this.sortedChapters) {
       if (chapter.start <= globalSec) {

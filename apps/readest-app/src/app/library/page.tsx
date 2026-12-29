@@ -57,11 +57,9 @@ import { useLibraryGamepad } from './hooks/useLibraryGamepad';
 import { useLibraryRefresh } from './hooks/useLibraryRefresh';
 import { useTheme } from '@/hooks/useTheme';
 import { useUICSS } from '@/hooks/useUICSS';
-import { useDemoBooks } from './hooks/useDemoBooks';
 import { useBooksSync } from './hooks/useBooksSync';
 import { useLibraryFileSync } from './hooks/useLibraryFileSync';
 import { useBookTransferActions } from './hooks/useBookTransferActions';
-import { useAbsOfflineDownload } from './hooks/useAbsOfflineDownload';
 import { useAutoImportFolders } from './hooks/useAutoImportFolders';
 import { isBookDetailsPinned, useCanPinBookDetails } from './hooks/useBookTap';
 import { useBookDataStore } from '@/store/bookDataStore';
@@ -111,7 +109,6 @@ import ComicFolder from './components/ComicFolder';
 import { BookDetails, BookDetailSidebar, type MetadataValueType } from '@/components/metadata';
 import { getDirFromUILanguage } from '@/utils/rtl';
 import { UpdaterWindow } from '@/components/UpdaterWindow';
-import { CatalogDialog } from './components/OPDSDialog';
 import { FeedsView } from './components/feeds/FeedsView';
 import AddFeedModal from './components/feeds/AddFeedModal';
 import { fetchAndParseFeed } from '@/services/rss/feedClient';
@@ -298,9 +295,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   // library — the replica pull above is auth-gated and the reader's
   // FoliateViewer hydration never runs without a book open.
   useCustomFonts();
-  const [showCatalogManager, setShowCatalogManager] = useState(
-    searchParams?.get('opds') === 'true',
-  );
   const [showFeeds, setShowFeeds] = useState(false);
   const [showAddFeed, setShowAddFeed] = useState(false);
   const [showWebSources, setShowWebSources] = useState(false);
@@ -370,7 +364,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   const iconSize = useResponsiveSize(18);
   const canPinDetails = useCanPinBookDetails();
   const viewSettings = settings.globalViewSettings;
-  const demoBooks = useDemoBooks();
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pageRef = useRef<HTMLDivElement>(null);
@@ -719,17 +712,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     });
   };
 
-  const handleShowOPDSDialog = () => {
-    setShowCatalogManager(true);
-  };
-
-  const handleDismissOPDSDialog = () => {
-    setShowCatalogManager(false);
-    const params = new URLSearchParams(window.location.search);
-    params.delete('opds');
-    navigateToLibrary(router, `${params.toString()}`);
-  };
-
   const libraryInitKey = (() => {
     const params = new URLSearchParams(searchParams?.toString());
     for (const key of ['q', 'search', 'mode', 'matchCase', 'matchDiacritics', 'nearby']) {
@@ -944,23 +926,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       setCurrentVirtualGroup(null);
     }
   }, [libraryBooks, searchParams, settings.libraryGroupBy, settings.bookshelves]);
-
-  useEffect(() => {
-    if (demoBooks.length > 0 && libraryLoaded) {
-      const newLibrary = [...libraryBooks];
-      for (const book of demoBooks) {
-        const idx = newLibrary.findIndex((b) => b.hash === book.hash);
-        if (idx === -1) {
-          newLibrary.push(book);
-        } else {
-          newLibrary[idx] = book;
-        }
-      }
-      setLibrary(newLibrary);
-      appService?.saveLibraryBooks(newLibrary);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [demoBooks, libraryLoaded]);
 
   const importBooks = (
     files: ImportFile[],
@@ -1338,34 +1303,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     }
     pushLibrary();
   };
-
-  // Audiobookshelf offline downloads (#6256): the shelf's context menu asks
-  // through events so the handlers need not be threaded through every shelf.
-  // Removing the copy is "Remove from Device Only".
-  const { handleBookOfflineDownload, handleBooksOfflineDownload } = useAbsOfflineDownload();
-  const offlineHandlersRef = useRef({
-    download: handleBooksOfflineDownload,
-    remove: handleBookDelete('local'),
-  });
-  offlineHandlersRef.current = {
-    download: handleBooksOfflineDownload,
-    remove: handleBookDelete('local'),
-  };
-  useEffect(() => {
-    // `books` from a select-mode bulk Download, `book` from a context menu.
-    const onDownload = (event: CustomEvent) => {
-      offlineHandlersRef.current.download(event.detail.books ?? [event.detail.book]);
-    };
-    const onRemove = async (event: CustomEvent) => {
-      await offlineHandlersRef.current.remove(event.detail.book);
-    };
-    eventDispatcher.on('abs-offline-download', onDownload);
-    eventDispatcher.on('abs-offline-remove', onRemove);
-    return () => {
-      eventDispatcher.off('abs-offline-download', onDownload);
-      eventDispatcher.off('abs-offline-remove', onRemove);
-    };
-  }, []);
 
   const handleUpdateMetadata = (book: Book, metadata: BookMetadata, tags: string[]) =>
     saveBookMetadataEdit(envConfig, book, metadata, tags, false);
@@ -2099,7 +2036,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     handleBookDeleteLocalCopy: handleBookDelete('local'),
     handleBookPurge: handleBookDelete('purge'),
     handleBookMetadataUpdate: handleUpdateMetadata,
-    handleBookOfflineDownload: isTauriAppPlatform() ? handleBookOfflineDownload : undefined,
     onMetadataValueClick: handleMetadataValueClick,
   };
   // The pinned Book Details sits on the end edge and takes its safe-area inset from the shelf.
@@ -2156,7 +2092,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
               onImportBookFromNovelUrl={
                 isTauriAppPlatform() ? () => setShowImportNovel(true) : undefined
               }
-              onOpenCatalogManager={handleShowOPDSDialog}
               onOpenFeeds={handleShowFeeds}
               onToggleSelectMode={() => handleSetSelectMode(!isSelectMode)}
               onSelectAll={handleSelectAll}
@@ -2318,7 +2253,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
           onImportBookFromNovelUrl={
             isTauriAppPlatform() ? () => setShowImportNovel(true) : undefined
           }
-          onOpenCatalogManager={handleShowOPDSDialog}
           onOpenFeeds={handleShowFeeds}
         />
       )}
@@ -2357,7 +2291,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       <BackupWindow onPullLibrary={pullLibrary} />
       <CacheManagerWindow />
       {isSettingsDialogOpen && <SettingsDialog bookKey={''} />}
-      {showCatalogManager && <CatalogDialog onClose={handleDismissOPDSDialog} />}
       {showFeeds && <FeedsView onClose={() => setShowFeeds(false)} />}
       <AddFeedModal
         isOpen={showAddFeed}

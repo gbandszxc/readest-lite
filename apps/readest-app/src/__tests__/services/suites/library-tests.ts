@@ -306,11 +306,11 @@ export function libraryTests(getService: () => AppService) {
       // Neither is a change to the book: they stamp no time.
       it('should save a removed download and a cloud copy of a book read elsewhere since', async () => {
         const service = getService();
-        const book = loaded('removed', { downloadedAt: opened, absDownloadedAt: opened });
+        const book = loaded('removed', { downloadedAt: opened });
         const read = { progress: [5, 10] as [number, number], updatedAt: opened + HOUR };
         await service.saveLibraryBooks([{ ...book, ...read }]);
 
-        const marks = { downloadedAt: null, absDownloadedAt: null, uploadedAt: opened + 2 * HOUR };
+        const marks = { downloadedAt: null, uploadedAt: opened + 2 * HOUR };
         await service.saveLibraryBooks([{ ...book, ...marks }]);
 
         const [saved] = await service.loadLibraryBooks();

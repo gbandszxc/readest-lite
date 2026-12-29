@@ -130,7 +130,7 @@ describe('persistCloudProviderEnabled', () => {
     });
   });
 
-  test('mutate runs before the toggle, so a connect flow supplying credentials still activates syncBooks', async () => {
+  test('first connection respects a preconfigured book upload opt-out', async () => {
     const saveSettings = vi.fn().mockResolvedValue(undefined);
     const envConfig = makeEnvConfig(saveSettings);
     useSettingsStore.setState({
@@ -140,9 +140,7 @@ describe('persistCloudProviderEnabled', () => {
       } as unknown as SystemSettings,
     });
 
-    // mutate supplies credentials while leaving enabled false. When the toggle
-    // runs after it, the off-to-on edge sets syncBooks true and stamps the
-    // provider selection.
+    // A pre-connection opt-out must survive the first successful save.
     const next = await persistCloudProviderEnabled(envConfig, 'webdav', true, (settings) => ({
       ...settings,
       webdav: {
@@ -158,7 +156,7 @@ describe('persistCloudProviderEnabled', () => {
     expect(next.webdav.serverUrl).toBe('https://dav.example.com');
     expect(next.webdav.password).toBe('hunter2');
     expect(next.webdav.enabled).toBe(true);
-    expect(next.webdav.syncBooks).toBe(true);
+    expect(next.webdav.syncBooks).toBe(false);
     expect(next.webdav.providerSelectedAt).toBeTruthy();
   });
 

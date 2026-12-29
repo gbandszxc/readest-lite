@@ -44,7 +44,7 @@ describe('the library on an e-ink screen while a book opens (#9815)', () => {
   });
 
   it('is free for an audiobook, whose player has no first page', async () => {
-    expect(await tap({ ...book, format: 'OPDSAUDIO' }, true)).toEqual(['open']);
+    expect(await tap({ ...book, format: 'M4B' }, true)).toEqual(['open']);
   });
 
   it('is free on other screens', async () => {

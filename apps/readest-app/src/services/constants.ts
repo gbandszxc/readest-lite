@@ -18,13 +18,9 @@ import {
   WordLensConfig,
 } from '@/types/book';
 import {
-  AniListSettings,
-  NeoDBSettings,
   LibraryGroupByType,
   LibrarySortByType,
-  ObsidianSettings,
   ReadSettings,
-  ReadwiseSettings,
   SystemSettings,
   WebDAVSettings,
 } from '@/types/settings';
@@ -81,39 +77,6 @@ export const BOOK_UNGROUPED_ID = '';
 export const SUPPORTED_IMAGE_EXTS = ['png', 'jpg', 'jpeg'];
 export const IMAGE_ACCEPT_FORMATS = SUPPORTED_IMAGE_EXTS.map((ext) => `.${ext}`).join(', ');
 
-export const READWISE_API_BASE_URL = 'https://readwise.io/api/v2';
-
-export const DEFAULT_READWISE_SETTINGS = {
-  enabled: false,
-  accessToken: '',
-  lastSyncedAt: 0,
-  includeCoverImage: true,
-} as ReadwiseSettings;
-
-export const NEODB_DEFAULT_SERVER = 'https://neodb.social';
-
-export const DEFAULT_NEODB_SETTINGS = {
-  enabled: false,
-  server: NEODB_DEFAULT_SERVER,
-  accessToken: '',
-  username: '',
-  lastSyncedAt: 0,
-  autoSync: false,
-} as NeoDBSettings;
-
-export const DEFAULT_ANILIST_SETTINGS: AniListSettings = {
-  enabled: false,
-  accessToken: '',
-  username: '',
-  series: {},
-  lastSyncedAt: 0,
-};
-
-export const DEFAULT_OBSIDIAN_SETTINGS: ObsidianSettings = {
-  enabled: false,
-  folder: '',
-};
-
 export const DEFAULT_WEBDAV_SETTINGS = {
   enabled: false,
   serverUrl: '',
@@ -159,7 +122,6 @@ export const DEFAULT_SYSTEM_SETTINGS: Partial<SystemSettings> = {
   autoImportBooksOnOpen: false,
   discordRichPresenceEnabled: false,
   libraryViewMode: 'grid',
-  opdsViewMode: 'grid',
   librarySortBy: LibrarySortByType.Updated,
   librarySortAscending: false,
   librarySortByAuto: true,
@@ -193,10 +155,6 @@ export const DEFAULT_SYSTEM_SETTINGS: Partial<SystemSettings> = {
     },
   },
 
-  readwise: DEFAULT_READWISE_SETTINGS,
-  neodb: DEFAULT_NEODB_SETTINGS,
-  anilist: DEFAULT_ANILIST_SETTINGS,
-  obsidian: DEFAULT_OBSIDIAN_SETTINGS,
   webdav: DEFAULT_WEBDAV_SETTINGS,
   aiSettings: DEFAULT_AI_SETTINGS,
 };
@@ -894,8 +852,6 @@ export const READEST_UPDATER_PUBKEY =
   'dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDExNEM1NzIxRTcwRjZEOTIKUldTU2JRL25JVmRNRVY0ME0vQXFYN1dpS21aWUVhTzNDNll4bjVxWmpFWnVkaWNCWlE1cjB1VEsK';
 
 export const READEST_PUBLIC_STORAGE_BASE_URL = 'https://storage.readest.com';
-
-export const READEST_OPDS_USER_AGENT = 'Readest/1.0 (OPDS Browser)';
 
 export const SYNC_PROGRESS_INTERVAL_SEC = 3;
 export const SYNC_NOTES_INTERVAL_SEC = 5;

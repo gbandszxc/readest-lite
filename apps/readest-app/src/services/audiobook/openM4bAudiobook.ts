@@ -1,5 +1,5 @@
 // Opens a playback session for an M4B imported into the library (#9153). The
-// file is on the device, so like an OPDS audiobook, progress is kept on the
+// file is on the device, so progress is kept on the
 // book alone. The native player plays it on iOS, Android and Linux (whose
 // WebView has no AAC decoder, #7240), a blob URL on the web, which has no file
 // URL, and the WebView element elsewhere.
@@ -8,11 +8,7 @@ import { AudiobookController, type AudiobookSource } from './AudiobookController
 import { BlobAudioClock, HtmlAudioClock } from './AudiobookClock';
 import { NativeAudiobookClock } from './NativeAudiobookClock';
 import { parseAudiobookFile } from './metadata';
-import {
-  makeProgressSaver,
-  readLocalPosition,
-  recordDuration,
-} from '@/services/opds/openOpdsAudiobook';
+import { makeProgressSaver, readLocalPosition, recordDuration } from './progress';
 import { isTauriAppPlatform } from '@/services/environment';
 import { ttsSessionManager } from '@/services/tts/TTSSessionManager';
 import type { TTSMediaBridgeMeta } from '@/services/tts/ttsMediaBridge';

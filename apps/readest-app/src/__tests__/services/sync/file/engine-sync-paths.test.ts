@@ -2,6 +2,8 @@
 import { describe, expect, test, vi } from 'vitest';
 
 import type { Book, BookConfig } from '@/types/book';
+import type { WebDAVSettings } from '@/types/settings';
+import { createWebDAVProvider } from '@/services/sync/providers/webdav/WebDAVProvider';
 import { FileSyncEngine } from '@/services/sync/file/engine';
 import { FileSyncError, type FileSyncProvider } from '@/services/sync/file/provider';
 import type { LocalStore } from '@/services/sync/file/localStore';
@@ -128,29 +130,6 @@ describe('FileSyncEngine.pushBookFile — streaming upload', () => {
 // directly by the explicit per-book Upload action (runFileBookUpload), which
 // bypasses needsFilePush entirely. It needs its own ABS guard so a direct
 // call can never probe the synthetic abs:// path, regardless of caller.
-describe('FileSyncEngine.pushBookFile — ABS books never push a file (direct call)', () => {
-  test('short-circuits before touching the store or the provider', async () => {
-    const uploadStream = vi.fn(async () => true);
-    const head = vi.fn(async () => null);
-    const provider = fakeProvider({ head, uploadStream });
-    // Even if the store layer claimed a local source existed (e.g. a bug, or
-    // a stale row), the ABS guard must win — it is checked before any store
-    // call is made.
-    const resolveLocalBookPath = vi.fn(async () => ({ path: '/local/x.abs', size: 100 }));
-    const loadBookFile = vi.fn(async () => ({ bytes: new ArrayBuffer(10), size: 10 }));
-    const store = fakeStore({ resolveLocalBookPath, loadBookFile });
-
-    const res = await new FileSyncEngine(provider, store).pushBookFile(
-      makeBook('h1', { format: 'ABS', filePath: 'abs://server-1/item-abc' }),
-    );
-
-    expect(res).toEqual({ uploaded: false, reason: 'no-source' });
-    expect(resolveLocalBookPath).not.toHaveBeenCalled();
-    expect(loadBookFile).not.toHaveBeenCalled();
-    expect(head).not.toHaveBeenCalled();
-    expect(uploadStream).not.toHaveBeenCalled();
-  });
-});
 
 describe('FileSyncEngine.syncLibrary — remote discovery + cloud shelf (#5009)', () => {
   test('adds a remote-only book as metadata without downloading its file', async () => {
@@ -1051,65 +1030,6 @@ describe('FileSyncEngine.syncLibrary — no-source probe memo', () => {
 // file" (which would schedule a doomed push attempt), in incremental sync OR
 // full sync (which otherwise bypasses the local-file gate entirely). Config
 // sync is unaffected: an ABS book's title/author/tags still replicate.
-describe('FileSyncEngine.syncLibrary — ABS books never push a file', () => {
-  test('incremental sync never probes for a file despite a synthetic filePath', async () => {
-    const provider = fakeProvider({
-      head: async (p: string) => (p.endsWith('library.json') ? { etag: 'E1' } : null),
-      readText: async (p) =>
-        p.endsWith('library.json')
-          ? JSON.stringify(makeIndex([makeBook('h1', { format: 'ABS', updatedAt: 100 })]))
-          : null,
-      captured: { writes: [] },
-    });
-    const loadBookFile = vi.fn(async () => null);
-    const resolveLocalBookPath = vi.fn(async () => null);
-    const store = fakeStore({
-      loadConfig: async () => ({ updatedAt: 1, booknotes: [] }),
-      loadBookFile,
-      resolveLocalBookPath,
-    });
-
-    const res = await new FileSyncEngine(provider, store).syncLibrary(
-      [makeBook('h1', { format: 'ABS', updatedAt: 200, filePath: 'abs://server-1/item-abc' })],
-      { strategy: 'silent', syncBooks: true, deviceId: 'd' },
-    );
-
-    // Neither book-file loader is ever consulted — pushBookFile never runs
-    // for an ABS book, so it never HEAD-probes the (nonexistent) binary either.
-    expect(loadBookFile).not.toHaveBeenCalled();
-    expect(resolveLocalBookPath).not.toHaveBeenCalled();
-    expect(res.filesUploaded).toBe(0);
-    // Metadata/config still sync normally for an ABS book.
-    expect(res.configsUploaded).toBe(1);
-  });
-
-  test('full sync (which bypasses the local-file gate) still skips the file for ABS books', async () => {
-    const provider = fakeProvider({
-      readText: async (p) =>
-        p.endsWith('library.json')
-          ? JSON.stringify(makeIndex([makeBook('h1', { format: 'ABS', updatedAt: 100 })]))
-          : null,
-      captured: { writes: [] },
-    });
-    const loadBookFile = vi.fn(async () => null);
-    const resolveLocalBookPath = vi.fn(async () => null);
-    const store = fakeStore({
-      loadConfig: async () => ({ updatedAt: 1, booknotes: [] }),
-      loadBookFile,
-      resolveLocalBookPath,
-    });
-
-    const res = await new FileSyncEngine(provider, store).syncLibrary(
-      [makeBook('h1', { format: 'ABS', updatedAt: 100, filePath: 'abs://server-1/item-abc' })],
-      { strategy: 'silent', syncBooks: true, deviceId: 'd', fullSync: true },
-    );
-
-    expect(loadBookFile).not.toHaveBeenCalled();
-    expect(resolveLocalBookPath).not.toHaveBeenCalled();
-    expect(res.filesUploaded).toBe(0);
-    expect(res.configsUploaded).toBe(1);
-  });
-});
 
 // The engine passes the FULL ancestor chain to ensureDir for every book, so a
 // stateless provider (OneDrive create-folder, WebDAV MKCOL) re-creates the
@@ -1118,6 +1038,89 @@ describe('FileSyncEngine.syncLibrary — ABS books never push a file', () => {
 // memoises ensured dirs (+ single-flights concurrent creates) for the session.
 describe('FileSyncEngine — ensureDir session cache', () => {
   const cfg = { updatedAt: 1, booknotes: [] } as unknown as BookConfig;
+
+  test('an existing WebDAV connection can sync to a missing tree without reconnecting', async () => {
+    const provider = createWebDAVProvider({
+      serverUrl: 'https://dav.jianguoyun.com/dav/',
+      username: 'user',
+      password: 'test',
+      rootPath: '/书架',
+      syncFolder: 'readest',
+    } as WebDAVSettings);
+    const dirs = new Set(['/dav']);
+    const files = new Map<string, string>();
+    const fetch = vi.spyOn(window, 'fetch').mockImplementation(async (url, init) => {
+      const path = decodeURIComponent(new URL(String(url)).pathname);
+      const parent = path.slice(0, path.lastIndexOf('/'));
+      if (!dirs.has(parent)) return new Response(null, { status: 409 });
+      if (init?.method === 'MKCOL') {
+        dirs.add(path);
+        return new Response(null, { status: 201 });
+      }
+      if (init?.method === 'PUT') {
+        files.set(path, String(init.body));
+        return new Response(null, { status: 201 });
+      }
+      return new Response(null, { status: 404 });
+    });
+    try {
+      const engine = new FileSyncEngine(provider, fakeStore({ loadConfig: async () => cfg }));
+      const result = await engine.syncLibrary([makeBook('h1')], {
+        deviceId: 'd',
+        syncBooks: false,
+        strategy: 'send',
+      });
+      expect(result.indexPushFailed).toBe(false);
+      expect(result.failures).toBe(0);
+      expect([...files.keys()]).toEqual([
+        '/dav/书架/readest/books/h1/config.json',
+        '/dav/书架/readest/library.json',
+      ]);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
+  test.each([
+    'silent',
+    'receive',
+  ] as const)('never overwrites a conflicting index (%s)', async (strategy) => {
+    const conflict = new FileSyncError('conflicting index', 'CONFLICT', 409);
+    const readText = vi.fn().mockRejectedValue(conflict);
+    const ensureDir = vi.fn(async () => {});
+    const writeText = vi.fn(async () => {});
+    const provider = fakeProvider({ readText, ensureDir, writeText });
+    const engine = new FileSyncEngine(provider, fakeStore());
+    await expect(
+      engine.syncLibrary([makeBook('h1')], {
+        strategy,
+        deviceId: 'd',
+        syncBooks: false,
+      }),
+    ).rejects.toBe(conflict);
+    expect(readText).toHaveBeenCalledTimes(strategy === 'receive' ? 1 : 2);
+    expect(ensureDir).toHaveBeenCalledTimes(strategy === 'receive' ? 0 : 1);
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  test('recreates cached parents before retrying a conflicting write', async () => {
+    const ensured: string[] = [];
+    const writeText = vi
+      .fn()
+      .mockRejectedValueOnce(new FileSyncError('gone', 'CONFLICT', 409))
+      .mockResolvedValue(undefined);
+    const provider = fakeProvider({
+      ensureDir: async (paths) => {
+        ensured.push(...paths);
+      },
+      writeText,
+    });
+    const engine = new FileSyncEngine(provider, fakeStore());
+    await engine.pushBookConfig(makeBook('h1'), cfg, 'd');
+    const parents = ['/Readest', '/Readest/books', '/Readest/books/h1'];
+    expect(ensured).toEqual([...parents, ...parents]);
+    expect(writeText).toHaveBeenCalledTimes(2);
+  });
 
   test('creates each shared parent once across books', async () => {
     const ensured: string[] = [];

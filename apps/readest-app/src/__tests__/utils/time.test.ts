@@ -22,58 +22,20 @@ describe('initDayjs', () => {
     expect(formatted).toBe('一月');
   });
 
-  it('should set the locale to Japanese', () => {
-    initDayjs('ja');
-    const formatted = dayjs('2024-01-15').format('MMMM');
-    expect(formatted).toBe('1月');
-  });
-
-  it('should set the locale to German', () => {
-    initDayjs('de');
-    const formatted = dayjs('2024-01-15').format('MMMM');
-    expect(formatted).toBe('Januar');
-  });
-
-  it('should set the locale to Korean', () => {
-    initDayjs('ko');
-    const formatted = dayjs('2024-01-15').format('MMMM');
-    expect(formatted).toBe('1월');
-  });
-
-  it('should set the locale to Russian', () => {
-    initDayjs('ru');
-    const formatted = dayjs('2024-01-15').format('MMMM');
-    expect(formatted).toBe('январь');
-  });
-
-  it('should set the locale to French', () => {
-    initDayjs('fr');
-    const formatted = dayjs('2024-01-15').format('MMMM');
-    expect(formatted).toBe('janvier');
-  });
-
-  it('should set the locale to Spanish', () => {
-    initDayjs('es');
-    const formatted = dayjs('2024-01-15').format('MMMM');
-    expect(formatted).toBe('enero');
-  });
-
-  it('should set the locale to Italian', () => {
-    initDayjs('it');
-    const formatted = dayjs('2024-01-15').format('MMMM');
-    expect(formatted).toBe('gennaio');
-  });
-
-  it('should set the locale to Portuguese', () => {
-    initDayjs('pt');
-    const formatted = dayjs('2024-01-15').format('MMMM');
-    expect(formatted).toBe('janeiro');
-  });
-
-  it('should set the locale to Portuguese (Brazil)', () => {
-    initDayjs('pt-br');
-    const formatted = dayjs('2024-01-15').format('MMMM');
-    expect(formatted).toBe('janeiro');
+  it.each([
+    'ja',
+    'de',
+    'ko',
+    'ru',
+    'fr',
+    'es',
+    'it',
+    'pt',
+    'pt-br',
+  ])('falls back to English for unavailable interface locale %s', (locale) => {
+    initDayjs('zh-CN');
+    initDayjs(locale);
+    expect(dayjs('2024-01-15').format('MMMM')).toBe('January');
   });
 
   it('should set the locale to Traditional Chinese (Taiwan)', () => {
@@ -104,22 +66,20 @@ describe('initDayjs', () => {
     expect(result).toBe('1 天前');
   });
 
-  it('should enable relativeTime for French', () => {
-    initDayjs('fr');
-    const past = dayjs().subtract(5, 'minute');
-    const result = past.fromNow();
-    expect(result).toBe('il y a 5 minutes');
+  it.each(['zh-HK', 'zh-Hant-TW', 'zh-MO'])('uses Traditional Chinese for %s', (locale) => {
+    initDayjs(locale);
+    expect(dayjs.locale()).toBe('zh-tw');
   });
 
   it('should handle locale switching', () => {
     initDayjs('en');
     expect(dayjs('2024-03-15').format('MMMM')).toBe('March');
 
-    initDayjs('de');
-    expect(dayjs('2024-03-15').format('MMMM')).toBe('März');
+    initDayjs('zh-SG');
+    expect(dayjs('2024-03-15').format('MMMM')).toBe('三月');
 
-    initDayjs('ja');
-    expect(dayjs('2024-03-15').format('MMMM')).toBe('3月');
+    initDayjs('de');
+    expect(dayjs('2024-03-15').format('MMMM')).toBe('March');
   });
 
   it('should work with day formatting after locale change', () => {
@@ -128,10 +88,9 @@ describe('initDayjs', () => {
     expect(formatted).toBe('Monday');
   });
 
-  it('should work with day formatting in Japanese', () => {
-    initDayjs('ja');
-    const formatted = dayjs('2024-01-15').format('dddd');
-    expect(formatted).toBe('月曜日');
+  it('uses simplified Chinese weekday names', () => {
+    initDayjs('zh-CN');
+    expect(dayjs('2024-01-15').format('dddd')).toBe('星期一');
   });
 });
 

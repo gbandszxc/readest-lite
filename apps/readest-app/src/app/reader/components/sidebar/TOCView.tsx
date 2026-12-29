@@ -136,7 +136,6 @@ const TOCView: React.FC<{
   const viewSettings = getViewSettings(bookKey);
   const isEink = !!viewSettings?.isEink;
 
-  // An Audiobookshelf comic keeps ABS as its library format.
   const comic = useBookDataStore((s) => {
     const bookData = s.getBookData(bookKey);
     return (bookData?.docFormat ?? bookData?.book?.format) === 'CBZ';

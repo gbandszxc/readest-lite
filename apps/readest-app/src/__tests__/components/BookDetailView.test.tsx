@@ -401,41 +401,6 @@ describe('BookDetailView cover viewer', () => {
   });
 });
 
-describe('BookDetailView offline Audiobookshelf download (#6256)', () => {
-  const absBook = (overrides?: Partial<Book>) =>
-    makeBook({
-      format: 'ABS',
-      filePath: 'abs://srv1/item1',
-      downloadedAt: null,
-      uploadedAt: null,
-      ...overrides,
-    });
-
-  it('offers the download without a Premium badge', () => {
-    const onDownloadOffline = vi.fn();
-    const { getByRole } = renderView({
-      book: absBook(),
-      onDownloadOffline,
-    });
-
-    fireEvent.click(getByRole('button', { name: /Download for Offline/ }));
-    expect(onDownloadOffline).toHaveBeenCalledTimes(1);
-    expect(getByRole('button', { name: 'Download for Offline' })).toBeTruthy();
-    expect(screen.queryByText('Premium')).toBeNull();
-  });
-
-  it('swaps the download for Remove from Device Only once the book is on the device', () => {
-    const { queryByRole, container, getByText } = renderView({
-      book: absBook({ absDownloadedAt: 1 }),
-      onDownloadOffline: vi.fn(),
-    });
-
-    expect(queryByRole('button', { name: /Download for Offline/ })).toBeNull();
-    fireEvent.click(container.querySelector('button[aria-label="Delete Book Options"]')!);
-    expect(getByText('Remove from Device Only').closest('button')!.disabled).toBe(false);
-  });
-});
-
 describe('BookDetailView untrusted description', () => {
   it('removes executable markup while preserving description formatting', () => {
     const { container } = renderView({
@@ -491,7 +456,6 @@ describe('BookDetailView Private Preview (#9257)', () => {
 
   it('is offered for a comic that is on the device or streamed', () => {
     expect(offered({ format: 'CBZ' }, true)).toBe(true);
-    expect(offered({ format: 'CBZ', url: 'pse://comic' }, false)).toBe(true);
     expect(offered({ format: 'CBZ' }, false)).toBe(false);
     expect(offered({ format: 'EPUB' }, true)).toBe(false);
   });

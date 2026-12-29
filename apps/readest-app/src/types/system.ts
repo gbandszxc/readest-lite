@@ -153,7 +153,6 @@ export interface AppService {
   supportsViewTransitionGroup: boolean;
   distChannel: DistChannel;
   storefrontRegionCode: string | null;
-  isOnlineCatalogsAccessible: boolean;
   /** False when the runtime has no browser to open a link or a provider's sign-in page in. */
   isBrowserSupported: boolean;
   /** False on a device without a keyboard, its own or the system's: Readest shows one. */

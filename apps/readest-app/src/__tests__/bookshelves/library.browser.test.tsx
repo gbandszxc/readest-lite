@@ -30,10 +30,6 @@ vi.mock('@/app/library/hooks/useSpatialNavigation', () => ({ useSpatialNavigatio
 vi.mock('@/app/library/hooks/useOpenBook', () => ({
   useOpenBook: () => ({ openBook: mocks.open }),
 }));
-vi.mock('@/store/absServerStore', () => ({
-  useABSServerStore: () => mocks.servers,
-  isAbsBookOrphaned: () => false,
-}));
 vi.mock('@/app/library/components/BookshelfItem', () => ({
   default: ({
     item,

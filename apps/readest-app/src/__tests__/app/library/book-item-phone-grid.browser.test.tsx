@@ -75,20 +75,6 @@ describe('a book card in a phone grid', () => {
     expect(screen.queryByTitle(/^Only /)).toBeNull();
   });
 
-  // An Audiobookshelf ebook streams from its server; once downloaded for
-  // offline use its row shows the pin.
-  const absEbook: Partial<Book> = {
-    format: 'ABS',
-    metadata: { title: book.title, author: book.author, absMediaType: 'ebook' },
-  } as Partial<Book>;
-
-  it("shows an unread Audiobookshelf ebook's offline pin", async () => {
-    await page.viewport(390, 844);
-    renderBook({ ...absEbook, absDownloadedAt: 1 });
-
-    expect(screen.getByLabelText('Available Offline').checkVisibility()).toBe(true);
-  });
-
   it('keeps covers in one row level whatever the title and the row under it', async () => {
     await page.viewport(390, 844);
     const { container } = render(

@@ -1,9 +1,9 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
 import { AudiobookTimeline } from '@/services/audiobook/AudiobookTimeline';
-import type { ABSChapter, ABSTrack } from '@/types/audiobookshelf';
+import type { AudiobookChapter, AudiobookTrack } from '@/types/audiobook';
 
-const track = (index: number, startOffset: number, duration: number): ABSTrack => ({
+const track = (index: number, startOffset: number, duration: number): AudiobookTrack => ({
   index,
   startOffset,
   duration,
@@ -11,7 +11,7 @@ const track = (index: number, startOffset: number, duration: number): ABSTrack =
   mimeType: 'audio/mpeg',
 });
 const tracks = [track(1, 0, 100), track(2, 100, 50), track(3, 150, 200)];
-const chapters: ABSChapter[] = [
+const chapters: AudiobookChapter[] = [
   { id: 0, start: 0, end: 120, title: 'One' },
   { id: 1, start: 120, end: 350, title: 'Two' },
 ];

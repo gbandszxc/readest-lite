@@ -139,8 +139,8 @@ describe('useOpenBook — a missing local file must not delete the cloud copy (#
 });
 
 describe('useOpenBook — audiobooks open in the player, not the reader', () => {
-  it('routes an ABS book straight to /player without touching file-availability logic', async () => {
-    const book = makeBook({ format: 'ABS', filePath: 'abs://srv1/item1' });
+  it('routes a local M4B straight to /player without touching file-availability logic', async () => {
+    const book = makeBook({ format: 'M4B', filePath: 'book.m4b' });
 
     const { result, handleBookDownload } = setup();
     await result.current.openBook(book);
@@ -159,7 +159,7 @@ describe('useOpenBook — whether this page is being left', () => {
   it('is true when the book opens here', async () => {
     const { result } = setup();
     expect(await result.current.openBook(makeBook())).toBe(true);
-    expect(await result.current.openBook(makeBook({ format: 'ABS' }))).toBe(true);
+    expect(await result.current.openBook(makeBook({ format: 'M4B' }))).toBe(true);
   });
 
   it('is false when the book cannot be opened', async () => {

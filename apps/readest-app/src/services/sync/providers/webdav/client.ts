@@ -51,6 +51,7 @@ export type WebDAVConnectErrorCode =
   | 'SERVER_URL_REQUIRED'
   | 'AUTH_FAILED'
   | 'ROOT_NOT_FOUND'
+  | 'NOT_DIRECTORY'
   | 'UNEXPECTED_STATUS'
   | 'NETWORK';
 
@@ -298,48 +299,59 @@ const stripServerBasePath = (absolutePath: string, serverUrl: string): string =>
   return absolutePath;
 };
 
-/**
- * Simplest possible reachability probe: PROPFIND with Depth: 0 against the
- * configured root. Used by the Connect button to fail fast on bad
- * URL/credentials/root combinations before we ever try to list children.
- */
+const parentOf = (path: string) => path.slice(0, path.lastIndexOf('/')) || '/';
+
+const probeDirectory = async (config: WebDAVConfig, path: string) => {
+  const response = await requestWithMethod(config, path, 'PROPFIND', {
+    headers: { Depth: '0', 'Content-Type': 'application/xml; charset=utf-8' },
+    body: PROPFIND_BODY,
+  });
+  const { status } = response;
+  if (status === 401 || status === 403) {
+    throw new WebDAVRequestError('Authentication failed', status, 'AUTH_FAILED');
+  }
+  if (status !== 207 && status !== 200) return { status, directory: false };
+  const xml = await response.text();
+  return { status, directory: isCollection(extractTagText(xml, 'resourcetype')) };
+};
+
+// A missing ancestor can produce 409 instead of 404. Walk back to a reachable
+// collection, never above the configured DAV endpoint. Only Save may create.
 export const checkConnection = async (
   config: WebDAVConfig,
-  rootPath: string,
+  path: string,
+  create = false,
 ): Promise<WebDAVConnectResult> => {
-  if (!config.serverUrl) {
-    return { success: false, code: 'SERVER_URL_REQUIRED' };
-  }
-  const url = buildUrl(config.serverUrl, rootPath);
-  const fetchFn = getFetch();
+  if (!config.serverUrl) return { success: false, code: 'SERVER_URL_REQUIRED' };
   try {
-    const response = await fetchWithTimeout(
-      fetchFn,
-      url,
-      {
-        method: 'PROPFIND',
-        headers: {
-          Authorization: buildAuthHeader(config.username, config.password),
-          Depth: '0',
-          'Content-Type': 'application/xml; charset=utf-8',
-        },
-        body: PROPFIND_BODY,
-      },
-      METADATA_TIMEOUT_MS,
-    );
-    if (response.status === 207 || response.status === 200) {
-      return { success: true, status: response.status };
+    const missing: string[] = [];
+    let current = normalizeRootPath(path);
+    for (;;) {
+      const { status, directory } = await probeDirectory(config, current);
+      if (directory) {
+        if (create) await ensureDirectory(config, missing.reverse());
+        return { success: true, status };
+      }
+      if (status === 200 || status === 207)
+        return { success: false, code: 'NOT_DIRECTORY', status };
+      if (current === '/' || (status !== 404 && status !== 409)) {
+        return {
+          success: false,
+          status,
+          code: status === 404 ? 'ROOT_NOT_FOUND' : 'UNEXPECTED_STATUS',
+        };
+      }
+      missing.push(current);
+      current = parentOf(current);
     }
-    if (response.status === 401 || response.status === 403) {
-      return { success: false, status: response.status, code: 'AUTH_FAILED' };
-    }
-    if (response.status === 404) {
-      return { success: false, status: response.status, code: 'ROOT_NOT_FOUND' };
-    }
-    return { success: false, status: response.status, code: 'UNEXPECTED_STATUS' };
   } catch (e) {
-    // Keep the raw exception message in `message` for the dev console;
-    // the UI uses `code` to render a localized string.
+    if (e instanceof WebDAVRequestError && e.status) {
+      return {
+        success: false,
+        status: e.status,
+        code: e.code === 'AUTH_FAILED' ? 'AUTH_FAILED' : 'UNEXPECTED_STATUS',
+      };
+    }
     return { success: false, code: 'NETWORK', message: e instanceof Error ? e.message : String(e) };
   }
 };
@@ -502,6 +514,19 @@ const requestWithMethod = async (
   }
 };
 
+// Never interpret an unreadable index as an empty library. Only a confirmed
+// missing ancestor makes a read conflict equivalent to a missing file.
+const isMissingFile = async (config: WebDAVConfig, path: string, status: number) => {
+  if (status !== 409) return status === 404;
+  let parent = parentOf(path);
+  while (parent !== '/') {
+    const probe = await probeDirectory(config, parent);
+    if (probe.status !== 409) return probe.status === 404;
+    parent = parentOf(parent);
+  }
+  return false;
+};
+
 /**
  * GET a file's content. Returns `null` when the server replies 404, so the
  * caller can treat "first push" as a non-error code path. Any other
@@ -509,7 +534,7 @@ const requestWithMethod = async (
  */
 export const getFile = async (config: WebDAVConfig, path: string): Promise<string | null> => {
   const response = await requestWithMethod(config, path, 'GET');
-  if (response.status === 404) return null;
+  if (await isMissingFile(config, path, response.status)) return null;
   if (response.status === 401 || response.status === 403) {
     throw new WebDAVRequestError('Authentication failed', response.status, 'AUTH_FAILED');
   }
@@ -527,7 +552,7 @@ export const getFileBinary = async (
   path: string,
 ): Promise<ArrayBuffer | null> => {
   const response = await requestWithMethod(config, path, 'GET');
-  if (response.status === 404) return null;
+  if (await isMissingFile(config, path, response.status)) return null;
   if (response.status === 401 || response.status === 403) {
     throw new WebDAVRequestError('Authentication failed', response.status, 'AUTH_FAILED');
   }
@@ -605,7 +630,7 @@ export const headFile = async (
   path: string,
 ): Promise<{ size?: number; etag?: string } | null> => {
   const response = await requestWithMethod(config, path, 'HEAD');
-  if (response.status === 404) return null;
+  if (await isMissingFile(config, path, response.status)) return null;
   if (response.status === 401 || response.status === 403) {
     throw new WebDAVRequestError('Authentication failed', response.status, 'AUTH_FAILED');
   }
@@ -630,9 +655,9 @@ export const mkdir = async (config: WebDAVConfig, path: string): Promise<void> =
     throw new WebDAVRequestError('Authentication failed', response.status, 'AUTH_FAILED');
   }
   if (response.status === 409) {
-    // Conflict — usually means a parent directory is missing. Surface as
-    // not-found-style so the caller can re-run ensureDirectory.
-    throw new WebDAVRequestError('Parent directory missing', 409);
+    // Some servers report an existing collection as a conflict. A file
+    // with the same name must still block the write.
+    if ((await probeDirectory(config, path)).directory) return;
   }
   throw new WebDAVRequestError(`MKCOL failed with status ${response.status}`, response.status);
 };

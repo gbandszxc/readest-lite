@@ -31,9 +31,9 @@ const webdav = (over: Partial<FlowConnector> = {}): FlowConnector => ({
   ...over,
 });
 
-const readwise = (over: Partial<FlowConnector> = {}): FlowConnector => ({
-  id: 'readwise',
-  title: 'Readwise',
+const localsend = (over: Partial<FlowConnector> = {}): FlowConnector => ({
+  id: 'localsend',
+  title: 'Nearby BookDrop',
   sources: [],
   sinks: ['notes'],
   check: vi.fn(async () => ({ ok: true })),
@@ -58,13 +58,13 @@ afterEach(() => {
 
 describe('DataFlowPage diagram', () => {
   it('puts sources on one side and sinks on the other', async () => {
-    h.connectors = [webdav(), readwise()];
+    h.connectors = [webdav(), localsend()];
     await renderPage();
 
     expect(column('Sources').getByText('WebDAV')).toBeTruthy();
-    expect(column('Sources').queryByText('Readwise')).toBeNull();
+    expect(column('Sources').queryByText('Nearby BookDrop')).toBeNull();
     expect(column('Destinations').getByText('WebDAV')).toBeTruthy();
-    expect(column('Destinations').getByText('Readwise')).toBeTruthy();
+    expect(column('Destinations').getByText('Nearby BookDrop')).toBeTruthy();
   });
 
   it('shows entries received on the source side and sent on the sink side', async () => {
@@ -78,15 +78,15 @@ describe('DataFlowPage diagram', () => {
   });
 
   it('says which integrations need attention in words', async () => {
-    h.connectors = [webdav(), readwise()];
+    h.connectors = [webdav(), localsend()];
     recordConnectionCheck('webdav', { ok: true });
-    recordConnectionCheck('readwise', { ok: true });
-    recordFlow({ connector: 'readwise', direction: 'push', kind: 'notes', error: 'Bad token' });
+    recordConnectionCheck('localsend', { ok: true });
+    recordFlow({ connector: 'localsend', direction: 'push', kind: 'notes', error: 'Bad token' });
     await renderPage();
 
     expect(screen.getByText('Working: 1')).toBeTruthy();
     expect(screen.getByText('Needs attention: 1')).toBeTruthy();
-    expect(column('Destinations').getByLabelText('Readwise: Needs attention')).toBeTruthy();
+    expect(column('Destinations').getByLabelText('Nearby BookDrop: Needs attention')).toBeTruthy();
     expect(column('Destinations').getByLabelText('WebDAV: Working')).toBeTruthy();
   });
 
@@ -143,11 +143,11 @@ describe('DataFlowPage reset', () => {
 describe('DataFlowPage connection checks', () => {
   it('checks every integration when the page opens', async () => {
     const first = webdav();
-    const second = readwise();
+    const second = localsend();
     h.connectors = [first, second];
     await renderPage();
 
-    await waitFor(() => expect(readFlowState().checks.readwise?.ok).toBe(true));
+    await waitFor(() => expect(readFlowState().checks.localsend?.ok).toBe(true));
     expect(first.check).toHaveBeenCalledTimes(1);
     expect(second.check).toHaveBeenCalledTimes(1);
   });
@@ -174,29 +174,29 @@ describe('DataFlowPage connection checks', () => {
 });
 
 describe('DataFlowPage integration details', () => {
-  const openReadwise = async () => {
-    h.connectors = [readwise()];
+  const openBookDrop = async () => {
+    h.connectors = [localsend()];
     await renderPage();
-    fireEvent.click(column('Destinations').getByLabelText(/Readwise/));
+    fireEvent.click(column('Destinations').getByLabelText(/Nearby BookDrop/));
   };
 
   it('shows the connection and the sync history apart', async () => {
-    recordConnectionCheck('readwise', { ok: true });
+    recordConnectionCheck('localsend', { ok: true });
     recordFlow({
-      connector: 'readwise',
+      connector: 'localsend',
       direction: 'push',
       kind: 'notes',
       count: 3,
       bookTitle: 'Dune',
     });
     recordFlow({
-      connector: 'readwise',
+      connector: 'localsend',
       direction: 'push',
       kind: 'notes',
       bookTitle: 'Emma',
       error: 'Bad token',
     });
-    await openReadwise();
+    await openBookDrop();
 
     expect(screen.getByText('Connection')).toBeTruthy();
     expect(screen.getByText('Connected')).toBeTruthy();
@@ -207,7 +207,7 @@ describe('DataFlowPage integration details', () => {
 
   it('leaves out other integrations from the history', async () => {
     recordFlow({ connector: 'webdav', direction: 'push', kind: 'progress', bookTitle: 'Emma' });
-    await openReadwise();
+    await openBookDrop();
 
     expect(screen.queryByText('Emma')).toBeNull();
     expect(screen.getByText('Nothing has synced yet')).toBeTruthy();
@@ -215,12 +215,12 @@ describe('DataFlowPage integration details', () => {
 
   it('opens the settings of the integration', async () => {
     const onOpenSettings = vi.fn();
-    h.connectors = [readwise()];
+    h.connectors = [localsend()];
     await renderPage(onOpenSettings);
-    fireEvent.click(column('Destinations').getByLabelText(/Readwise/));
+    fireEvent.click(column('Destinations').getByLabelText(/Nearby BookDrop/));
 
     fireEvent.click(screen.getByRole('button', { name: 'Open Settings' }));
 
-    expect(onOpenSettings).toHaveBeenCalledWith('readwise');
+    expect(onOpenSettings).toHaveBeenCalledWith('localsend');
   });
 });

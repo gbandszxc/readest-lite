@@ -2,7 +2,7 @@
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { clearBookProgress, setBookProgress, useBookProgress } from '@/store/readerProgressStore';
+import { clearBookProgress, setBookProgress } from '@/store/readerProgressStore';
 import type { BookProgress } from '@/types/book';
 import { eventDispatcher } from '@/utils/event';
 import type { TextSelection } from '@/utils/sel';
@@ -49,7 +49,6 @@ const h = vi.hoisted(() => ({
     renderer: { getContents: () => [], addEventListener: () => {}, removeEventListener: () => {} },
   },
   renders: 0,
-  followers: 0,
   // What the X-Ray names follow: the page and the text's rewrites (#8015).
   xrayNames: [] as { location?: string; contentEpoch: number }[],
   setSelection: null as null | ((selection: TextSelection) => void),
@@ -155,13 +154,6 @@ vi.mock('@/hooks/useFileSelector', () => ({
   useFileSelector: () => ({ selectFiles: vi.fn() }),
 }));
 
-vi.mock('@/app/reader/hooks/useReadwiseSync', () => ({ useReadwiseSync: () => {} }));
-vi.mock('@/app/reader/hooks/useNeoDBSync', () => ({
-  useNeoDBSync: (key: string) => {
-    h.followers++;
-    useBookProgress(key);
-  },
-}));
 vi.mock('@/app/reader/hooks/useXRayNames', () => ({
   useXRayNames: (_key: string, _view: unknown, location?: string, contentEpoch = 0) => {
     h.xrayNames.push({ location, contentEpoch });
@@ -267,13 +259,13 @@ describe('Annotator on a page turn', () => {
   test("draws the page's highlights without re-rendering itself", () => {
     turnTo('epubcfi(/6/2!/4,/2/1:0,/8/1:9)', 1);
     render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
-    const { renders, followers } = h;
+    const { renders } = h;
     h.view.addAnnotation.mockClear();
 
     turnTo('epubcfi(/6/4!/4,/2/1:0,/8/1:9)', 2);
 
     expect(h.view.addAnnotation).toHaveBeenCalledWith(expect.objectContaining({ id: 'a1' }));
-    expect(h.followers).toBeGreaterThan(followers);
+    expect(h.xrayNames.at(-1)?.location).toBe('epubcfi(/6/4!/4,/2/1:0,/8/1:9)');
     expect(h.renders).toBe(renders);
   });
 

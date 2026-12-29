@@ -137,7 +137,7 @@ describe('refreshReadingWidget', () => {
     mocks.library = [
       mk({
         hash: 'a',
-        format: 'OPDSAUDIO',
+        format: 'M4B',
         readingStatus: 'reading',
         progress: [1200, 25000],
         duration: 25000,

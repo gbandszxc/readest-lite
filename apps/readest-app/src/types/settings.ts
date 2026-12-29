@@ -4,9 +4,7 @@ import { CustomTheme } from '@/styles/themes';
 import { CustomFont } from '@/styles/fonts';
 import { CustomTexture } from '@/styles/textures';
 import { HighlightColor, HighlightStyle, UserHighlightColor, ViewSettings } from './book';
-import { OPDSCatalog } from './opds';
 import { WebSource } from './webSource';
-import { ABSServer } from './audiobookshelf';
 import type { CustomTranslator, TranslationPrompt } from './translation';
 import type { CustomTTSService } from './customTTS';
 import type { AISettings } from '@/services/ai/types';
@@ -118,66 +116,6 @@ export interface ReadSettings {
   handwritingMarkerWidth: number;
   /** Where the drawing tools were dragged to on this device. */
   handwritingToolsPlaces?: DrawingToolsPlaces;
-}
-
-export interface ReadwiseSettings {
-  enabled: boolean;
-  accessToken: string;
-  lastSyncedAt: number;
-  /**
-   * Send the book cover with pushed highlights (image_url). Optional so
-   * settings persisted before this option existed default to enabled.
-   */
-  includeCoverImage?: boolean;
-  /**
-   * Advanced: override the Readwise API base URL (e.g. for a self-hosted,
-   * Readwise-compatible receiver). When unset or blank, the official
-   * `READWISE_API_BASE_URL` is used.
-   */
-  baseUrl?: string;
-}
-
-export interface NeoDBSettings {
-  enabled: boolean;
-  /** Origin of the NeoDB server, e.g. https://neodb.social. */
-  server: string;
-  accessToken: string;
-  /** Display only: the account the token belongs to. */
-  username: string;
-  /** The app this device registered on `server` to sign in; absent for a pasted token. */
-  client?: { clientId: string; clientSecret: string };
-  lastSyncedAt: number;
-  autoSync?: boolean;
-}
-
-export interface AniListSeriesLink {
-  mediaId: number;
-  title: string;
-  /** The chapter AniList is at, as far as this device knows; finished ones past it still have to go out. */
-  progress: number;
-}
-
-/** Device-local, links included: nothing of an AniList account goes to Readest's servers. */
-export interface AniListSettings {
-  enabled: boolean;
-  /** Lasts a year and can't be renewed; emptied once AniList refuses it. */
-  accessToken: string;
-  /** Display only: the account the token belongs to. */
-  username: string;
-  /** The manga each comic series is linked to, by the series' name. */
-  series: Record<string, AniListSeriesLink>;
-  lastSyncedAt: number;
-}
-
-/**
- * Writes each book's highlights into a Markdown note in an Obsidian vault
- * folder (#7061). Per device: the folder is a local path, so this slice is
- * not in the synced settings allowlist.
- */
-export interface ObsidianSettings {
-  enabled: boolean;
-  /** Absolute path of the vault folder the book notes go into. */
-  folder: string;
 }
 
 /**
@@ -417,10 +355,6 @@ export interface SystemSettings {
   dictionarySettings: DictionarySettings;
   /** The card profiles Sync with Anki uses (#7849); Readest's own cards without one. */
   ankiProfiles?: AnkiProfileSettings;
-  opdsCatalogs: OPDSCatalog[];
-  /** How OPDS feeds lay out their entries: covers, or rows with whole titles (#8127). */
-  opdsViewMode: LibraryViewModeType;
-  absServers: ABSServer[];
   /** User-configured translation backends; synced as `custom_translator`. */
   customTranslators?: CustomTranslator[];
   /** User translation prompts; synced as `translation_prompt`. */
@@ -455,10 +389,6 @@ export interface SystemSettings {
    */
   biometricUnlockEnabled?: boolean;
 
-  readwise: ReadwiseSettings;
-  neodb: NeoDBSettings;
-  anilist: AniListSettings;
-  obsidian: ObsidianSettings;
   webdav: WebDAVSettings;
   aiSettings: AISettings;
   /**

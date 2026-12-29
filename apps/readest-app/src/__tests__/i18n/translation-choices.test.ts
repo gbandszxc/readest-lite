@@ -5,8 +5,7 @@ import translatedLangs from '../../../i18n-langs.json';
 
 // Options, fields and outcomes a reader has to tell apart.
 const CHOICES = [
-  ['Ask on conflict', 'Always use latest', 'Send only', 'Receive only'],
-  ['Checksum Method', 'File Name', 'Device Name'],
+  ['Send and receive', 'Send only', 'Receive only'],
   ['Source and Translated', 'Source Only', 'Translated Only'],
   ['Start Migration', 'Migration failed', 'Migration completed successfully!'],
   ['The book file is corrupted', 'The book file is empty', 'Failed to open the book file'],

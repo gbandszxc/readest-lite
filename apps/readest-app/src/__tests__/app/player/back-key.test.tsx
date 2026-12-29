@@ -14,8 +14,7 @@ import type { Book } from '@/types/book';
 // nothing to pop back to, matching the deep-link-with-no-history case this
 // test pins).
 const mocks = vi.hoisted(() => ({
-  openAudiobookSession: vi.fn(),
-  loadAbsEpisodes: vi.fn(),
+  openM4bAudiobookSession: vi.fn(),
   getSessionByHash: vi.fn(() => null as { bookKey: string; controller: unknown } | null),
   acquireBackKeyInterception: vi.fn(),
   releaseBackKeyInterception: vi.fn(),
@@ -54,9 +53,8 @@ vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: { getAppService: async () => appService }, appService }),
 }));
 
-vi.mock('@/services/audiobook/openAudiobook', () => ({
-  openAudiobookSession: mocks.openAudiobookSession,
-  loadAbsEpisodes: mocks.loadAbsEpisodes,
+vi.mock('@/services/audiobook/openM4bAudiobook', () => ({
+  openM4bAudiobookSession: mocks.openM4bAudiobookSession,
 }));
 
 vi.mock('@/services/tts/TTSSessionManager', () => ({
@@ -99,8 +97,8 @@ import PlayerPage from '@/app/player/page';
 
 const book: Book = {
   hash: 'h1',
-  format: 'ABS',
-  filePath: 'abs://srv1/item1',
+  format: 'M4B',
+  filePath: 'book.m4b',
   title: 'Pride and Prejudice',
   author: 'Jane Austen',
   createdAt: 0,
@@ -112,7 +110,7 @@ describe('PlayerPage — Android system Back', () => {
     vi.clearAllMocks();
     appService.isAndroidApp = true;
     mocks.getSessionByHash.mockReturnValue(null);
-    mocks.openAudiobookSession.mockResolvedValue({
+    mocks.openM4bAudiobookSession.mockResolvedValue({
       bookKey: 'h1-abc123',
       controller: {
         kind: 'audiobook',
@@ -156,7 +154,7 @@ describe('PlayerPage — Android system Back', () => {
   it('does not acquire back-key interception outside the Android app', async () => {
     appService.isAndroidApp = false;
     render(<PlayerPage />);
-    await waitFor(() => expect(mocks.openAudiobookSession).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.openM4bAudiobookSession).toHaveBeenCalledTimes(1));
 
     expect(mocks.acquireBackKeyInterception).not.toHaveBeenCalled();
   });

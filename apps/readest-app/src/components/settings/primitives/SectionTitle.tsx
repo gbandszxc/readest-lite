@@ -13,7 +13,7 @@ type SectionTitleProps<T extends React.ElementType = 'h3'> = {
 
 /**
  * Canonical small-uppercase section title used across settings panels —
- * Theme Color, Background Image, Reading Sync, Content Sources, BoxedList
+ * Theme Color, Background Image, Cloud Sync, BoxedList
  * group titles, and integration form field labels (Server URL, Username,
  * etc.).
  *

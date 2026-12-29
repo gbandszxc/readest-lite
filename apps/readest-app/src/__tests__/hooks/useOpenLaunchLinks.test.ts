@@ -17,7 +17,7 @@ const routerPushMock = vi.fn();
 
 const books: Record<string, { hash: string; format: string }> = {
   epubBook: { hash: 'epubBook', format: 'EPUB' },
-  absBook: { hash: 'absBook', format: 'ABS' },
+  localAudio: { hash: 'localAudio', format: 'M4B' },
 };
 
 const libraryState = {
@@ -114,8 +114,8 @@ describe('useOpenLaunchLinks — audiobook deep link', () => {
   });
 
   it.each([
-    ['a plain book link', () => urlFor('absBook')],
-    ['an annotation link', () => annotationUrlFor('absBook')],
+    ['a plain book link', () => urlFor('localAudio')],
+    ['an annotation link', () => annotationUrlFor('localAudio')],
   ])('routes an audiobook deep link (%s) straight to the player when no reader is mounted', async (_label, url) => {
     window.history.replaceState({}, '', '/library');
 
@@ -123,7 +123,7 @@ describe('useOpenLaunchLinks — audiobook deep link', () => {
     await eventDispatcher.dispatch('app-incoming-url', { urls: [url()] });
     await Promise.resolve();
 
-    expect(routerPushMock).toHaveBeenCalledWith('/player?id=absBook');
+    expect(routerPushMock).toHaveBeenCalledWith('/player?id=localAudio');
     expect(navigateToReaderMock).not.toHaveBeenCalled();
   });
 
@@ -132,11 +132,11 @@ describe('useOpenLaunchLinks — audiobook deep link', () => {
     const { switched, stop } = collectSwitch();
 
     renderHook(() => useOpenLaunchLinks());
-    await eventDispatcher.dispatch('app-incoming-url', { urls: [urlFor('absBook')] });
+    await eventDispatcher.dispatch('app-incoming-url', { urls: [urlFor('localAudio')] });
     await Promise.resolve();
     stop();
 
-    expect(routerPushMock).toHaveBeenCalledWith('/player?id=absBook');
+    expect(routerPushMock).toHaveBeenCalledWith('/player?id=localAudio');
     // Must not take the reader in-place-switch ingress - that drives
     // initViewState down the document-loader path and hangs (no file to load
     // for a streaming ABS book).

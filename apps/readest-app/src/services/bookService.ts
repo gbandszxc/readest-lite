@@ -39,8 +39,6 @@ import { isAudiobook } from '@/utils/audiobook';
 import { tryNativeParseEpub } from '@/utils/tauriEpubBridge';
 import { tryNativeParseMobi } from '@/utils/tauriMobiBridge';
 import { tryNativeParsePdf } from '@/utils/tauriPdfBridge';
-import { mergeOPDSMetadata } from './opds/metadata';
-import { isPseStreamFileName, openPseStreamBook, parsePseStreamFileName } from './opds/pseStream';
 import {
   DEFAULT_BOOK_SEARCH_CONFIG,
   DEFAULT_FIXED_LAYOUT_VIEW_SETTINGS,
@@ -439,8 +437,6 @@ const migratePairedAudiobook = async (
   targetHash: string,
 ): Promise<PairedAudiobook> => {
   if (sourceHash === targetHash) return association;
-  // Streamed from a server: no files under the old hash to carry over.
-  if (association.source) return association;
 
   const targetDirectory = getAudiobookDirectory(targetHash);
   await fs.createDir(targetDirectory, 'Books', true);
@@ -669,7 +665,6 @@ export async function importBook(
   // converted artifact is the only readable form, so binding the book to the
   // original document path would break reader opens and sync uploads.
   let effectiveInPlace = inPlace;
-  const isPseStream = typeof file === 'string' && isPseStreamFileName(file);
 
   let loadedBook: BookDoc | undefined;
   let fileobj: File | undefined;
@@ -705,138 +700,132 @@ export async function importBook(
     }
 
     try {
-      if (isPseStream) {
-        const data = parsePseStreamFileName(file as string);
-        ({ book: loadedBook, format } = await openPseStreamBook(data));
-        filename = file as string;
-      } else {
-        fileobj = typeof file === 'string' ? await fs.openFile(file, 'None') : file;
-        filename = fileobj.name;
-        originalFilename = filename;
-        // A download saved as "novel.txt (1)" is still a TXT, and its title
-        // should not read "novel.txt" either. Drop the duplicate marker before
-        // anything downstream classifies or names the book (issue #5959).
-        filename = stripDuplicateMarker(filename);
-        const maybeClosable = fileobj as ClosableFile;
-        if (typeof maybeClosable.close === 'function') {
-          openedSource = maybeClosable;
-          pickedCopy = maybeClosable;
+      fileobj = typeof file === 'string' ? await fs.openFile(file, 'None') : file;
+      filename = fileobj.name;
+      originalFilename = filename;
+      // A download saved as "novel.txt (1)" is still a TXT, and its title
+      // should not read "novel.txt" either. Drop the duplicate marker before
+      // anything downstream classifies or names the book (issue #5959).
+      filename = stripDuplicateMarker(filename);
+      const maybeClosable = fileobj as ClosableFile;
+      if (typeof maybeClosable.close === 'function') {
+        openedSource = maybeClosable;
+        pickedCopy = maybeClosable;
+      }
+      if (/\.txt$/i.test(filename)) {
+        const txt2epub = new TxtToEpubConverter();
+        try {
+          ({ file: fileobj } = await txt2epub.convert({ file: fileobj }));
+        } finally {
+          // Convert consumes the source; release RemoteFile/NativeFile
+          // immediately so DocumentLoader / cover / write do not keep the
+          // path handle pinned. Outer `finally` stays an idempotent net.
+          if (openedSource?.close) {
+            try {
+              await openedSource.close();
+            } catch {}
+          }
+          openedSource = undefined;
         }
-        if (/\.txt$/i.test(filename)) {
-          const txt2epub = new TxtToEpubConverter();
-          try {
-            ({ file: fileobj } = await txt2epub.convert({ file: fileobj }));
-          } finally {
-            // Convert consumes the source; release RemoteFile/NativeFile
-            // immediately so DocumentLoader / cover / write do not keep the
-            // path handle pinned. Outer `finally` stays an idempotent net.
-            if (openedSource?.close) {
-              try {
-                await openedSource.close();
-              } catch {}
-            }
-            openedSource = undefined;
-          }
+      }
+      // DOCX/RTF have no native reader either: convert to EPUB up front so
+      // everything downstream (native parse, hash, metadata, storage, sync)
+      // sees an ordinary EPUB import. Same consume-the-source contract as
+      // the TXT conversion above; the conversion stays silent — no UI, no
+      // new strings — consistent with how the Send inbox already converts
+      // documents through the same worker.
+      if (/\.(docx|rtf)$/i.test(filename)) {
+        // Fall back to a managed copy: the reader can only open the
+        // converted EPUB, so an in-place binding to the source document
+        // would be unreadable.
+        if (effectiveInPlace) {
+          effectiveInPlace = false;
         }
-        // DOCX/RTF have no native reader either: convert to EPUB up front so
-        // everything downstream (native parse, hash, metadata, storage, sync)
-        // sees an ordinary EPUB import. Same consume-the-source contract as
-        // the TXT conversion above; the conversion stays silent — no UI, no
-        // new strings — consistent with how the Send inbox already converts
-        // documents through the same worker.
-        if (/\.(docx|rtf)$/i.test(filename)) {
-          // Fall back to a managed copy: the reader can only open the
-          // converted EPUB, so an in-place binding to the source document
-          // would be unreadable.
-          if (effectiveInPlace) {
-            effectiveInPlace = false;
-          }
-          // Transient open-with cannot work either: nothing is persisted in
-          // transient mode, so there is nowhere readable to put the EPUB.
-          // Fail fast instead of returning a book bound to the raw document.
-          if (transient) {
-            throw new Error(
-              'DOCX/RTF files must be imported (converted to EPUB) before they can be read; transient open is not supported.',
-            );
-          }
-          // Dynamic import: the conversion stack (mammoth, Readability, EPUB
-          // assembly) stays out of the main bundle via code splitting.
-          const { convertToEpubWithWorker } = await import(
-            '@/services/send/conversion/conversionWorker'
+        // Transient open-with cannot work either: nothing is persisted in
+        // transient mode, so there is nowhere readable to put the EPUB.
+        // Fail fast instead of returning a book bound to the raw document.
+        if (transient) {
+          throw new Error(
+            'DOCX/RTF files must be imported (converted to EPUB) before they can be read; transient open is not supported.',
           );
-          try {
-            const bytes = await fileobj.arrayBuffer();
-            const { file: convertedFile } = await convertToEpubWithWorker({
-              kind: /\.docx$/i.test(filename) ? 'docx' : 'rtf',
-              bytes,
-              fileName: filename,
-            });
-            fileobj = convertedFile;
-          } finally {
-            if (openedSource?.close) {
-              try {
-                await openedSource.close();
-              } catch {}
-            }
-            openedSource = undefined;
+        }
+        // Dynamic import: the conversion stack (mammoth, Readability, EPUB
+        // assembly) stays out of the main bundle via code splitting.
+        const { convertToEpubWithWorker } = await import(
+          '@/services/send/conversion/conversionWorker'
+        );
+        try {
+          const bytes = await fileobj.arrayBuffer();
+          const { file: convertedFile } = await convertToEpubWithWorker({
+            kind: /\.docx$/i.test(filename) ? 'docx' : 'rtf',
+            bytes,
+            fileName: filename,
+          });
+          fileobj = convertedFile;
+        } finally {
+          if (openedSource?.close) {
+            try {
+              await openedSource.close();
+            } catch {}
           }
+          openedSource = undefined;
         }
-        if (!fileobj || fileobj.size === 0) {
-          throw new Error('Invalid or empty book file');
-        }
-        // Q1 fast path: when running under Tauri with a real file
-        // path, let Rust contribute the mechanical parts of the
-        // import work — partialMD5 over the file, the downscaled
-        // cover, and (for EPUB) the raw OPF bytes. Metadata
-        // extraction itself runs through foliate-js so the import
-        // path produces the same `Book.metadata` shape the reader
-        // path does (`refines` chains / ONIX5 / language maps / EPUB
-        // `belongs-to-collection` for EPUB; PalmDB UID identifier
-        // for MOBI), without any `DocumentLoader.open()` overhead —
-        // the importer never reads sections / toc / fixed-layout
-        // detection, so spending CPU on a zip central-directory
-        // scan, nav/ncx inflate, or PDB record-table walk would be
-        // pure waste here.
-        //
-        // The bridges are no-ops on web / non-eligible paths, so
-        // the cost when none matches is just a few cheap regex
-        // tests.
-        let nativeBookDoc: BookDoc | undefined;
-        let nativeFormat: BookFormat | undefined;
-        // TXT/DOCX/RTF fileobj was converted in memory above, so the bytes at
-        // `path` are still the original document — don't hand those to the
-        // path-based native parsers.
-        if (typeof file === 'string' && !/(\.txt|\.docx|\.rtf)$/i.test(filename)) {
-          const nativePdf = await tryNativeParsePdf(file, fileobj, osPlatform);
-          if (nativePdf) {
-            nativeBookDoc = nativePdf.bookDoc;
-            nativeFormat = 'PDF' as BookFormat;
-            nativeHash = nativePdf.partialMd5;
-          } else {
-            const nativeEpub = await tryNativeParseEpub(file);
-            if (nativeEpub) {
-              nativeBookDoc = nativeEpub.bookDoc;
-              nativeFormat = 'EPUB' as BookFormat;
-              nativeHash = nativeEpub.partialMd5;
-            } else {
-              const nativeMobi = await tryNativeParseMobi(file, fileobj);
-              if (nativeMobi) {
-                nativeBookDoc = nativeMobi.bookDoc;
-                nativeFormat = nativeMobi.format;
-                nativeHash = nativeMobi.partialMd5;
-              }
-            }
-          }
-        }
-        if (nativeBookDoc && nativeFormat) {
-          loadedBook = nativeBookDoc;
-          format = nativeFormat;
-        } else if (/\.m4b$/i.test(filename)) {
-          loadedBook = await openM4bDocument(fileobj);
-          format = 'M4B';
+      }
+      if (!fileobj || fileobj.size === 0) {
+        throw new Error('Invalid or empty book file');
+      }
+      // Q1 fast path: when running under Tauri with a real file
+      // path, let Rust contribute the mechanical parts of the
+      // import work — partialMD5 over the file, the downscaled
+      // cover, and (for EPUB) the raw OPF bytes. Metadata
+      // extraction itself runs through foliate-js so the import
+      // path produces the same `Book.metadata` shape the reader
+      // path does (`refines` chains / ONIX5 / language maps / EPUB
+      // `belongs-to-collection` for EPUB; PalmDB UID identifier
+      // for MOBI), without any `DocumentLoader.open()` overhead —
+      // the importer never reads sections / toc / fixed-layout
+      // detection, so spending CPU on a zip central-directory
+      // scan, nav/ncx inflate, or PDB record-table walk would be
+      // pure waste here.
+      //
+      // The bridges are no-ops on web / non-eligible paths, so
+      // the cost when none matches is just a few cheap regex
+      // tests.
+      let nativeBookDoc: BookDoc | undefined;
+      let nativeFormat: BookFormat | undefined;
+      // TXT/DOCX/RTF fileobj was converted in memory above, so the bytes at
+      // `path` are still the original document — don't hand those to the
+      // path-based native parsers.
+      if (typeof file === 'string' && !/(\.txt|\.docx|\.rtf)$/i.test(filename)) {
+        const nativePdf = await tryNativeParsePdf(file, fileobj, osPlatform);
+        if (nativePdf) {
+          nativeBookDoc = nativePdf.bookDoc;
+          nativeFormat = 'PDF' as BookFormat;
+          nativeHash = nativePdf.partialMd5;
         } else {
-          ({ book: loadedBook, format } = await new DocumentLoader(fileobj).open());
+          const nativeEpub = await tryNativeParseEpub(file);
+          if (nativeEpub) {
+            nativeBookDoc = nativeEpub.bookDoc;
+            nativeFormat = 'EPUB' as BookFormat;
+            nativeHash = nativeEpub.partialMd5;
+          } else {
+            const nativeMobi = await tryNativeParseMobi(file, fileobj);
+            if (nativeMobi) {
+              nativeBookDoc = nativeMobi.bookDoc;
+              nativeFormat = nativeMobi.format;
+              nativeHash = nativeMobi.partialMd5;
+            }
+          }
         }
+      }
+      if (nativeBookDoc && nativeFormat) {
+        loadedBook = nativeBookDoc;
+        format = nativeFormat;
+      } else if (/\.m4b$/i.test(filename)) {
+        loadedBook = await openM4bDocument(fileobj);
+        format = 'M4B';
+      } else {
+        ({ book: loadedBook, format } = await new DocumentLoader(fileobj).open());
       }
       if (!loadedBook) {
         throw new Error('Unsupported or corrupted book file');
@@ -850,7 +839,7 @@ export async function importBook(
       throw new Error(`Failed to open the book file: ${(error as Error).message || error}`);
     }
 
-    const hash = isPseStream ? md5(file as string) : (nativeHash ?? (await partialMD5(fileobj!)));
+    const hash = nativeHash ?? (await partialMD5(fileobj!));
     const fileMetaHash = getMetadataHash(
       loadedBook.metadata,
       isFilenameSalted(format) ? getBaseFilename(filename) : undefined,
@@ -1253,10 +1242,7 @@ export async function importBook(
     }
 
     // update file links with url or path or content uri
-    if (isPseStream) {
-      book.url = file as string;
-      if (existingBook) existingBook.url = file as string;
-    } else if (typeof file === 'string') {
+    if (typeof file === 'string') {
       if (isValidURL(file)) {
         book.url = file;
         if (existingBook) existingBook.url = file;
@@ -1635,8 +1621,7 @@ export async function extractBookCover(fs: FileSystem, book: Book): Promise<Blob
 }
 
 /**
- * Refresh metadata for a single book by re-opening and re-parsing its file, and
- * merging what its OPDS catalog said at the download over it.
+ * Refresh metadata by reopening the book file.
  * Updates series info, language, page count, and other metadata fields without modifying
  * the fields edited in Book Details or reading progress.
  * Returns true if the metadata was successfully refreshed.
@@ -1654,7 +1639,6 @@ export async function refreshBookMetadata(fs: FileSystem, book: Book): Promise<b
       bookDoc.metadata.title = getBaseFilename(filename);
     }
     const previous = book.metadata;
-    const { opds } = previous ?? {};
     // Book Details saves the metadata alone, without the new metaHash.
     const stableHash = getStableMetadataHash(bookDoc.metadata);
     book.metadata = {
@@ -1669,7 +1653,6 @@ export async function refreshBookMetadata(fs: FileSystem, book: Book): Promise<b
     }
     setSeriesFromFile(book, file.name);
     // A catalog's values win over the file's, as they did at the download.
-    if (opds) book.metadata = mergeOPDSMetadata(book.metadata, opds);
     if (previous) book.metadata = keepMetadataEdits(previous, book.metadata);
 
     const primaryLanguage = getPrimaryLanguage(book.metadata.language);

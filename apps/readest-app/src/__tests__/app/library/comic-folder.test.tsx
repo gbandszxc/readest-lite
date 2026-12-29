@@ -320,13 +320,7 @@ describe('From Image Folder (#9245)', () => {
 describe('the import menu', () => {
   const renderMenu = (isMobile: boolean) => {
     envMock.appService = { isMobile, isMobileApp: false };
-    render(
-      <ImportMenu
-        onImportBooksFromFiles={vi.fn()}
-        onOpenCatalogManager={vi.fn()}
-        onOpenFeeds={vi.fn()}
-      />,
-    );
+    render(<ImportMenu onImportBooksFromFiles={vi.fn()} onOpenFeeds={vi.fn()} />);
   };
   beforeEach(() => {
     Object.defineProperty(HTMLInputElement.prototype, 'webkitdirectory', {

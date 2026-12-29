@@ -710,7 +710,6 @@ export class NativeAppService extends BaseAppService {
   override supportsViewTransitionGroup = detectViewTransitionGroup();
   override distChannel = DIST_CHANNEL;
   override storefrontRegionCode: string | null = null;
-  override isOnlineCatalogsAccessible = true;
   // Readest Lite on a Kindle has no browser to open (`__READEST_NO_BROWSER`).
   override isBrowserSupported = !window.__READEST_NO_BROWSER;
   // Set by Readest Lite's Kindle build.
@@ -788,7 +787,6 @@ export class NativeAppService extends BaseAppService {
       // No import from an earlier launch is still reading these. The launch
       // doesn't wait for the removal; `stagePickedFiles` does.
       stalePicksRemoval ??= this.fs.removeDir(PICKED_FILES_DIR, 'Temp', true).catch(() => {});
-      this.isOnlineCatalogsAccessible = this.distChannel !== 'appstore';
       try {
         const res = await getStorefrontRegionCode();
         if (res?.regionCode) {

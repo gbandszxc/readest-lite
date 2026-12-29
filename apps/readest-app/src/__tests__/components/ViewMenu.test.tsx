@@ -5,7 +5,6 @@ import i18next from 'i18next';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { TranslationFunc } from '@/hooks/useTranslation';
 import { eventDispatcher } from '@/utils/event';
-import ja from '../../../public/locales/ja/translation.json';
 
 import ViewMenu from '@/app/reader/components/ViewMenu';
 
@@ -367,7 +366,7 @@ describe('ViewMenu layout', () => {
       'Trim White Margins',
       'Speed Reading Mode',
       'hr',
-      'Not connectedConfigure WebDAV',
+      'WebDAV SyncNot connected',
     ]);
   });
 });
@@ -678,7 +677,9 @@ describe('ViewMenu contrast control translation', () => {
       keySeparator: false,
       nsSeparator: false,
       interpolation: { escapeValue: false },
-      resources: { ja: { translation: ja } },
+      resources: {
+        ja: { translation: { Contrast: 'Contrast', Contrast_control: 'コントラスト' } },
+      },
     });
     mockTranslateRef.fn = (key, options) => i18n.t(key, { defaultValue: key, ...options });
 

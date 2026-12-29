@@ -18,7 +18,6 @@ import {
   getGroupDisplayName,
   expandBookshelfSelection,
   selectDownloadableBooks,
-  selectAbsOfflineBooks,
   canRemoveFromDeviceOnly,
   buildGroupNameUpdatedAt,
   resolveCurrentShelfBooks,
@@ -405,7 +404,6 @@ describe('createBookGroups', () => {
       ['PDF', 'John Smith, Jane Doe'],
       ['PDF', asCreators(['John Smith, Jane Doe'])],
       ['CBZ', 'John Smith, Jane Doe'],
-      ['ABS', 'John Smith, Jane Doe'],
     ] as const)('should still split a %s author "John Smith, Jane Doe"', (format, creator) => {
       const books = [
         createMockBook({
@@ -2062,36 +2060,6 @@ describe('selectDownloadableBooks', () => {
   });
 });
 
-describe('selectAbsOfflineBooks', () => {
-  // Bulk Download in select mode keeps Audiobookshelf audiobooks on the
-  // device (#6256), the same action as the per-book "Download for Offline".
-  it('picks ABS audiobooks not yet downloaded for offline', () => {
-    const abs = createMockBook({ hash: 'abs', format: 'ABS' });
-    const offline = createMockBook({ hash: 'offline', format: 'ABS', absDownloadedAt: 100 });
-    const podcast = createMockBook({ hash: 'podcast', format: 'ABS', absMediaType: 'podcast' });
-    const epub = createMockBook({ hash: 'epub', format: 'EPUB', uploadedAt: 100 });
-    const gone = createMockBook({ hash: 'gone', format: 'ABS', deletedAt: 300 });
-    const books = [abs, offline, podcast, epub, gone];
-
-    expect(
-      selectAbsOfflineBooks(
-        books.map((b) => b.hash),
-        books,
-        books,
-      ),
-    ).toEqual([abs]);
-  });
-
-  it('expands a selected group into its ABS audiobooks', () => {
-    const abs = createMockBook({ hash: 'abs', format: 'ABS', groupName: 'Audio' });
-    const items: (Book | BooksGroup)[] = [
-      { id: 'group-audio', name: 'Audio', displayName: 'Audio', books: [abs], updatedAt: 0 },
-    ];
-
-    expect(selectAbsOfflineBooks(['group-audio'], items, [abs])).toEqual([abs]);
-  });
-});
-
 describe('buildGroupNameUpdatedAt', () => {
   it('takes the max updatedAt across books in each direct group', () => {
     const books = [
@@ -2473,15 +2441,10 @@ describe('time remaining uses each book’s measured pace (#6318)', () => {
 describe('canRemoveFromDeviceOnly', () => {
   // #7318: bulk "Remove from Device Only" frees space but must keep each book
   // somewhere, so it applies only to local files that also live in the cloud
-  // (or on the Audiobookshelf server, for an offline ABS download).
   it('accepts a downloaded book that has a cloud copy', () => {
     expect(canRemoveFromDeviceOnly(createMockBook({ downloadedAt: 200, uploadedAt: 100 }))).toBe(
       true,
     );
-  });
-
-  it('accepts an Audiobookshelf offline download', () => {
-    expect(canRemoveFromDeviceOnly(createMockBook({ absDownloadedAt: 200 }))).toBe(true);
   });
 
   it('rejects a local-only book, whose file would be lost', () => {

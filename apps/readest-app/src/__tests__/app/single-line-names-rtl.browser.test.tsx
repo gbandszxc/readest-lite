@@ -2,21 +2,13 @@ import type { ReactNode } from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { page } from 'vitest/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { OPDSCatalog } from '@/types/opds';
 import type { SystemSettings } from '@/types/settings';
-import { CatalogManager } from '@/app/opds/components/CatalogManager';
-import { FailedDownloadsDialog } from '@/app/opds/components/FailedDownloadsDialog';
-import { FeedView } from '@/app/opds/components/FeedView';
-import { PublicationView } from '@/app/opds/components/PublicationView';
 import WebSourcesDialog from '@/app/library/components/WebSourcesDialog';
 import WatchedFoldersPane from '@/app/library/components/WatchedFoldersPane';
 import { DropdownProvider } from '@/context/DropdownContext';
-import { useCustomOPDSStore } from '@/store/customOPDSStore';
 import { useSettingsStore } from '@/store/settingsStore';
 
 const mocks = vi.hoisted(() => ({
-  popular: [] as OPDSCatalog[],
-  failedTitle: '',
   // One object for every render: FailedDownloadsDialog reloads on a new appService.
   env: { envConfig: {}, appService: { isOnlineCatalogsAccessible: true, isEink: false } },
 }));
@@ -31,32 +23,6 @@ vi.mock('@/components/Dialog', () => ({
   default: ({ isOpen, children }: { isOpen: boolean; children: ReactNode }) =>
     isOpen ? <div>{children}</div> : null,
 }));
-vi.mock('@/services/opds', () => ({
-  loadSubscriptionState: vi.fn(async (_service: unknown, catalogId: string) => ({
-    catalogId,
-    lastCheckedAt: 0,
-    knownEntryIds: [],
-    failedEntries: mocks.failedTitle
-      ? [
-          {
-            entryId: 'e1',
-            href: 'https://catalog.example.com/book.epub',
-            title: mocks.failedTitle,
-            attempts: 3,
-            lastAttemptAt: 0,
-          },
-        ]
-      : [],
-  })),
-  saveSubscriptionState: vi.fn(),
-  deleteSubscriptionState: vi.fn(),
-  markEntriesSeen: vi.fn(async () => {}),
-  forgetSeenEntries: vi.fn(async () => {}),
-}));
-vi.mock('@/app/opds/utils/opdsUtils', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/app/opds/utils/opdsUtils')>()),
-  getUnaddedPopularCatalogs: () => mocks.popular,
-}));
 vi.mock('@/services/webBrowser/webBrowser', () => ({ openWebBrowser: vi.fn() }));
 vi.mock('@/services/webBrowser/webBrowserOptions', () => ({
   getWebBrowserOptions: () => ({ labels: {} }),
@@ -66,25 +32,14 @@ await import('@/styles/globals.css');
 afterEach(() => {
   cleanup();
   document.documentElement.removeAttribute('dir');
-  mocks.popular = [];
-  mocks.failedTitle = '';
 });
 
-const catalog = (name: string): OPDSCatalog => ({
-  id: 'c1',
-  contentId: 'c1',
-  name,
-  url: 'https://catalog.example.com/opds',
-  addedAt: 1,
-});
-
-const seedSettings = (settings: Partial<SystemSettings>, catalogs: OPDSCatalog[] = []) => {
+const seedSettings = (settings: Partial<SystemSettings>) => {
   useSettingsStore.setState({
-    settings: { opdsCatalogs: catalogs, ...settings } as SystemSettings,
+    settings: settings as SystemSettings,
     setSettings: vi.fn(),
     saveSettings: vi.fn(),
   } as unknown as ReturnType<typeof useSettingsStore.getState>);
-  useCustomOPDSStore.setState({ catalogs, loading: false });
 };
 
 // The UI direction sits on <html>, as in the app, so portaled dialogs get it too.
@@ -101,56 +56,6 @@ const noop = () => {};
 
 // Each renders a component that shows `name` on a single cut-off line.
 const surfaces: Record<string, (dir: 'ltr' | 'rtl', name: string) => Promise<void>> = {
-  'My Catalogs card': async (dir, name) => {
-    seedSettings({}, [catalog(name)]);
-    renderIn(dir, 360, <CatalogManager />);
-  },
-  'Popular Catalogs card': async (dir, name) => {
-    seedSettings({});
-    mocks.popular = [{ ...catalog(name), id: 'p1', icon: '📚' }];
-    renderIn(dir, 360, <CatalogManager />);
-  },
-  'failed downloads catalog': async (dir, name) => {
-    renderIn(dir, 360, <FailedDownloadsDialog catalogId='c1' catalogName={name} onClose={noop} />);
-  },
-  'failed downloads entry': async (dir, name) => {
-    mocks.failedTitle = name;
-    renderIn(dir, 360, <FailedDownloadsDialog catalogId='c1' catalogName='C' onClose={noop} />);
-  },
-  'feed facet': async (dir, name) => {
-    await page.viewport(1280, 800);
-    renderIn(
-      dir,
-      1200,
-      <FeedView
-        feed={{
-          metadata: { title: 'Catalog' },
-          links: [],
-          facets: [{ metadata: { title: 'Genre' }, links: [{ title: name, href: './genre' }] }],
-        }}
-        baseURL='https://catalog.example.com/opds'
-        resolveURL={(href, base) => new URL(href, base).toString()}
-        onNavigate={noop}
-        onPublicationSelect={noop}
-        onGenerateCachedImageUrl={async (url) => url}
-        isOPDSCatalog={() => true}
-      />,
-    );
-  },
-  'publication tag': async (dir, name) => {
-    renderIn(
-      dir,
-      360,
-      <PublicationView
-        publication={{ metadata: { title: 'Book', subject: [{ name }] }, links: [], images: [] }}
-        baseURL='https://catalog.example.com/opds'
-        resolveURL={(href) => href}
-        onNavigate={noop}
-        onDownload={async () => null}
-        onGenerateCachedImageUrl={async (url) => url}
-      />,
-    );
-  },
   'web source': async (dir, name) => {
     seedSettings({ webSources: [{ id: 's1', name, url: 'https://example.com/a/long/path' }] });
     renderIn(dir, 360, <WebSourcesDialog isOpen onClose={noop} onClip={async () => {}} />);
@@ -204,12 +109,10 @@ describe('single-line names in the other script', () => {
 
   // These lines are wider than a short name, so it must still line up with the UI.
   it.each(
-    ['failed downloads catalog', 'failed downloads entry', 'web source', 'watched folder'].flatMap(
-      (surface) => [
-        [surface, 'rtl', 'Feedbooks', 'right'],
-        [surface, 'ltr', 'الأمواج', 'left'],
-      ],
-    ) as [string, 'ltr' | 'rtl', string, 'left' | 'right'][],
+    Object.keys(surfaces).flatMap((surface) => [
+      [surface, 'rtl', 'Feedbooks', 'right'],
+      [surface, 'ltr', 'الأمواج', 'left'],
+    ]) as [string, 'ltr' | 'rtl', string, 'left' | 'right'][],
   )('aligns a short %s with a %s UI', async (surface, dir, name, side) => {
     await page.viewport(390, 844);
     await surfaces[surface]!(dir, name);

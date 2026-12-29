@@ -1167,7 +1167,6 @@
     animation: none;
   }
 
-  /* Hide the horizontal scrollbar on the virtualized OPDS group carousels. */
   .no-scrollbar {
     scrollbar-width: none;
     -ms-overflow-style: none;
@@ -1294,11 +1293,6 @@
        transparent that leaves white-on-white. Keep the text base-content so the
        label stays legible (issue #4435). */
     color: var(--color-base-content) !important;
-  }
-
-  [data-eink='true'] .opds-navigation .card {
-    background-color: var(--color-base-100) !important;
-    border: 1px solid var(--color-base-content) !important;
   }
 
   [data-eink='true'] .booknote-item {

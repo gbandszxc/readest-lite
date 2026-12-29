@@ -1,6 +1,6 @@
 import { Book, BookConfig, BookNote } from '@/types/book';
 import type { ProgressHandler } from '@/utils/transfer';
-import { isAudiobook } from '@/utils/audiobook';
+import { isAudiobook, isLegacyStream } from '@/utils/audiobook';
 import { isFirstOpenPage } from '@/utils/positionTime';
 import { FileHead, FileSyncError, FileSyncProvider } from './provider';
 import { LocalStore } from './localStore';
@@ -302,6 +302,28 @@ export class FileSyncEngine {
     }
   }
 
+  // A remote deletion invalidates our session cache. Retry the entire chain
+  // once, including a failed MKCOL when only the leaf was uncached.
+  private async writeWithParents(
+    path: string,
+    write: () => Promise<void>,
+    retryTransfer = false,
+  ): Promise<void> {
+    const dirs = ancestorsOf(path);
+    try {
+      await this.ensureDirs(dirs);
+      await write();
+    } catch (e) {
+      if (e instanceof FileSyncError && e.status === 409) {
+        for (const dir of dirs) this.ensuredDirs.delete(dir);
+      } else if (!retryTransfer || (e instanceof FileSyncError && e.code === 'AUTH_FAILED')) {
+        throw e;
+      }
+      await this.ensureDirs(dirs);
+      await write();
+    }
+  }
+
   /** Read the remote config without taking a snapshot of the local one. */
   async readBookConfig(book: Book) {
     const path = buildBookConfigPath(this.provider.rootPath, book.hash);
@@ -368,21 +390,9 @@ export class FileSyncEngine {
       }
       payloadConfig = next;
     }
-    const dirPath = buildBookDirPath(this.provider.rootPath, book.hash);
     const path = buildBookConfigPath(this.provider.rootPath, book.hash);
-    const dirs = [...ancestorsOf(`${dirPath}/.placeholder`), dirPath];
-    await this.ensureDirs(dirs);
     const body = JSON.stringify(buildRemotePayload(book, payloadConfig, deviceId));
-    try {
-      await this.provider.writeText(path, body);
-    } catch (e) {
-      if (e instanceof FileSyncError && e.status === 409) {
-        await this.ensureDirs(dirs);
-        await this.provider.writeText(path, body);
-        return;
-      }
-      throw e;
-    }
+    await this.writeWithParents(path, () => this.provider.writeText(path, body));
   }
 
   /**
@@ -397,13 +407,9 @@ export class FileSyncEngine {
    * sync into a full per-book request storm. `no-source` costs zero requests.
    */
   async pushBookFile(book: Book): Promise<PushBookFileResult> {
-    // ABS books stream from the server and never have a local file to push —
-    // guard here too, not just in syncLibrary's needsFilePush, since this is
-    // also called directly by the explicit per-book Upload action.
-    if (isAudiobook(book)) return { uploaded: false, reason: 'no-source' };
-    const dirPath = buildBookDirPath(this.provider.rootPath, book.hash);
+    // Keep local audiobooks on-device and skip fileless entries from older indexes.
+    if (isAudiobook(book) || isLegacyStream(book)) return { uploaded: false, reason: 'no-source' };
     const path = buildBookFilePath(this.provider.rootPath, book);
-    const dirs = [...ancestorsOf(`${dirPath}/.placeholder`), dirPath];
 
     // A thrown non-NETWORK failure (e.g. AUTH_FAILED) propagates so the
     // caller's terminal-failure latch can stop the run; a transport blip is
@@ -427,21 +433,16 @@ export class FileSyncEngine {
         if (remoteHead && remoteHead.size === src.size) {
           return { uploaded: false, reason: 'remote-matches' };
         }
-        await this.ensureDirs(dirs);
-        let ok = false;
-        try {
-          ok = await this.provider.uploadStream(path, src.path);
-        } catch (e) {
-          // Authentication will not heal by retrying the same credentials.
-          if (e instanceof FileSyncError && e.code === 'AUTH_FAILED') throw e;
-        }
-        if (!ok) {
-          // Mirror the buffered path's one-shot retry: a parent may have been
-          // recreated mid-PUT (409). Re-ensure directories and try once more.
-          await this.ensureDirs(dirs);
-          ok = await this.provider.uploadStream(path, src.path);
-          if (!ok) throw new FileSyncError('Streaming upload failed', 'NETWORK');
-        }
+        const upload = this.provider.uploadStream;
+        await this.writeWithParents(
+          path,
+          async () => {
+            if (!(await upload(path, src.path))) {
+              throw new FileSyncError('Streaming upload failed', 'NETWORK');
+            }
+          },
+          true,
+        );
         return { uploaded: true };
       }
       // src null — book isn't on this device via the streaming resolver; fall
@@ -454,17 +455,7 @@ export class FileSyncEngine {
     if (remoteHead && remoteHead.size === local.size) {
       return { uploaded: false, reason: 'remote-matches' };
     }
-    await this.ensureDirs(dirs);
-    try {
-      await this.provider.writeBinary(path, local.bytes);
-    } catch (e) {
-      if (e instanceof FileSyncError && e.status === 409) {
-        await this.ensureDirs(dirs);
-        await this.provider.writeBinary(path, local.bytes);
-      } else {
-        throw e;
-      }
-    }
+    await this.writeWithParents(path, () => this.provider.writeBinary(path, local.bytes));
     return { uploaded: true };
   }
 
@@ -474,9 +465,7 @@ export class FileSyncEngine {
    * are best-effort: a book without a local cover resolves to `no-source`.
    */
   async pushBookCover(book: Book): Promise<PushBookFileResult> {
-    const dirPath = buildBookDirPath(this.provider.rootPath, book.hash);
     const path = buildBookCoverPath(this.provider.rootPath, book.hash);
-    const dirs = [...ancestorsOf(`${dirPath}/.placeholder`), dirPath];
 
     let remoteHead: FileHead | null = null;
     try {
@@ -490,17 +479,9 @@ export class FileSyncEngine {
     if (remoteHead && remoteHead.size === local.size) {
       return { uploaded: false, reason: 'remote-matches' };
     }
-    await this.ensureDirs(dirs);
-    try {
-      await this.provider.writeBinary(path, local.bytes, 'image/png');
-    } catch (e) {
-      if (e instanceof FileSyncError && e.status === 409) {
-        await this.ensureDirs(dirs);
-        await this.provider.writeBinary(path, local.bytes, 'image/png');
-      } else {
-        throw e;
-      }
-    }
+    await this.writeWithParents(path, () =>
+      this.provider.writeBinary(path, local.bytes, 'image/png'),
+    );
     return { uploaded: true };
   }
 
@@ -570,8 +551,7 @@ export class FileSyncEngine {
   /** PUT the shared library.json index, creating its parent dirs. */
   async pushLibraryIndex(index: RemoteLibraryIndex): Promise<void> {
     const path = buildLibraryPath(this.provider.rootPath);
-    await this.ensureDirs(ancestorsOf(path));
-    await this.provider.writeText(path, JSON.stringify(index));
+    await this.writeWithParents(path, () => this.provider.writeText(path, JSON.stringify(index)));
   }
 
   /**
@@ -667,7 +647,15 @@ export class FileSyncEngine {
       // re-push would drop the peers' tombstones it failed to read (#4860),
       // resurrecting deleted books. Abort the run instead; callers surface
       // one error.
-      remoteIndex = await this.pullLibraryIndex();
+      try {
+        remoteIndex = await this.pullLibraryIndex();
+      } catch (e) {
+        // Older connections may have been saved before the sync folder
+        // existed. Repair once, then require a real read before publishing.
+        if (!canPush || !(e instanceof FileSyncError && e.status === 409)) throw e;
+        await this.ensureDirs(ancestorsOf(buildLibraryPath(this.provider.rootPath)));
+        remoteIndex = await this.pullLibraryIndex();
+      }
       if (remoteIndex) {
         const fingerprint = JSON.stringify(remoteIndex);
         // No etag to probe with: the download already happened, so compare
@@ -762,11 +750,10 @@ export class FileSyncEngine {
     }
     const knownNoSource = noSourceMemo;
     const hasLocalFile = (b: Book): boolean => !!(b.downloadedAt || b.filePath);
-    // ABS books stream from the server and never have a file to push, in a
-    // full sync or otherwise — their config/cover still sync normally below.
     const needsFilePush = (book: Book): boolean =>
       options.syncBooks &&
       !isAudiobook(book) &&
+      !isLegacyStream(book) &&
       (fullSync ||
         (!uploadedHashes.has(book.hash) &&
           hasLocalFile(book) &&
@@ -1081,7 +1068,9 @@ export class FileSyncEngine {
       } catch (e) {
         // 404 is normal if the user has never pushed anything yet.
         noteAbort(e);
-        console.warn('file sync: failed to list books directory', e);
+        if (!(e instanceof FileSyncError && e.code === 'NOT_FOUND')) {
+          console.warn('file sync: failed to list books directory', e);
+        }
       }
 
       // 3) For every candidate, look inside its hash directory to find the

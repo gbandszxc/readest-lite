@@ -40,7 +40,6 @@ vi.mock('@/services/environment', async (importOriginal) => ({
   isTauriAppPlatform: () => true,
   isWebAppPlatform: () => false,
 }));
-vi.mock('@/app/opds/components/CatalogManager', () => ({ CatalogManager: () => null }));
 
 import IntegrationsPanel from '@/components/settings/IntegrationsPanel';
 import { useLocalSendStore } from '@/store/localsendStore';
@@ -70,11 +69,11 @@ describe('IntegrationsPanel Nearby BookDrop section', () => {
     expect(sections[0]).toBe('settings.integrations.localsend');
     expect(within(bookDropSection()).getByText('Local Network')).toBeTruthy();
     expect(within(bookDropSection()).getByText('Nearby BookDrop')).toBeTruthy();
-    // No longer buried in Content Sources.
-    const catalogs = document.querySelector(
-      '[data-setting-id="settings.integrations.catalogs"]',
-    ) as HTMLElement;
-    expect(within(catalogs).queryByText('Nearby BookDrop')).toBeNull();
+    expect(sections).not.toContain('settings.integrations.sync');
+    expect(sections).not.toContain('settings.integrations.catalogs');
+    fireEvent.click(screen.getByText('WebDAV Sync'));
+    fireEvent.click(screen.getByText('Manage Sync'));
+    expect(screen.getByText('Sync Custom Fonts')).toBeTruthy();
   });
 
   it('shows the announced device name while on', () => {

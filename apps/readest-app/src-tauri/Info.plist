@@ -5,21 +5,9 @@
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Readest uses the local network to discover nearby devices and transfer books with Nearby BookDrop.</string>
-    <key>NSUbiquitousContainers</key>
-    <dict>
-      <key>iCloud.com.bilingify.readest</key>
-      <dict>
-        <key>NSUbiquitousContainerIsDocumentScopePublic</key>
-        <true/>
-        <key>NSUbiquitousContainerName</key>
-        <string>Readest</string>
-        <key>NSUbiquitousContainerSupportedFolderLevels</key>
-        <string>Any</string>
-      </dict>
-    </dict>
+    <string>Readest Lite uses the local network to discover nearby devices and transfer books with Nearby BookDrop.</string>
     <key>NSFaceIDUsageDescription</key>
-    <string>Readest uses Face ID to unlock the app.</string>
+    <string>Readest Lite uses Face ID to unlock the app.</string>
     <key>LSSupportsOpeningDocumentsInPlace</key>
     <false/>
     <key>UIViewControllerBasedStatusBarAppearance</key>

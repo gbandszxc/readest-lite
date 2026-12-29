@@ -25,13 +25,13 @@ use winreg::{
     RegKey,
 };
 
-const PREFERENCE_KEY: &str = r"Software\Readest";
+const PREFERENCE_KEY: &str = r"Software\Readest Lite";
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 /// Where Task Manager's Startup apps page records an app turned off there.
 const STARTUP_APPROVED_KEY: &str =
     r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
 /// The Run value Tauri's uninstaller deletes (its product name).
-const RUN_VALUE: &str = "Readest";
+const RUN_VALUE: &str = "Readest Lite";
 /// Marks a launch from the Run value; declared in tauri.conf.json's CLI args.
 const AUTOSTART_ARG: &str = "--autostart";
 const TRAY_ID: &str = "readest";
@@ -69,7 +69,7 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) -> bool {
     });
     app.manage(TrayState {
         settings: Mutex::new(settings),
-        labels: Mutex::new(["Show Readest".into(), "Quit Readest".into()]),
+        labels: Mutex::new(["Show Readest Lite".into(), "Quit Readest Lite".into()]),
         quitting: AtomicBool::new(false),
         hidden: AtomicBool::new(false),
     });
@@ -194,7 +194,7 @@ fn create_tray<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let labels = app.state::<TrayState>().labels.lock().unwrap().clone();
     let menu = build_menu(app, &labels)?;
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
-        .tooltip("Readest")
+        .tooltip("Readest Lite")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {

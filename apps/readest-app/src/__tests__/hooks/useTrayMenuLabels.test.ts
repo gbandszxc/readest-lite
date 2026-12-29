@@ -23,7 +23,10 @@ vi.mock('@/i18n/i18n', async () => {
     resources: {
       en: { translation: {} },
       fr: {
-        translation: { 'Show Readest': 'Afficher Readest', 'Quit Readest': 'Quitter Readest' },
+        translation: {
+          'Show Readest Lite': 'Afficher Readest Lite',
+          'Quit Readest Lite': 'Quitter Readest Lite',
+        },
       },
     },
     keySeparator: false,
@@ -47,8 +50,8 @@ describe('useTrayMenuLabels (#8727)', () => {
     // A hook that changed its hook count here crashed the whole app on launch.
     expect(() => rerender()).not.toThrow();
     expect(invoke).toHaveBeenCalledWith('set_tray_labels', {
-      show: 'Show Readest',
-      quit: 'Quit Readest',
+      show: 'Show Readest Lite',
+      quit: 'Quit Readest Lite',
     });
   });
 
@@ -56,8 +59,8 @@ describe('useTrayMenuLabels (#8727)', () => {
     renderHook(() => useTrayMenuLabels());
     await act(() => i18n.changeLanguage('fr'));
     expect(invoke).toHaveBeenLastCalledWith('set_tray_labels', {
-      show: 'Afficher Readest',
-      quit: 'Quitter Readest',
+      show: 'Afficher Readest Lite',
+      quit: 'Quitter Readest Lite',
     });
   });
 

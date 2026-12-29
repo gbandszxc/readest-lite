@@ -40,10 +40,6 @@ import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useDeviceControlStore } from '@/store/deviceStore';
 import { useFoliateEvents } from '../../hooks/useFoliateEvents';
 import { useRendererInputListeners } from '../../hooks/useRendererInputListeners';
-import { useReadwiseSync } from '../../hooks/useReadwiseSync';
-import { useNeoDBSync } from '../../hooks/useNeoDBSync';
-import { useAniListSync } from '../../hooks/useAniListSync';
-import { useObsidianSync } from '../../hooks/useObsidianSync';
 import { useTextSelector } from '../../hooks/useTextSelector';
 import { useXRayAutoUpdate } from '../../hooks/useXRayAutoUpdate';
 import { useXRayNames } from '../../hooks/useXRayNames';
@@ -165,9 +161,7 @@ const isSameRange = (a: Range, b: Range) =>
   a.endContainer === b.endContainer &&
   a.endOffset === b.endOffset;
 
-// A page turn writes the book's progress and location. What follows them, drawing the shown page's
-// annotations and the NeoDB and AniList position pushes, lives here, so a turn re-renders this and
-// not the annotator with its popups and toolbars.
+// Keep progress-driven updates separate from the annotation popups and toolbars.
 const PositionFollowers: React.FC<{
   bookKey: string;
   annotationIndex: AnnotationIndex;
@@ -177,8 +171,6 @@ const PositionFollowers: React.FC<{
   const progress = useBookProgress(bookKey);
   useXRayAutoUpdate(bookKey, progress?.location);
   useXRayNames(bookKey, getView(bookKey), progress?.location, contentEpoch);
-  useNeoDBSync(bookKey);
-  useAniListSync(bookKey);
 
   useEffect(() => {
     if (!progress) return;
@@ -250,9 +242,6 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   const { selectFiles } = useFileSelector(appService, _);
 
   const saveBooknoteNoteText = useSaveBooknoteNoteText(bookKey);
-
-  useReadwiseSync(bookKey);
-  useObsidianSync(bookKey);
 
   useEffect(() => {
     void loadCustomDictionaries(envConfig).catch((error) => {

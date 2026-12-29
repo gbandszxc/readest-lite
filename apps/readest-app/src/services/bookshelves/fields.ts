@@ -29,12 +29,6 @@ export const textList = (value: unknown): string[] => {
 const date = (value: string | undefined) =>
   value && Number.isFinite(Date.parse(value)) ? Date.parse(value) : undefined;
 /** Audiobooks played from a server: their filePath is no local file. */
-const STREAMING_FORMATS = ['ABS', 'OPDSAUDIO'];
-/** Formats whose books play through the audiobook player rather than the reader. */
-const AUDIO_FORMATS = [...STREAMING_FORMATS, 'M4B'];
-// Both copies matter: a metadata edit or a synced row can leave only one of them
-// (see src/utils/audiobook.ts), and reading just one misfiles podcasts as audiobooks.
-const absMediaType = (b: Book) => b.absMediaType ?? b.metadata?.absMediaType;
 export const BOOKSHELF_FIELDS: BookshelfField[] = [
   { id: 'title', label: _('Title'), kind: 'text', read: (b) => b.title },
   { id: 'author', label: _('Author'), kind: 'text', suggest: true, read: (b) => b.author },
@@ -148,18 +142,17 @@ export const BOOKSHELF_FIELDS: BookshelfField[] = [
     id: 'audio',
     label: _('Audiobook'),
     kind: 'boolean',
-    read: (b) => AUDIO_FORMATS.includes(b.format) && !absMediaType(b),
+    read: (b) => b.format === 'M4B',
   },
   {
     id: 'mediaType',
     choices: [
       { value: 'ebook', label: _('Ebook') },
       { value: 'audiobook', label: _('Audiobook') },
-      { value: 'podcast', label: _('Podcast') },
     ],
     label: _('Media type'),
     kind: 'text',
-    read: (b) => absMediaType(b) || (AUDIO_FORMATS.includes(b.format) ? 'audiobook' : 'ebook'),
+    read: (b) => (b.format === 'M4B' ? 'audiobook' : 'ebook'),
   },
   {
     id: 'availability',
@@ -168,27 +161,17 @@ export const BOOKSHELF_FIELDS: BookshelfField[] = [
     choices: [
       { value: 'local', label: _('On this device') },
       { value: 'cloud', label: _('In Readest Cloud') },
-      { value: 'streaming', label: _('Streaming') },
       { value: 'unavailable', label: _('Unavailable') },
     ],
     read: (b) =>
-      b.downloadedAt || b.absDownloadedAt
-        ? 'local'
-        : STREAMING_FORMATS.includes(b.format)
-          ? 'streaming'
-          : b.uploadedAt
-            ? 'cloud'
-            : b.filePath
-              ? 'local'
-              : 'unavailable',
+      b.downloadedAt ? 'local' : b.uploadedAt ? 'cloud' : b.filePath ? 'local' : 'unavailable',
   },
   { id: 'duration', label: _('Audio duration (seconds)'), kind: 'number', read: (b) => b.duration },
-  { id: 'episodes', label: _('Episodes'), kind: 'number', read: (b) => b.episodeCount },
   {
     id: 'downloaded',
     label: _('Downloaded'),
     kind: 'boolean',
-    read: (b) => !!(b.downloadedAt || b.absDownloadedAt),
+    read: (b) => !!b.downloadedAt,
   },
   { id: 'uploaded', label: _('In Readest Cloud'), kind: 'boolean', read: (b) => !!b.uploadedAt },
   {
@@ -201,12 +184,7 @@ export const BOOKSHELF_FIELDS: BookshelfField[] = [
       { value: 'cloudOnly', label: _('Cloud only') },
     ],
     read: (b) => {
-      // Streaming formats keep a server URL in filePath, not a local file.
-      const local = !!(
-        b.downloadedAt ||
-        b.absDownloadedAt ||
-        (b.filePath && !STREAMING_FORMATS.includes(b.format))
-      );
+      const local = !!(b.downloadedAt || b.filePath);
       if (!b.uploadedAt) return local ? 'localOnly' : undefined;
       return local ? 'downloaded' : 'cloudOnly';
     },

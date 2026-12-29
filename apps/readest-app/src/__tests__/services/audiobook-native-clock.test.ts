@@ -9,7 +9,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 import { addPluginListener, invoke, type PluginListener } from '@tauri-apps/api/core';
 import { NativeAudiobookClock } from '@/services/audiobook/NativeAudiobookClock';
 import { AudiobookController } from '@/services/audiobook/AudiobookController';
-import type { ABSChapter } from '@/types/audiobookshelf';
+import type { AudiobookChapter } from '@/types/audiobook';
 
 describe('NativeAudiobookClock', () => {
   let playoutEvents: ((payload: unknown) => void) | null;
@@ -282,7 +282,7 @@ describe('NativeAudiobookClock', () => {
         chapters: [
           { id: 0, start: 0, end: 1000, title: 'Two' },
           { id: 1, start: 2000, end: 3000, title: 'Five' },
-        ] as ABSChapter[],
+        ] as AudiobookChapter[],
         resolveUrl: (p: string) => `https://abs.example${p}`,
         startAt: 600,
       },
@@ -852,7 +852,7 @@ describe('NativeAudiobookClock', () => {
               mimeType: 'audio/mp4',
             },
           ],
-          chapters: [] as ABSChapter[],
+          chapters: [] as AudiobookChapter[],
           resolveUrl: (p: string) => `https://abs.example${p}`,
           startAt: 90,
         },

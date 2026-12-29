@@ -14,8 +14,7 @@ import { runFileLibrarySyncPass } from '@/services/sync/file/runLibrarySync';
  * while reading, but never touches the shared `library.json` index. This hook
  * runs a sync pass whenever the library changes — importing, deleting, or
  * closing a book all mutate the library array — so `library.json` (book
- * metadata + tombstones) stays current on the server. The OPDS browser mounts
- * it too, since a catalog download imports a book off this screen. On first
+ * metadata + tombstones) stays current on the server. On first
  * load (including an empty local library) the debounced pass pulls remote
  * `library.json` and shelves its books.
  *

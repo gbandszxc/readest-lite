@@ -65,11 +65,6 @@ vi.mock('@/services/constants', () => ({
 vi.mock('@/libs/document', () => ({
   DocumentLoader: vi.fn(),
 }));
-vi.mock('@/services/opds/pseStream', () => ({
-  isPseStreamFileName: () => false,
-  openPseStreamBook: vi.fn(),
-  parsePseStreamFileName: vi.fn(),
-}));
 vi.mock('@/services/rss/feedBookUrl', () => ({
   isFeedBookUrl: () => false,
   parseFeedBookUrl: vi.fn(),
@@ -574,46 +569,6 @@ describe('readerStore', () => {
       expect(mountedKeys).toEqual(['book-1-uid-1']);
       uniqueIdMock.mockImplementation(() => 'mock-uid-123');
     });
-  });
-});
-
-describe('clearViewState and the streamed ABS ebook cache', () => {
-  const absEbook = { format: 'ABS', metadata: { absMediaType: 'ebook' } };
-  const epub = { format: 'EPUB' };
-
-  beforeEach(() => {
-    useReaderStore.setState({ viewStates: {}, bookKeys: [], hoveredBookKey: null });
-    const cached = { bookDoc: {} } as unknown as BookData;
-    useBookDataStore.setState({ booksData: { abc: cached, def: cached } });
-  });
-
-  test('drops the cached book data of an ABS ebook when its last view closes', () => {
-    vi.mocked(useLibraryStore.getState().getBookByHash).mockReturnValue(absEbook as never);
-    seedViewState('abc-view1');
-
-    useReaderStore.getState().clearViewState('abc-view1');
-
-    expect(useBookDataStore.getState().booksData['abc']).toBeUndefined();
-    expect(useBookDataStore.getState().booksData['def']).toBeDefined();
-  });
-
-  test('keeps the cache while another view of the same ABS ebook is still open', () => {
-    vi.mocked(useLibraryStore.getState().getBookByHash).mockReturnValue(absEbook as never);
-    seedViewState('abc-view1');
-    seedViewState('abc-view2');
-
-    useReaderStore.getState().clearViewState('abc-view1');
-
-    expect(useBookDataStore.getState().booksData['abc']).toBeDefined();
-  });
-
-  test('keeps the cache of a local book so a reopen stays instant', () => {
-    vi.mocked(useLibraryStore.getState().getBookByHash).mockReturnValue(epub as never);
-    seedViewState('abc-view1');
-
-    useReaderStore.getState().clearViewState('abc-view1');
-
-    expect(useBookDataStore.getState().booksData['abc']).toBeDefined();
   });
 });
 

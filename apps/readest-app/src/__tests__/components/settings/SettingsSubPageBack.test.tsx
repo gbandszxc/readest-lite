@@ -84,7 +84,7 @@ const ServerDetail = ({ onBack }: { onBack: () => void }) => {
 };
 const KeptHeaderPanel = () => {
   const [page, setPage] = useState<'panel' | 'list' | 'detail'>('panel');
-  if (page === 'panel') return <button onClick={() => setPage('list')}>Audiobookshelf</button>;
+  if (page === 'panel') return <button onClick={() => setPage('list')}>WebDAV</button>;
   return (
     <div>
       <SubPageHeader
@@ -170,7 +170,7 @@ describe('Settings back stack', () => {
   it('steps out of the deeper of two mounted levels first', () => {
     fontPanel.render = () => <KeptHeaderPanel />;
     render(<SettingsDialog bookKey='' />);
-    fireEvent.click(screen.getByText('Audiobookshelf'));
+    fireEvent.click(screen.getByText('WebDAV'));
     fireEvent.click(screen.getByText('My server'));
     expect(screen.getByText('Server detail')).toBeTruthy();
     const pressEscape = () => fireEvent.keyDown(window, { key: 'Escape' });
@@ -182,7 +182,7 @@ describe('Settings back stack', () => {
     // The detail's handler is gone; the list header underneath answers next.
     pressEscape();
     expect(screen.queryByText('My server')).toBeNull();
-    expect(screen.getByText('Audiobookshelf')).toBeTruthy();
+    expect(screen.getByText('WebDAV')).toBeTruthy();
     expect(settings.setSettingsDialogOpen).not.toHaveBeenCalled();
 
     pressEscape();

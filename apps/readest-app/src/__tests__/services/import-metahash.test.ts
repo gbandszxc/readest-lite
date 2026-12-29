@@ -35,7 +35,6 @@ import { BaseAppService } from '@/services/appService';
 import { WebAppService } from '@/services/webAppService';
 import { buildBookLookupIndex, refreshBookMetadata } from '@/services/bookService';
 import { packInkNotes } from '@/services/handwriting/inkFile';
-import { applyOPDSMetadata } from '@/services/opds/metadata';
 import { markMetadataEdits } from '@/utils/metadataEdits';
 
 // Concrete test subclass of BaseAppService with mocked fs
@@ -719,46 +718,6 @@ describe('importBook metaHash deduplication', () => {
     expect(
       fs.writeFile.mock.invocationCallOrder[fs.writeFile.mock.calls.indexOf(configWrite!)],
     ).toBeLessThan(fs.removeDir.mock.invocationCallOrder[0]!);
-  });
-
-  it('carries a streamed pairing over unchanged, copying nothing', async () => {
-    const metaHash = getMetadataHash(TEST_METADATA);
-    const existingBook = makeBook({ hash: 'old-hash-123', metaHash });
-    const books: Book[] = [existingBook];
-    mockPartialMD5.mockResolvedValue('new-hash-456');
-    setupMockBookDoc();
-
-    const fs = service.getFs();
-    fs.exists.mockImplementation(async (path: string) =>
-      ['old-hash-123/config.json', 'old-hash-123'].includes(path),
-    );
-    fs.readFile.mockResolvedValue(
-      JSON.stringify({
-        audiobook: {
-          version: 1,
-          files: [{ id: 'abs', name: 'Book', path: 'abs://srv1/item1', duration: 100 }],
-          chapters: [],
-          mappings: [],
-          createdAt: 1,
-          source: { kind: 'audiobookshelf', serverId: 'srv1', itemId: 'item1', tracks: [] },
-        },
-      }),
-    );
-
-    await service.importBook(
-      new File(['new content'], 'test.epub', { type: 'application/epub+zip' }),
-      books,
-    );
-
-    expect(fs.createDir).not.toHaveBeenCalledWith('new-hash-456/audiobook', 'Books', true);
-    expect(fs.copyFile).not.toHaveBeenCalled();
-    const configWrite = fs.writeFile.mock.calls.find(
-      (call: unknown[]) => call[0] === 'new-hash-456/config.json',
-    );
-    const writtenConfig = JSON.parse(configWrite![2] as string);
-    expect(writtenConfig.audiobook.files[0].path).toBe('abs://srv1/item1');
-    expect(writtenConfig.audiobook.source.itemId).toBe('item1');
-    expect(fs.removeDir).toHaveBeenCalledWith('old-hash-123', 'Books', true);
   });
 
   it('keeps the old book directory when paired-audio migration fails', async () => {
@@ -1863,165 +1822,6 @@ describe('importBook PDF filename-aware dedup', () => {
     });
   });
 
-  describe("Refresh Metadata on a catalog's book", () => {
-    const FILE_METADATA = {
-      title: 'File Title',
-      author: 'File Author',
-      language: 'en',
-      publisher: 'File Press',
-      subject: ['File Subject'],
-      identifier: 'urn:isbn:9780316769488',
-      belongsTo: { series: { name: 'File Series', position: '9', total: '12' } },
-    };
-    const openFile = (metadata = FILE_METADATA) =>
-      mockOpen.mockImplementation(async () => ({
-        format: 'EPUB',
-        book: { metadata: structuredClone(metadata), getCover: vi.fn().mockResolvedValue(null) },
-      }));
-    const refresh = async (book: Book) => {
-      const fs = service.getFs();
-      fs.exists.mockResolvedValue(true);
-      fs.openFile.mockResolvedValue(new File(['epub'], 'Test Book.epub'));
-      await refreshBookMetadata(fs as unknown as Parameters<typeof refreshBookMetadata>[0], book);
-    };
-    const importFile = async (books: Book[] = []) => {
-      mockPartialMD5.mockResolvedValue('catalog-hash');
-      return (await service.importBook(new File(['epub'], 'Test Book.epub'), books))!;
-    };
-    // The library is stored and synced as JSON.
-    const reload = (book: Book): Book => JSON.parse(JSON.stringify(book));
-
-    it('merges the feed and the file again, as the download did', async () => {
-      openFile();
-      const downloaded = await importFile();
-      applyOPDSMetadata(downloaded, {
-        title: 'Feed Title',
-        language: 'fr',
-        subject: ['Feed Subject'],
-        series: 'Feed Series',
-        identifier: 'urn:uuid:feed-entry',
-      });
-
-      const book = reload(downloaded);
-      book.title = 'My Title';
-      await refresh(book);
-      await refresh(book);
-
-      expect(book.metadata).toMatchObject({
-        title: 'Feed Title',
-        author: 'File Author',
-        publisher: 'File Press',
-        subject: ['Feed Subject'],
-        series: 'Feed Series',
-        isbn: '9780316769488',
-      });
-      expect(reload(book).metadata).toEqual(reload(downloaded).metadata);
-      expect(book.primaryLanguage).toBe('fr');
-      expect(book.metaHash).toBe(downloaded.metaHash);
-      expect(book.title).toBe('My Title');
-    });
-
-    it("keeps the feed's series over the one in a comic's file name", async () => {
-      mockOpen.mockImplementation(async () => ({
-        format: 'CBZ',
-        book: {
-          metadata: { title: 'comic', author: '', language: 'en' },
-          getCover: vi.fn().mockResolvedValue(null),
-        },
-      }));
-      mockPartialMD5.mockResolvedValue('comic-hash');
-      const book = (await service.importBook(new File(['comic'], 'Night Rail 005.cbz'), []))!;
-      expect(book.metadata).toMatchObject({ series: 'Night Rail', seriesIndex: 5 });
-      applyOPDSMetadata(book, { series: 'Feed Series', seriesIndex: 2 });
-
-      await refresh(book);
-
-      expect(book.metadata).toMatchObject({ series: 'Feed Series', seriesIndex: 2 });
-      expect(book.metadata?.belongsTo?.series).toBeUndefined();
-    });
-
-    it("picks up the file's changes in the fields the feed does not send", async () => {
-      openFile();
-      const book = await importFile();
-      applyOPDSMetadata(book, { subject: ['Feed Subject'] });
-
-      openFile({ ...FILE_METADATA, publisher: 'New Press', subject: ['New Subject'] });
-      await refresh(book);
-
-      expect(book.metadata).toMatchObject({
-        publisher: 'New Press',
-        subject: ['Feed Subject'],
-        series: 'File Series',
-        seriesIndex: 9,
-      });
-    });
-
-    it('keeps the fields edited in Book Details, over the feed and the file', async () => {
-      openFile();
-      const book = await importFile();
-      applyOPDSMetadata(book, { subject: ['Feed Subject'], description: 'Feed description' });
-      book.metadata = markMetadataEdits(book.metadata!, {
-        ...book.metadata!,
-        title: 'My Title',
-        language: 'fr',
-        subject: ['My Subject'],
-        publisher: '',
-      });
-
-      openFile({ ...FILE_METADATA, publisher: 'New Press' });
-      const refreshed = reload(book);
-      await refresh(refreshed);
-      await refresh(refreshed);
-
-      expect(refreshed.metadata).toMatchObject({
-        title: 'My Title',
-        subject: ['My Subject'],
-        publisher: '',
-        // Not edited: the feed's and the file's.
-        description: 'Feed description',
-        author: 'File Author',
-        series: 'File Series',
-        seriesIndex: 9,
-        // What each edit now replaces.
-        original: {
-          title: 'File Title',
-          language: 'en',
-          subject: ['Feed Subject'],
-          publisher: 'New Press',
-        },
-      });
-      expect(refreshed.primaryLanguage).toBe('fr');
-      expect(refreshed.metaHash).toBe(book.metaHash);
-    });
-
-    it("does not number an edited series with the file's index", async () => {
-      openFile();
-      const book = await importFile();
-      book.metadata = markMetadataEdits(book.metadata!, {
-        ...book.metadata!,
-        series: 'My Series',
-        seriesIndex: undefined,
-        seriesTotal: undefined,
-      });
-      const refreshed = reload(book);
-      await refresh(refreshed);
-      expect(refreshed.metadata?.series).toBe('My Series');
-      expect(refreshed.metadata?.seriesIndex).toBeUndefined();
-      expect(refreshed.metadata?.seriesTotal).toBeUndefined();
-    });
-
-    it('forgets the feed once the book is imported again from a file', async () => {
-      openFile();
-      const books = [await importFile()];
-      applyOPDSMetadata(books[0]!, { series: 'Feed Series' });
-
-      const book = await importFile(books);
-      await refresh(book);
-
-      expect(book.metadata).toMatchObject({ series: 'File Series', seriesIndex: 9 });
-    });
-  });
-
   it.each([
     ['no title', ''],
     ['its file name for a title', 'My: File.epub'],
@@ -2309,19 +2109,9 @@ describe('importBook volatile-identifier dedup (issue #5959)', () => {
       );
     };
     const live = (books: Book[]) => books.filter((b) => !b.deletedAt);
-    const feed = { title: 'Circus, Part 2', author: 'Ash, Kicster', identifier: 'tag:feed,2' };
 
     it.each([
       ['edited', (book: Book) => edit(book, { title: 'Circus 2', author: 'Kicster Ash' })],
-      ['set by the catalog', (book: Book) => applyOPDSMetadata(book, feed)],
-      [
-        'set by the catalog, refreshed and edited',
-        async (book: Book) => {
-          applyOPDSMetadata(book, feed);
-          await refresh(book);
-          edit(book, { title: 'Circus 2' });
-        },
-      ],
       [
         'edited before edits were recorded',
         (book: Book) => {
@@ -2349,22 +2139,6 @@ describe('importBook volatile-identifier dedup (issue #5959)', () => {
       expect(book).toMatchObject({ sourceTitle: AO3_TITLE, primaryLanguage: 'fr' });
       expect(book.metadata).toMatchObject({ ...mine, language: 'fr' });
       expect(book.metadata!.original).toMatchObject({ title: AO3_TITLE, author: 'KicsterAsh' });
-    });
-
-    it('keeps the edits when the newer export is downloaded from the catalog', async () => {
-      const mine = { title: 'Circus 2', description: 'My notes' };
-      const { book, books } = await importedThen((b) => {
-        applyOPDSMetadata(b, feed);
-        edit(b, mine);
-      });
-      await importUpdate(books, true);
-      applyOPDSMetadata(book, { ...feed, title: 'Circus, Part Two', subject: ['Fair'] });
-
-      expect(book).toMatchObject({ title: 'Circus 2', author: 'Ash, Kicster' });
-      expect(book.metadata).toMatchObject({ ...mine, subject: ['Fair'] });
-      // What a reset puts back: the catalog's title, and no description.
-      expect(book.metadata!.original).toEqual({ title: 'Circus, Part Two', description: null });
-      expect(await importUpdate(books, true)).toBe(book);
     });
 
     it('drops the edits when the same file is imported again', async () => {

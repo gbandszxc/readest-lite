@@ -13,8 +13,6 @@ export interface AudiobookPreviewClip {
   file?: File;
   path?: string;
   base?: BaseDir;
-  /** A streamable URL (an Audiobookshelf track); `start` is then in-file seconds. */
-  url?: string;
   start: number;
   end: number;
 }
@@ -61,18 +59,15 @@ export class AudiobookPreviewPlayer {
     this.#activeId = clip.id;
     try {
       const mobileNative = this.#appService.appPlatform === 'tauri' && this.#appService.isMobileApp;
-      if (mobileNative && (clip.url || clip.path)) {
+      if (mobileNative && clip.path) {
         this.#nativePlayer ??= new NativeNarrationPlayer();
-        const path =
-          clip.url ?? (await this.#appService.resolveFilePath(clip.path!, clip.base ?? 'None'));
+        const path = await this.#appService.resolveFilePath(clip.path, clip.base ?? 'None');
         await this.#nativePlayer.loadPath(clip.id, path, clip.start);
         await this.#nativePlayer.play();
       } else {
         const audio = new Audio();
         let url: string;
-        if (clip.url) {
-          url = clip.url;
-        } else if (this.#appService.appPlatform === 'tauri' && clip.path) {
+        if (this.#appService.appPlatform === 'tauri' && clip.path) {
           const path = await this.#appService.resolveFilePath(clip.path, clip.base ?? 'None');
           url = (await getLocalMediaUrl(path, audioType(path))) ?? convertFileSrc(path);
         } else {

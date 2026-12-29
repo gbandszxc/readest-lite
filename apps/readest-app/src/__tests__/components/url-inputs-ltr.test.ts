@@ -13,7 +13,7 @@ const SRC = resolve(process.cwd(), 'src');
 
 /** Every `<input>` with its attributes, past any `>` in a string or inside `{...}`. */
 const findInputs = (src: string) =>
-  [...src.matchAll(/<input\b/g)].map((m) => {
+  [...src.matchAll(/<(?:input|SettingsInput)\b/g)].map((m) => {
     let depth = 0;
     let end = m.index!;
     while (end < src.length && (depth || src[end] !== '>')) {
@@ -51,7 +51,8 @@ describe('address inputs', () => {
         .filter(isAddress)
         .map((input) => ({ file, input })),
     );
-    expect(inputs.length).toBeGreaterThanOrEqual(14);
+    expect(inputs.length).toBeGreaterThanOrEqual(9);
+    expect(inputs.some(({ file }) => file.endsWith('WebDAVForm.tsx'))).toBe(true);
     const wrong = inputs.filter(
       ({ input }) => !input.includes("dir='ltr'") || !input.includes('rtl:text-right'),
     );

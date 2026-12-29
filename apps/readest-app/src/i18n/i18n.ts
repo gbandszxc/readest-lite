@@ -21,12 +21,9 @@ const initI18n = async () => {
       supportedLngs: SUPPORTED_LNGS,
       fallbackLng: {
         'zh-HK': ['zh-TW', 'en'],
-        'pt-BR': ['pt', 'en'],
-        kk: ['ru', 'en'],
-        ky: ['ru', 'en'],
-        tk: ['ru', 'en'],
-        ug: ['ru', 'en'],
-        tt: ['ru', 'en'],
+        'zh-MO': ['zh-TW', 'en'],
+        'zh-Hant': ['zh-TW', 'en'],
+        zh: ['zh-CN', 'en'],
         default: ['en'],
       },
       ns: ['translation'],
@@ -52,7 +49,7 @@ const initI18n = async () => {
 
   // i18next >= 25 swaps a code it holds no strings for with the nearest
   // supported language before it reads fallbackLng: zh-HK would show Simplified
-  // Chinese, kk English, and en-GB would be cached as 'en' and lose its date
+  // Chinese, and en-GB would be cached as 'en' and lose its date
   // format. A bundle of its own keeps the code as passed; strings still come
   // from its fallbacks, as it isn't in supportedLngs. A POSIX locale (C.UTF-8)
   // is left to become 'en': i18next would take the part after the dot as a

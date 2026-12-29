@@ -110,10 +110,7 @@ jobs:
             release: macos
             arch: aarch64
             rust_target: aarch64-apple-darwin
-            # --config layers the iCloud overlay (Developer ID provisioning
-            # profile + entitlements) onto the direct-distribution build; see
-            # src-tauri/tauri.macos-nonestore.conf.json.
-            args: '--target aarch64-apple-darwin --bundles dmg --config src-tauri/tauri.macos-nonestore.conf.json'
+            args: '--target aarch64-apple-darwin --bundles dmg'
           - os: windows-latest
             release: windows
             arch: x86_64
@@ -195,7 +192,7 @@ jobs:
           cd apps/readest-app/
           rm -rf src-tauri/gen/android
           pnpm tauri android init
-          pnpm tauri icon ../../data/icons/readest-book.png
+          pnpm tauri icon public/icon.png
           git checkout .
 
       - name: configure Android signing

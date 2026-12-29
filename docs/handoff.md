@@ -1,5 +1,29 @@
 # Readest Lite 当前进度 Handoff
 
+## 2026-12-29 WebDAV 409 修复与桌面版精简
+
+本节更新了下方旧记录中的建目录和桌面打包行为。
+
+- WebDAV 的「测试连接」只查询目录。保存可上传的连接时，从最近可访问的父目录起逐级创建缺失目录。「仅接收更改」不建目录。旧版连接保留原路径和大小写，遇到 409 可在同步时补建目录，清除失效的目录缓存并重试一次。无法确认缺失的索引读取失败时停止写入，避免覆盖远端书库。
+- 界面语言保留英语、简体中文和繁体中文。其他系统语言回退到英语，书籍识别、词典及翻译目标仍保留多语言。移除废弃的翻译项和 12 个直接依赖。静态导出的 `out/locales` 共 277,085 字节。
+- Windows 和 macOS 通过平台配置使用 `Readest Lite`、`com.bilingify.readest.lite`、`readest-lite`。系统默认应用数据目录与原版分开，未自动迁移旧数据。升级前可在旧版导出备份。自定义书库路径、WebDAV 路径和 `readest://` 协议保持兼容。Windows 缩略图注册、托盘和自启动设置已分开。macOS 打包不再嵌入原版 iCloud 授权和描述文件。Android 发布流程使用羽毛图标源文件。
+- 本地验证通过 17,743 项单元测试（10 跳过）、223 项相关浏览器测试、217 项 Rust 主程序测试和 8 项缩略图扩展测试（1 忽略）。静态构建、lint、Rust fmt 和项目 Clippy 检查通过。内置浏览器连接本地模拟 WebDAV，验证三级中文目录、重复 MKCOL 409、配置、书库索引与 EPUB 上传。未登录真实坚果云，未打包或安装新版本。
+
+## 2026-12-29 集成精简与 WebDAV 管理
+
+本节优先于下方历史记录。书库右上角的「管理同步」和「设置 → 集成 → WebDAV 同步 → 管理同步」通往同一页。未连接时可预先选择书籍文件、阅读进度、批注与书签、自定义字体、完全同步和收发策略。上传书籍文件默认关闭，保存连接不会覆盖明确选择。连接启用后可立即同步。
+
+已移除 Readwise、NeoDB、AniList、Obsidian 同步、OPDS 书源和 Audiobookshelf，以及对应后台、授权回调和远程音频代理。旧书库中的远程占位条目隐藏，保留已下载文件。保留本地 M4B、EPUB 配对音频、RSS、附近传书和 AI 服务。网页首次启动不再从 CDN 自动导入示例书。
+
+彩色图标由内置图像生成工具基于原书本图标编辑，使用 Tauri 图标工具生成平台尺寸。应用内使用 `apps/readest-app/public/icon.png`，桌面和 Android 资源位于 `apps/readest-app/src-tauri/icons/`。保留原有墨水屏单色图标。
+
+<details>
+<summary>图标生成提示词</summary>
+
+Edit this exact Readest app icon for its lightweight edition. Keep the square transparent canvas, the same size, silhouette and placement of the original warm cream open book, golden ruled pages, brown cover and orange ribbon. Add just one graceful, unmistakable, bold mint teal feather resting diagonally across the right page, its slim curved quill pointing toward the lower center binding, its tip extending slightly above the top right of the book within the canvas. A simple ivory shaft and 2-3 clean notches should read even at launcher-icon size. Match the original gently shaded flat illustration, no new background, no badge, no text, no border or extra objects. Keep fully transparent outside the icon.
+
+</details>
+
 ## 2026-12-29 复查补充
 
 以下记录优先于后面的首次交接快照。

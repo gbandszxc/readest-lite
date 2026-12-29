@@ -7,7 +7,6 @@
 // text-to-audio alignment is needed anywhere.
 
 import type { BookDoc } from '@/libs/document';
-import type { PairedAudiobookAbsSource } from '@/types/book';
 import { expandRangeOverRuby } from '@/utils/ruby';
 import { getTextFromRange } from '@/utils/sel';
 import { escapeXML } from '@/utils/ssml';
@@ -49,29 +48,20 @@ export interface OverlayLocalTrack {
   duration: number;
 }
 
-// One external recording (Audiobookshelf, or local paired audiobook) that
+// A local paired audiobook that
 // plays in place of the audio files a book's Media Overlays name, for a
 // read-aloud EPUB that came without embedded audio (#8598, #8658).
 export interface OverlayRecording {
   href: string;
   // Where each of those files starts in it, in seconds.
   offsets: Map<string, number>;
-  source?: PairedAudiobookAbsSource;
-  // Multi-file local paired audiobook tracks mapped onto one global timeline.
-  // Absent for single-file local audiobooks (played directly via `href`) and
-  // for streamed sources (whose tracks live on `source`).
+  // Multiple local tracks share a single timeline.
   localTracks?: OverlayLocalTrack[];
   narrator?: string;
 }
 
 // Why the recording a book should have can't be used here and now.
-export type OverlayProblem =
-  | 'abs-removed'
-  | 'abs-sign-in'
-  | 'abs-unreachable'
-  | 'codec'
-  | 'not-loaded'
-  | 'other-length';
+export type OverlayProblem = 'codec' | 'not-loaded' | 'other-length';
 
 const SSML_NS = 'http://www.w3.org/2001/10/synthesis';
 

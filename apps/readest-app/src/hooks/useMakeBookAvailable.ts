@@ -5,7 +5,6 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { getActiveFileSyncBackends } from '@/services/sync/cloudSyncProvider';
 import { isFeedBook } from '@/services/rss/feedBookUrl';
-import { isAbsEbook } from '@/utils/audiobook';
 
 /**
  * Whether the WebDAV file mirror is switched on. Read straight off the store:
@@ -41,7 +40,7 @@ export const useMakeBookAvailable = ({
     async (book: Book) => {
       // Neither has a file to fetch. The stamps below would also make a feed's
       // custom cover look uploaded (#9096).
-      if (isAbsEbook(book) || isFeedBook(book)) return true;
+      if (isFeedBook(book)) return true;
       // A book with no cloud copy has nothing to fetch; the callers already
       // handle the case where such a book's local file is gone. `uploadedAt` is
       // not the whole story for a file backend: it is stamped by the sync engine,

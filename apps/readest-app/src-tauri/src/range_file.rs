@@ -244,18 +244,16 @@ mod tests {
 
     #[test]
     fn safe_path_accepts_absolute_traversal_free() {
-        assert!(is_safe_path(Path::new(
-            "/data/user/0/com.bilingify.readest/Readest/Books/a.epub"
-        )));
-        assert!(is_safe_path(Path::new("/书/堂吉诃德.mobi")));
+        let root = std::env::temp_dir();
+        assert!(is_safe_path(&root.join("Readest/Books/a.epub")));
+        assert!(is_safe_path(&root.join("书/堂吉诃德.mobi")));
     }
 
     #[test]
     fn safe_path_rejects_parent_dir_traversal() {
-        assert!(!is_safe_path(Path::new(
-            "/data/user/0/com.bilingify.readest/Readest/../../../../etc/passwd"
-        )));
-        assert!(!is_safe_path(Path::new("/a/../b")));
+        let root = std::env::temp_dir();
+        assert!(!is_safe_path(&root.join("Readest/../../../../etc/passwd")));
+        assert!(!is_safe_path(&root.join("a/../b")));
     }
 
     #[test]

@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import i18next from 'i18next';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { TranslationFunc } from '@/hooks/useTranslation';
-import ja from '../../../../../public/locales/ja/translation.json';
 
 // readest/readest#5830: share a passage as a quote card image.
 
@@ -197,7 +196,7 @@ describe('QuoteCardDialog (#5830)', () => {
       keySeparator: false,
       nsSeparator: false,
       interpolation: { escapeValue: false },
-      resources: { ja: { translation: ja } },
+      resources: { ja: { translation: { Cover: '全面表示', Cover_quoteCard: '表紙' } } },
     });
     h.translate = (key, options) => i18n.t(key, { defaultValue: key, ...options });
 

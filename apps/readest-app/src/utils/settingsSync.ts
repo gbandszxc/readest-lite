@@ -92,9 +92,6 @@ export const mergeSyncedGlobalSettings = (
   payload: Pick<SettingsSyncPayload, 'cloudSyncProviders' | 'forgottenConnection'>,
 ): SystemSettings => {
   let merged = keepLocal(fromDisk, local, WINDOW_LOCAL_FIELDS);
-  merged.readwise = keepLocal(fromDisk.readwise, local.readwise, ['lastSyncedAt']);
-  merged.neodb = keepLocal(fromDisk.neodb, local.neodb, ['lastSyncedAt']);
-  merged.anilist = keepLocal(fromDisk.anilist, local.anilist, ['lastSyncedAt']);
   // The WebDAV selection changes only with a provider switch (below).
   const providerFields = ['enabled', 'providerSelectedAt', 'lastSyncedAt'] as const;
   merged.webdav = keepLocal(fromDisk.webdav, local.webdav, providerFields);

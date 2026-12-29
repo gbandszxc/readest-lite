@@ -31,7 +31,6 @@ vi.mock('@/services/environment', async (importOriginal) => ({
   isTauriAppPlatform: () => true,
   isWebAppPlatform: () => false,
 }));
-vi.mock('@/app/opds/components/CatalogManager', () => ({ CatalogManager: () => null }));
 
 import '@/styles/globals.css';
 import IntegrationsPanel from '@/components/settings/IntegrationsPanel';
@@ -74,7 +73,7 @@ describe.each([
   it('puts every Integrations row label next to its icon', async () => {
     await renderIn(dir, <IntegrationsPanel />);
     // One of each kind of row: sync provider, sub-page, switch.
-    for (const label of ['WebDAV', 'KOReader', 'Show on Discord']) {
+    for (const label of ['WebDAV Sync', 'Nearby BookDrop', 'AI Services']) {
       expect(offset(label), label).toBeLessThan(1);
     }
   });

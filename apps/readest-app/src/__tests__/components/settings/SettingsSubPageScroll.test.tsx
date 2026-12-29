@@ -201,7 +201,7 @@ const LoadingPanel = () => {
 };
 
 /**
- * Audiobookshelf: the server list keeps its header above a server's detail,
+ * WebDAV: the server list keeps its header above a server's detail,
  * and both the panel and the list load their rows late.
  */
 const ServerDetail = ({ onBack }: { onBack: () => void }) => {
@@ -212,7 +212,7 @@ const ServerList = ({ onBack }: { onBack: () => void }) => {
   const [detail, setDetail] = useState(false);
   return (
     <div>
-      <SubPageHeader parentLabel='Integrations' currentLabel='Audiobookshelf' onBack={onBack} />
+      <SubPageHeader parentLabel='Integrations' currentLabel='WebDAV' onBack={onBack} />
       {detail ? (
         <ServerDetail onBack={() => setDetail(false)} />
       ) : (
@@ -229,7 +229,7 @@ const KeptHeaderLoadingPanel = () => {
   if (open) return <ServerList onBack={() => setOpen(false)} />;
   return (
     <div>
-      <button onClick={() => setOpen(true)}>Audiobookshelf</button>
+      <button onClick={() => setOpen(true)}>WebDAV</button>
       <LoadingRows />
     </div>
   );
@@ -339,7 +339,7 @@ describe('Settings sub-page scroll position', () => {
     await waitFor(() => expect(viewport.scrollHeight).toBe(1400));
     userScroll(viewport, 900);
 
-    fireEvent.click(screen.getByText('Audiobookshelf'));
+    fireEvent.click(screen.getByText('WebDAV'));
     await waitFor(() => expect(viewport.scrollHeight).toBe(1400));
     userScroll(viewport, 300);
     fireEvent.click(screen.getByText('My server'));
@@ -348,7 +348,7 @@ describe('Settings sub-page scroll position', () => {
     back();
     await new Promise((resolve) => setTimeout(resolve, 0));
     back();
-    expect(screen.getByRole('button', { name: 'Audiobookshelf' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'WebDAV' })).toBeTruthy();
     await waitFor(() => expect(viewport.scrollHeight).toBe(1400));
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(viewport.scrollTop).toBe(900);

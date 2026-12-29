@@ -98,7 +98,6 @@ vi.mock('@/app/library/components/TransferQueuePanel', none);
 vi.mock('@/app/library/components/BackupWindow', () => ({ BackupWindow: () => null }));
 vi.mock('@/app/library/components/MigrateDataWindow', () => ({ MigrateDataWindow: () => null }));
 vi.mock('@/app/library/components/CacheManagerWindow', () => ({ CacheManagerWindow: () => null }));
-vi.mock('@/app/library/components/OPDSDialog', () => ({ CatalogDialog: () => null }));
 vi.mock('@/app/library/components/feeds/FeedsView', () => ({ FeedsView: () => null }));
 vi.mock('@/components/AboutWindow', () => ({ AboutWindow: () => null }));
 vi.mock('@/components/UpdaterWindow', () => ({ UpdaterWindow: () => null }));

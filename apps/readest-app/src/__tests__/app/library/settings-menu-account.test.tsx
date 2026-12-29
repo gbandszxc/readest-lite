@@ -109,15 +109,18 @@ afterEach(() => {
 });
 
 describe('SettingsMenu WebDAV settings entry', () => {
-  it('requests Integrations → WebDAV when WebDAV Settings is clicked', () => {
+  it.each([
+    [/WebDAV Sync.*Not connected/, 'webdav'],
+    [/Manage Sync/, 'manage-sync'],
+  ] as const)('opens the requested page for %s', (name, target) => {
     const setIsDropdownOpen = vi.fn();
     render(<SettingsMenu onPullLibrary={vi.fn()} setIsDropdownOpen={setIsDropdownOpen} />);
 
-    fireEvent.click(screen.getByRole('menuitem', { name: 'WebDAV Settings' }));
+    fireEvent.click(screen.getByRole('menuitem', { name }));
 
     expect(setIsDropdownOpen).toHaveBeenCalledWith(false);
     expect(useSettingsStore.getState().requestedPanel).toBe('Integrations');
-    expect(useSettingsStore.getState().requestedSubPage).toBe('webdav');
+    expect(useSettingsStore.getState().requestedSubPage).toBe(target);
     expect(useSettingsStore.getState().isSettingsDialogOpen).toBe(true);
   });
 });

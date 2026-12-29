@@ -22,10 +22,6 @@ export type BookFormat =
   // A zip of one Markdown file and its images: a TextPack, or a plain .zip (#8341)
   | 'TEXTBUNDLE'
   | 'HTML'
-  // Streaming audiobook from an Audiobookshelf server; filePath is abs://<serverId>/<itemId>
-  | 'ABS'
-  // Streaming audiobook from an OPDS catalog; filePath is opdsaudio://<encoded entry> (#6224)
-  | 'OPDSAUDIO'
   // An audiobook imported from an M4B file and stored on the device (#9153)
   | 'M4B';
 // A `form` note is the answer in one of the book's own form fields (see
@@ -180,18 +176,7 @@ export interface Book {
   // an unopened book can show and sort by it (#6662). Like `hasNarration`, it is
   // re-derived on every import; once opened, `progress[1]` holds the same total.
   pageCount?: number;
-  duration?: number; // total audio length in seconds (ABS audiobooks)
-  // Marks this ABS stub as a podcast show or ebook rather than an audiobook.
-  // Audio books remain unmarked (absMediaType undefined).
-  absMediaType?: 'podcast' | 'ebook';
-  // Episode count for an ABS podcast show stub. Drives the library grid's
-  // episode-count badge and lets reconcileAbsBooks detect a new episode as a
-  // change even though title/author/duration are otherwise unchanged.
-  episodeCount?: number;
-  // When this device finished downloading an ABS stub's media for offline use
-  // (audio tracks, or an ebook-only item's file). Device-local like
-  // `downloadedAt`: the files exist only here, so it never syncs.
-  absDownloadedAt?: number | null;
+  duration?: number; // Total audio length in seconds.
 
   metadata?: BookMetadata;
   // Field-level LWW timestamp for the metadata group (title, author, tags,
@@ -758,16 +743,6 @@ export interface BookSearchResult {
 
 export const BOOK_CONFIG_SCHEMA_VERSION = 3;
 
-/** The NeoDB edition this file syncs to. */
-export interface NeoDBBookLink {
-  /** Catalog items are per server, so a link only holds on the server it came from. */
-  server: string;
-  uuid: string;
-  title: string;
-  /** The NeoDB note posted for each highlight, by highlight id: the only notes a sync may change. */
-  notes?: Record<string, string>;
-}
-
 export interface BookConfig {
   schemaVersion?: number;
   bookHash?: string;
@@ -781,13 +756,10 @@ export interface BookConfig {
   viewSettings?: Partial<ViewSettings>;
   /**
    * A device-local recording paired with this ebook. The audio files live
-   * under Books/<hash>/audiobook/, or stream from an Audiobookshelf server
-   * (see PairedAudiobook.source); either way the pairing is deliberately
-   * excluded from cloud sync, and ordinary reading progress remains the
+   * under Books/<hash>/audiobook/. The pairing stays local and reading progress is
    * shared cross-device state.
    */
   audiobook?: PairedAudiobook;
-  neodb?: NeoDBBookLink;
   /**
    * Downloaded read-aloud packs each sync destination holds, by destination
    * id. Both syncs carry it and merge it as a union, never by updatedAt, so
@@ -854,25 +826,6 @@ export interface AudiobookChapterMapping {
   audioChapterId: string;
 }
 
-/**
- * An audiobook streamed from an Audiobookshelf server instead of copied to
- * the device. The pairing then has a single virtual file
- * (`abs://<serverId>/<itemId>`) whose chapters are timed on the item's global
- * timeline, and the track list here maps that timeline onto the server's
- * media files; nothing under Books/<hash>/audiobook/ exists for it.
- */
-export interface PairedAudiobookAbsSource {
-  kind: 'audiobookshelf';
-  serverId: string;
-  itemId: string;
-  tracks: {
-    index: number;
-    startOffset: number; // global seconds
-    duration: number; // seconds
-    contentUrl: string; // server-relative
-  }[];
-}
-
 export interface PairedAudiobook {
   version: 1;
   title?: string;
@@ -881,7 +834,6 @@ export interface PairedAudiobook {
   chapters: AudiobookChapter[];
   mappings: AudiobookChapterMapping[];
   createdAt: number;
-  source?: PairedAudiobookAbsSource;
 }
 
 export interface BookDataRecord {

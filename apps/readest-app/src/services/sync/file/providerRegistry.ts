@@ -73,9 +73,13 @@ export const checkFileSyncBackend = async (
   const index = await provider.head(`${buildBasePath(provider.rootPath)}/${SYNC_LIBRARY_FILE}`);
   // WebDAV answers 404 for a missing index and a missing root alike.
   if (!index && settings.webdav) {
-    const { serverUrl, username, password, rootPath } = settings.webdav;
-    const root = await checkWebDAVConnection({ serverUrl, username, password }, rootPath);
+    const { serverUrl, username, password } = settings.webdav;
+    const root = await checkWebDAVConnection(
+      { serverUrl, username, password },
+      buildBasePath(provider.rootPath),
+    );
     if (root.code === 'ROOT_NOT_FOUND') throw new Error('Root directory not found');
+    return root.success;
   }
   return true;
 };

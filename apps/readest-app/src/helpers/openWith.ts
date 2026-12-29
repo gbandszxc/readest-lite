@@ -1,5 +1,4 @@
 import { isWebAppPlatform, hasCli } from '@/services/environment';
-import { isAniListOAuthRedirectUrl } from '@/services/anilist/anilistOAuth';
 import { AppService } from '@/types/system';
 import { getCurrent } from '@tauri-apps/plugin-deep-link';
 
@@ -129,6 +128,5 @@ export const parseOpenWithFiles = async (appService: AppService | null) => {
   if (!files || files.length === 0) {
     files = await parseIntentOpenWithFiles(appService);
   }
-  // Closed while the reader was signing in, the app is started by the answer.
-  return files && files.filter((file) => !isAniListOAuthRedirectUrl(file));
+  return files;
 };

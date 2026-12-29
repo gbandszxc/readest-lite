@@ -22,7 +22,6 @@ const renderPopup = (props: Partial<React.ComponentProps<typeof ImportMenuPopup>
       anchor={anchor}
       onClose={onClose}
       onImportBooksFromFiles={vi.fn()}
-      onOpenCatalogManager={vi.fn()}
       onOpenFeeds={vi.fn()}
       {...props}
     />,
@@ -46,7 +45,7 @@ describe('ImportMenuPopup', () => {
 
     expect(screen.getByRole('menuitem', { name: 'From Local File' })).toBeTruthy();
     expect(screen.getByRole('menuitem', { name: 'From Feed URL' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'Online Library' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Online Library' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'From Directory' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'From Web Browser' })).toBeNull();
   });
@@ -63,13 +62,6 @@ describe('ImportMenuPopup', () => {
     expect(onImportFromWebBrowser).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('menuitem', { name: 'From Web URL' })).toBeNull();
     expect(onClose).toHaveBeenCalledTimes(2);
-  });
-
-  it('uses the OPDS label when curated online catalogs are unavailable', () => {
-    useEnvMock.mockReturnValue({ appService: { isOnlineCatalogsAccessible: false } });
-    renderPopup();
-
-    expect(screen.getByRole('menuitem', { name: 'OPDS Catalogs' })).toBeTruthy();
   });
 
   it('runs the selected action and dismisses the popup', () => {

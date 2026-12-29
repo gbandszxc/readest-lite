@@ -13,6 +13,7 @@ import type { Book } from '@/types/book';
 const h = vi.hoisted(() => {
   const appService = {
     isMobile: true,
+    importBook: vi.fn(async () => null),
     loadSettings: async () => ({
       globalViewSettings: {},
       openLastBooks: h.openLastBooks,
@@ -24,6 +25,7 @@ const h = vi.hoisted(() => {
     saveLibraryBooks: async () => {},
   };
   return {
+    web: false,
     appService,
     env: { appService, envConfig: { getAppService: async () => appService } },
     auth: { user: null, token: null },
@@ -48,7 +50,7 @@ vi.mock('@tauri-apps/plugin-deep-link', () => ({ getCurrent: h.getCurrent }));
 vi.mock('@/services/environment', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/services/environment')>()),
   isTauriAppPlatform: () => true,
-  isWebAppPlatform: () => false,
+  isWebAppPlatform: () => h.web,
 }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => h.env }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => h.translate }));
@@ -106,7 +108,6 @@ vi.mock('@/app/library/components/TransferQueuePanel', none);
 vi.mock('@/app/library/components/BackupWindow', () => ({ BackupWindow: () => null }));
 vi.mock('@/app/library/components/MigrateDataWindow', () => ({ MigrateDataWindow: () => null }));
 vi.mock('@/app/library/components/CacheManagerWindow', () => ({ CacheManagerWindow: () => null }));
-vi.mock('@/app/library/components/OPDSDialog', () => ({ CatalogDialog: () => null }));
 vi.mock('@/app/library/components/feeds/FeedsView', () => ({ FeedsView: () => null }));
 vi.mock('@/components/AboutWindow', () => ({ AboutWindow: () => null }));
 vi.mock('@/components/UpdaterWindow', () => ({ UpdaterWindow: () => null }));
@@ -168,4 +169,15 @@ test.each([
   expect(h.router.push.mock.calls.map(([url]) => url)).toEqual([
     `/reader?ids=${encodeURIComponent(FILE)}`,
   ]);
+});
+
+test('opening the web library does not import sample books from the network', async () => {
+  h.web = true;
+  try {
+    render(<LibraryPage />);
+    await settle();
+    expect(h.appService.importBook).not.toHaveBeenCalled();
+  } finally {
+    h.web = false;
+  }
 });

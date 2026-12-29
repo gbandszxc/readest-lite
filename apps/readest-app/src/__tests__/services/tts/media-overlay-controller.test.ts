@@ -5,8 +5,7 @@ import { textWalker } from 'foliate-js/text-walker.js';
 import { TTSController } from '@/services/tts/TTSController';
 import type { TTSClient, TTSMessageEvent } from '@/services/tts/TTSClient';
 import { MEDIA_OVERLAY_VOICE_ID } from '@/services/tts/mediaOverlay';
-import { useABSServerStore } from '@/store/absServerStore';
-import type { PairedAudiobook, PairedAudiobookAbsSource } from '@/types/book';
+import type { PairedAudiobook } from '@/types/book';
 import type { AppService } from '@/types/system';
 import type { FoliateView } from '@/types/view';
 
@@ -41,14 +40,12 @@ const makeMockClient = (name: string, mediaClock: boolean): TTSClient => ({
 });
 
 const mediaProxy = vi.hoisted(() => ({
-  getMediaProxyBase: vi.fn(async (): Promise<string | null> => null),
   getLocalMediaUrl: vi.fn(async (): Promise<string | null> => null),
 }));
 vi.mock('@/services/audiobook/mediaProxy', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/services/audiobook/mediaProxy')>();
   return {
     ...actual,
-    getMediaProxyBase: mediaProxy.getMediaProxyBase,
     getLocalMediaUrl: mediaProxy.getLocalMediaUrl,
   };
 });
@@ -148,23 +145,6 @@ const PAIRED_AUDIOBOOK: PairedAudiobook = {
 };
 
 // The same chapter, streamed from an Audiobookshelf item split across two files.
-const ABS_PAIRED_AUDIOBOOK: PairedAudiobook = {
-  version: 1,
-  narrator: 'Server Narrator',
-  files: [{ id: 'abs', name: 'Book', path: 'abs://srv1/item1', duration: 30 }],
-  chapters: [{ id: 'abs:0', fileId: 'abs', label: 'Chapter 1', start: 0, end: 30 }],
-  mappings: [{ ebookChapterId: 'chapter.xhtml', audioChapterId: 'abs:0' }],
-  createdAt: 1,
-  source: {
-    kind: 'audiobookshelf',
-    serverId: 'srv1',
-    itemId: 'item1',
-    tracks: [
-      { index: 1, startOffset: 0, duration: 20, contentUrl: '/api/items/item1/file/1' },
-      { index: 2, startOffset: 20, duration: 10, contentUrl: '/api/items/item1/file/2' },
-    ],
-  },
-};
 
 // An audiobook whose chapter list is finer than the EPUB's: "One.1" has no
 // TOC entry to map to, so it plays as the tail of Chapter 1's recording.
@@ -301,42 +281,6 @@ describe('narration selection', () => {
     expect(voices.some((group) => group.engine === 'media-overlay')).toBe(false);
   });
 
-  test('streams the audiobook in place of stripped audio, with the text highlighted', async () => {
-    useABSServerStore.setState({
-      servers: [{ id: 'srv1', name: 'Home', url: 'http://abs.local/', accessToken: 'tok-1' }],
-    });
-    const view = makeView([false, true]);
-    Object.assign(view.book, { getSize: () => 0 });
-    const controller = new TTSController(null, view);
-    const attachSource = vi.spyOn(controller.ttsMediaOverlayClient, 'attachSource');
-    const setSection = vi.spyOn(controller.ttsMediaOverlayClient, 'setSection');
-    controller.loadOverlayRecording = async () => ({
-      href: 'abs://srv1/item1',
-      offsets: new Map([['OEBPS/ch.mp3', 20]]),
-      narrator: 'Server Narrator',
-      source: ABS_PAIRED_AUDIOBOOK.source as PairedAudiobookAbsSource,
-    });
-    await controller.init();
-    await controller.initViewTTS(1);
-
-    expect(controller.narrationActive).toBe(true);
-    expect((await controller.getVoices('en'))[0]!.voices[0]!.name).toBe('Server Narrator');
-    expect(controller.ttsClient.getCapabilities().textHighlight).toBe(true);
-    await expect(
-      attachSource.mock.calls.at(-1)![0]!.resolveTracks!('abs://srv1/item1'),
-    ).resolves.toMatchObject([
-      { url: 'http://abs.local/api/items/item1/file/1?token=tok-1', startOffset: 0 },
-      { url: 'http://abs.local/api/items/item1/file/2?token=tok-1', startOffset: 20 },
-    ]);
-    // The clips, timed from the start of their own file, at their place in the audiobook.
-    const pars = setSection.mock.calls.at(-1)![0]!.pars;
-    expect(pars.map((p) => [p.audioHref, p.clipBegin, p.clipEnd])).toEqual([
-      ['abs://srv1/item1', 20, 23],
-      ['abs://srv1/item1', 23, 27],
-    ]);
-    useABSServerStore.setState({ servers: [] });
-  });
-
   test('a server that never answers leaves the book to a synthesized voice', async () => {
     vi.useFakeTimers();
     try {
@@ -459,86 +403,6 @@ describe('narration selection', () => {
       'asset:///books/hash/audiobook/chapter.mp3',
     );
     expect(appService.openFile).not.toHaveBeenCalled();
-  });
-
-  test('streams an Audiobookshelf pairing as tokened track URLs on one timeline', async () => {
-    useABSServerStore.setState({
-      servers: [{ id: 'srv1', name: 'Home', url: 'http://abs.local/', accessToken: 'tok-1' }],
-    });
-    const view = makePairedView();
-    const appService = {
-      appPlatform: 'tauri',
-      isMobileApp: true,
-      openFile: vi.fn(),
-      resolveFilePath: vi.fn(),
-    } as unknown as AppService;
-    const controller = new TTSController(appService, view);
-    controller.pairedAudiobook = ABS_PAIRED_AUDIOBOOK;
-    const attachSource = vi.spyOn(controller.ttsMediaOverlayClient, 'attachSource');
-
-    await controller.init();
-    await controller.initViewTTS(0);
-
-    expect(controller.narrationAvailable).toBe(true);
-    expect((await controller.getVoices('en'))[0]!.voices[0]!.name).toBe('Server Narrator');
-    const source = attachSource.mock.calls.at(-1)?.[0];
-    expect(source?.textHighlight).toBe(false);
-    expect(source?.streaming).toBe(true);
-    await expect(source?.resolveTracks?.('abs://srv1/item1')).resolves.toEqual([
-      { url: 'http://abs.local/api/items/item1/file/1?token=tok-1', startOffset: 0, duration: 20 },
-      { url: 'http://abs.local/api/items/item1/file/2?token=tok-1', startOffset: 20, duration: 10 },
-    ]);
-    // The token is read per call, so a rotation is picked up by the next load.
-    useABSServerStore.getState().updateServer('srv1', { accessToken: 'tok-2' });
-    await expect(source?.resolveTracks?.('abs://srv1/item1')).resolves.toMatchObject([
-      { url: 'http://abs.local/api/items/item1/file/1?token=tok-2' },
-      { url: 'http://abs.local/api/items/item1/file/2?token=tok-2' },
-    ]);
-    // Nothing local exists to open or resolve for a streamed pairing.
-    expect(appService.openFile).not.toHaveBeenCalled();
-    expect(appService.resolveFilePath).not.toHaveBeenCalled();
-    useABSServerStore.setState({ servers: [] });
-  });
-
-  // #6216: the WebView / ExoPlayer cannot trust a self-signed server that the
-  // API client accepted, so on native the tracks stream through the loopback
-  // media proxy, the live token still inside the wrapped URL.
-  test('streams an Audiobookshelf pairing through the media proxy when one is available', async () => {
-    useABSServerStore.setState({
-      servers: [{ id: 'srv1', name: 'Home', url: 'http://abs.local/', accessToken: 'tok-1' }],
-    });
-    mediaProxy.getMediaProxyBase.mockResolvedValue('http://127.0.0.1:41234/s3cret');
-    const controller = new TTSController(
-      { appPlatform: 'tauri', isMobileApp: false } as unknown as AppService,
-      makePairedView(),
-    );
-    controller.pairedAudiobook = ABS_PAIRED_AUDIOBOOK;
-    const attachSource = vi.spyOn(controller.ttsMediaOverlayClient, 'attachSource');
-
-    await controller.init();
-
-    const source = attachSource.mock.calls.at(-1)?.[0];
-    const proxied = (path: string) =>
-      `http://127.0.0.1:41234/s3cret/media?u=${encodeURIComponent(`http://abs.local${path}?token=tok-1`)}`;
-    await expect(source?.resolveTracks?.('abs://srv1/item1')).resolves.toMatchObject([
-      { url: proxied('/api/items/item1/file/1') },
-      { url: proxied('/api/items/item1/file/2') },
-    ]);
-    mediaProxy.getMediaProxyBase.mockResolvedValue(null);
-    useABSServerStore.setState({ servers: [] });
-  });
-
-  test('a streamed pairing whose server was removed cannot load audio', async () => {
-    useABSServerStore.setState({ servers: [] });
-    const controller = new TTSController({} as AppService, makePairedView());
-    controller.pairedAudiobook = ABS_PAIRED_AUDIOBOOK;
-    const attachSource = vi.spyOn(controller.ttsMediaOverlayClient, 'attachSource');
-
-    await controller.init();
-
-    const source = attachSource.mock.calls.at(-1)?.[0];
-    await expect(source?.resolveTracks?.('abs://srv1/item1')).resolves.toBeNull();
-    await expect(source?.loadBlob('abs://srv1/item1')).rejects.toThrow(/server not found/i);
   });
 
   test('starts paired narration at the current text position without drawing a chapter highlight', async () => {
@@ -1742,45 +1606,6 @@ describe('audio-stripped SMIL with server-streamed and local paired audiobooks (
     return view;
   };
 
-  test('prefers SMIL overlay recording over chapter-level server-streamed pairedAudiobook with text highlighting', async () => {
-    const view = makeStrippedPairedView();
-    const appService = {
-      openFile: vi.fn(),
-      resolveFilePath: vi.fn(),
-    } as unknown as AppService;
-    const controller = new TTSController(appService, view);
-    controller.pairedAudiobook = ABS_PAIRED_AUDIOBOOK;
-    const attachSource = vi.spyOn(controller.ttsMediaOverlayClient, 'attachSource');
-    const setSection = vi.spyOn(controller.ttsMediaOverlayClient, 'setSection');
-    controller.loadOverlayRecording = async () => ({
-      href: 'abs://srv1/item1',
-      offsets: new Map([['OEBPS/ch.mp3', 20]]),
-      narrator: 'Server Narrator',
-      source: ABS_PAIRED_AUDIOBOOK.source as PairedAudiobookAbsSource,
-    });
-
-    await controller.init();
-    await controller.initViewTTS(1);
-
-    expect(controller.narrationActive).toBe(true);
-    expect(controller.ttsClient.getCapabilities().textHighlight).toBe(true);
-    expect(controller.usesAudioTransport()).toBe(false);
-    expect(controller.supportsLyrics()).toBe(true);
-    expect((await controller.getVoices('en'))[0]!.voices[0]!.name).toBe('Server Narrator');
-
-    const attached = attachSource.mock.calls.at(-1)?.[0];
-    expect(attached?.textHighlight).toBeUndefined();
-    expect(attached?.streaming).toBe(true);
-    expect(typeof attached?.resolveTracks).toBe('function');
-    expect(typeof attached?.loadBlob).toBe('function');
-
-    const pars = setSection.mock.calls.at(-1)![0]!.pars;
-    expect(pars.map((p) => [p.audioHref, p.clipBegin, p.clipEnd])).toEqual([
-      ['abs://srv1/item1', 20, 23],
-      ['abs://srv1/item1', 23, 27],
-    ]);
-  });
-
   test('prefers SMIL overlay recording over chapter-level local pairedAudiobook with text highlighting', async () => {
     mediaProxy.getLocalMediaUrl.mockResolvedValueOnce('http://127.0.0.1:5/s/file/local-m4b');
     const view = makeStrippedPairedView();
@@ -1872,43 +1697,6 @@ describe('audio-stripped SMIL with server-streamed and local paired audiobooks (
     expect(controller.narrationProblem).toBe('other-length');
   });
 
-  test('falls back to synthetic voice when SMIL timelines do not match and paired audiobook has no chapter mappings', async () => {
-    const view = makeStrippedPairedView();
-    const appService = {
-      openFile: vi.fn(),
-    } as unknown as AppService;
-    const controller = new TTSController(appService, view);
-    controller.pairedAudiobook = { ...ABS_PAIRED_AUDIOBOOK, mappings: [] };
-    controller.loadOverlayRecording = async () => 'other-length';
-
-    await controller.init();
-
-    expect(controller.narrationAvailable).toBe(false);
-    expect(controller.narrationActive).toBe(false);
-    expect(controller.ttsClient).toBe(controller.ttsEdgeClient);
-    expect(controller.narrationProblem).toBe('other-length');
-  });
-
-  // The chapters stream from the same server, so they can't play either. They
-  // were tried, and Read Aloud stopped without reading anything (#9711).
-  test.each([
-    'abs-sign-in',
-    'abs-removed',
-    'abs-unreachable',
-    'not-loaded',
-  ] as const)('a synthetic voice reads, not the mapped chapters, on %s', async (problem) => {
-    const appService = { openFile: vi.fn() } as unknown as AppService;
-    const controller = new TTSController(appService, makeStrippedPairedView());
-    controller.pairedAudiobook = ABS_PAIRED_AUDIOBOOK;
-    controller.loadOverlayRecording = async () => problem;
-
-    await controller.init();
-
-    expect(controller.narrationAvailable).toBe(false);
-    expect(controller.ttsClient).toBe(controller.ttsEdgeClient);
-    expect(controller.narrationProblem).toBe(problem);
-  });
-
   test('the mapped chapters of files on the device play when the recording fails to load', async () => {
     const appService = { openFile: vi.fn() } as unknown as AppService;
     const controller = new TTSController(appService, makeStrippedPairedView());
@@ -1947,51 +1735,6 @@ describe('audio-stripped SMIL with server-streamed and local paired audiobooks (
 
     controller.useNarration = false;
     expect(controller.narrationProblem).toBeNull();
-  });
-
-  test('a retry finds the recording, and picking the narrator then plays it with the text highlighted', async () => {
-    const controller = new TTSController(null, makeStrippedPairedView());
-    const setSection = vi.spyOn(controller.ttsMediaOverlayClient, 'setSection');
-    controller.loadOverlayRecording = async () => 'abs-unreachable';
-    await controller.init();
-    await controller.initViewTTS(1);
-    expect(await controller.retryNarration()).toBe(false);
-    expect(controller.narrationProblem).toBe('abs-unreachable');
-
-    controller.loadOverlayRecording = async () => ({
-      href: 'abs://srv1/item1',
-      offsets: new Map([['OEBPS/ch.mp3', 20]]),
-      narrator: 'Server Narrator',
-      source: ABS_PAIRED_AUDIOBOOK.source as PairedAudiobookAbsSource,
-    });
-    expect(await controller.retryNarration()).toBe(true);
-    expect(controller.narrationProblem).toBeNull();
-    expect(controller.ttsClient).toBe(controller.ttsEdgeClient);
-
-    await controller.setVoice(MEDIA_OVERLAY_VOICE_ID, 'en');
-    expect(controller.narrationActive).toBe(true);
-    expect(controller.ttsClient.getCapabilities().textHighlight).toBe(true);
-    expect((await controller.getVoices('en'))[0]!.voices[0]!.name).toBe('Server Narrator');
-    expect(setSection.mock.calls.at(-1)![0]!.pars.map((p) => p.clipBegin)).toEqual([20, 23]);
-  });
-
-  test('a retry plays the mapped chapters when the audiobook has another length', async () => {
-    const appService = { openFile: vi.fn() } as unknown as AppService;
-    const controller = new TTSController(appService, makeStrippedPairedView());
-    const attachSource = vi.spyOn(controller.ttsMediaOverlayClient, 'attachSource');
-    controller.pairedAudiobook = ABS_PAIRED_AUDIOBOOK;
-    controller.loadOverlayRecording = async () => 'abs-unreachable';
-    await controller.init();
-    await controller.initViewTTS(1);
-    expect(attachSource).not.toHaveBeenCalled();
-
-    controller.loadOverlayRecording = async () => 'other-length';
-    expect(await controller.retryNarration()).toBe(true);
-    expect(attachSource).toHaveBeenCalledWith(expect.objectContaining({ textHighlight: false }));
-
-    await controller.setVoice(MEDIA_OVERLAY_VOICE_ID, 'en');
-    expect(controller.narrationActive).toBe(true);
-    expect(controller.narrationProblem).toBe('other-length');
   });
 
   test('uses loopback media proxy for multi-file local tracks on desktop Tauri only when all tracks resolve', async () => {

@@ -9,14 +9,8 @@ import { broadcastGlobalSettings } from '@/utils/settingsSync';
  * Turn the WebDAV sync provider on or off, leaving its saved connection
  * untouched so re-enabling needs no re-entry.
  *
- * Switching it ON (off -> on edge only) stamps `providerSelectedAt`, and on the
- * FIRST activation on this device also turns `syncBooks` on: checking the
- * provider for the first time means "mirror my library here". A LATER
- * reactivation leaves the sub-toggles alone. Disconnect writes only
- * `enabled: false`, and `buildWebDAVConnectSettings` preserves the sub-toggles
- * precisely so a reconnect is not a reset — force-flipping `syncBooks` back on
- * here silently discarded a deliberate Upload Book Files opt-out every time a
- * user reconnected (#6010).
+ * Only default to uploading on first activation if the user has not made
+ * a choice in Manage Sync. Reconnecting preserves all category switches.
  */
 export const withCloudProviderEnabled = (
   settings: SystemSettings,
@@ -35,7 +29,10 @@ export const withCloudProviderEnabled = (
       ...slice,
       enabled,
       ...(activating
-        ? { ...(firstActivation ? { syncBooks: true } : {}), providerSelectedAt: Date.now() }
+        ? {
+            ...(firstActivation && slice?.syncBooks === undefined ? { syncBooks: true } : {}),
+            providerSelectedAt: Date.now(),
+          }
         : {}),
     },
   };

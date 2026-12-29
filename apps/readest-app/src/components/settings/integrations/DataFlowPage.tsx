@@ -1,19 +1,7 @@
 import clsx from 'clsx';
 import Image from 'next/image';
 import React, { useEffect, useState } from 'react';
-import {
-  RiAlertLine,
-  RiBookletLine,
-  RiBookReadLine,
-  RiBookMarkedLine,
-  RiCheckLine,
-  RiCloudLine,
-  RiHeadphoneLine,
-  RiMarkdownLine,
-  RiRssLine,
-  RiSubtractLine,
-  RiWifiLine,
-} from 'react-icons/ri';
+import { RiAlertLine, RiCheckLine, RiCloudLine, RiSubtractLine, RiWifiLine } from 'react-icons/ri';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { runConnectionCheck, type FlowConnector } from '@/services/sync/dataFlow/connectors';
@@ -44,12 +32,6 @@ const NODE_GAP = 8;
 const LINES_WIDTH = 72;
 
 const ICONS: Record<ConnectorId, React.ElementType> = {
-  readwise: RiBookReadLine,
-  neodb: RiBookMarkedLine,
-  anilist: RiBookletLine,
-  obsidian: RiMarkdownLine,
-  audiobookshelf: RiHeadphoneLine,
-  opds: RiRssLine,
   localsend: RiWifiLine,
   webdav: RiCloudLine,
 };

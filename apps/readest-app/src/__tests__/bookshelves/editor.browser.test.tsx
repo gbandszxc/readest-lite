@@ -19,10 +19,6 @@ vi.mock('@/hooks/useTranslation', () => ({
     s.replace(/\{\{(\w+)\}\}/g, (_, key: string) => String(values?.[key] ?? '')),
 }));
 vi.mock('@/services/bookshelves/persistence', () => ({ saveBookshelfDraft: saveDraft }));
-vi.mock('@/store/absServerStore', () => ({
-  useABSServerStore: () => [],
-  isAbsBookOrphaned: () => false,
-}));
 vi.mock('@/store/themeStore', () => ({
   useThemeStore: () => ({
     systemUIVisible: false,
@@ -83,6 +79,7 @@ describe('bookshelf editor responsive layout', () => {
         await act(async () => {
           await eventDispatcher.dispatch('show-bookshelves');
         });
+        fireEvent.click(getByRole('button', { name: 'Add bookshelf' }));
         fireEvent.click(getByRole('button', { name: 'Add bookshelf' }));
         fireEvent.click(getByRole('button', { name: 'Add bookshelf' }));
         const tabs = getByRole('group', { name: 'Bookshelves' });
@@ -566,7 +563,6 @@ describe('bookshelf editor responsive layout', () => {
         expect(saveDraft.mock.calls.at(-1)![2].map((s: { id: string }) => s.id)).toEqual([
           'recent',
           'audiobooks',
-          'podcasts',
           'default',
           'finished',
         ]),
@@ -675,14 +671,13 @@ describe('bookshelf editor responsive layout', () => {
           .getAllByRole('button')
           .filter((tab) => tab.hasAttribute('aria-pressed'))
           .map((tab) => tab.textContent),
-      ).toEqual(['B', 'A', 'Audiobooks', 'Podcasts', 'Default', 'Finished books(Disabled)']),
+      ).toEqual(['B', 'A', 'Audiobooks', 'Default', 'Finished books(Disabled)']),
     );
     expect(container.querySelector('dialog')?.open).toBe(true);
     await waitFor(() =>
       expect(saveDraft.mock.calls.at(-1)![2].map((s: { name: string }) => s.name)).toEqual([
         'B',
         'A',
-        '',
         '',
         '',
         '',
@@ -888,7 +883,6 @@ describe('bookshelf editor responsive layout', () => {
           'My shelf',
           'Recently read',
           'Audiobooks',
-          'Podcasts',
           'Default',
           'Finished books(Disabled)',
         ]),
@@ -903,7 +897,6 @@ describe('bookshelf editor responsive layout', () => {
           'My shelf',
           'Recently read',
           'Audiobooks',
-          'Podcasts',
           'Finished books(Disabled)',
         ]),
       );
@@ -914,7 +907,6 @@ describe('bookshelf editor responsive layout', () => {
           'Recently read',
           'My shelf',
           'Audiobooks',
-          'Podcasts',
           'Finished books(Disabled)',
         ]),
       );
@@ -924,7 +916,6 @@ describe('bookshelf editor responsive layout', () => {
         'Default',
         'Recently read',
         'Audiobooks',
-        'Podcasts',
         'Finished books(Disabled)',
         'My shelf',
       ]);
@@ -933,7 +924,6 @@ describe('bookshelf editor responsive layout', () => {
         'Default',
         'Recently read',
         'Audiobooks',
-        'Podcasts',
         'Finished books(Disabled)',
         'My shelf',
       ]);
@@ -942,7 +932,6 @@ describe('bookshelf editor responsive layout', () => {
           'default',
           'recent',
           'audiobooks',
-          'podcasts',
           'finished',
           expect.any(String),
         ]),

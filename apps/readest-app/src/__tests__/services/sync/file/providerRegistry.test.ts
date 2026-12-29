@@ -52,6 +52,14 @@ describe('checkFileSyncBackend', () => {
     );
   });
 
+  test('checks the full saved path without creating it when the index is absent', async () => {
+    mockMissingIndex();
+    webdavClient.checkConnection.mockResolvedValue({ success: false, code: 'NOT_DIRECTORY' });
+    const settings = { webdav: { ...rootGone, syncFolder: 'readest' } };
+    await expect(checkFileSyncBackend('webdav', settings)).resolves.toBe(false);
+    expect(webdavClient.checkConnection).toHaveBeenCalledWith(expect.anything(), '/books/readest');
+  });
+
   test('passes a WebDAV root with no library index yet', async () => {
     mockMissingIndex();
     webdavClient.checkConnection.mockResolvedValue({ success: true, status: 207 });

@@ -9,6 +9,7 @@ interface MenuItemProps {
   label: string;
   toggled?: boolean;
   description?: string;
+  status?: string;
   tooltip?: string;
   buttonClass?: string;
   labelClass?: string;
@@ -30,6 +31,7 @@ const MenuItem: React.FC<MenuItemProps> = ({
   label,
   toggled,
   description,
+  status,
   tooltip,
   buttonClass,
   labelClass,
@@ -84,6 +86,11 @@ const MenuItem: React.FC<MenuItemProps> = ({
             {label}
           </span>
         </div>
+        {status && (
+          <span className='text-base-content/65 ms-3 max-w-[50%] truncate pe-2 text-sm sm:text-xs'>
+            {status}
+          </span>
+        )}
         {shortcut && (
           <kbd
             className={clsx(

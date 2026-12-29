@@ -97,10 +97,6 @@ vi.mock('@/components/Dialog', () => ({
       </div>
     ) : null,
 }));
-vi.mock('@/store/absServerStore', () => ({
-  useABSServerStore: () => [],
-  isAbsBookOrphaned: () => false,
-}));
 
 beforeEach(() => {
   localStorage.removeItem('lastBookshelfTab');
@@ -419,7 +415,7 @@ describe('bookshelf editor', () => {
       library: [
         {
           ...useLibraryStore.getState().library[0]!,
-          format: 'ABS',
+          format: 'M4B',
           readingStatus: 'finished',
         },
       ],
@@ -667,7 +663,6 @@ describe('bookshelf editor', () => {
       'New bookshelf 2',
       'New bookshelf 1',
       'audiobooks',
-      'podcasts',
       'default',
       'finished',
     ]);
@@ -699,7 +694,6 @@ describe('bookshelf editor', () => {
       'Reading now',
       'New bookshelf 2',
       'audiobooks',
-      'podcasts',
       'finished',
     ]);
   });
@@ -724,7 +718,6 @@ describe('bookshelf editor', () => {
     expect((save.mock.calls.at(-1)![2] as BookshelfDefinition[]).map((s) => s.id)).toEqual([
       'recent',
       'audiobooks',
-      'podcasts',
       'default',
       'finished',
     ]);

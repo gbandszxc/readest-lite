@@ -27,7 +27,7 @@ import type { TranslationFunc } from '@/hooks/useTranslation';
 import { getUserLang, stubTranslation as _ } from '@/utils/misc';
 import { SHOW_UNREAD_STATUS_BADGE, SIZE_PER_LOC, SIZE_PER_TIME_UNIT } from '@/services/constants';
 import { isFeedBook } from '@/services/rss/feedBookUrl';
-import { isAbsOfflineCapable, isAudiobook } from '@/utils/audiobook';
+import { isAudiobook } from '@/utils/audiobook';
 import { releaseOf } from '@/utils/series';
 import type { CalibreCustomColumn } from '@/libs/document';
 
@@ -264,34 +264,8 @@ export const selectDownloadableBooks = (
   );
 };
 
-/**
- * The Audiobookshelf audiobooks a bulk Download should keep on the device
- * (#6256): the expanded selection narrowed to the books the per-book
- * "Download for Offline" action applies to and that aren't offline yet.
- */
-export const selectAbsOfflineBooks = (
-  ids: string[],
-  items: (Book | BooksGroup)[],
-  books: Book[],
-): Book[] => {
-  const hashes = new Set(expandBookshelfSelection(ids, items));
-  return books.filter(
-    (book) =>
-      hashes.has(book.hash) &&
-      !book.deletedAt &&
-      isAbsOfflineCapable(book) &&
-      !book.absDownloadedAt,
-  );
-};
-
-/**
- * Whether a bulk "Remove from Device Only" may drop this book's local file
- * (#7318): only when the book stays somewhere else — the cloud, or the
- * Audiobookshelf server for an offline ABS download — so the library keeps a
- * copy to download again.
- */
 export const canRemoveFromDeviceOnly = (book: Book): boolean =>
-  (!!book.downloadedAt && !!book.uploadedAt) || !!book.absDownloadedAt;
+  !!book.downloadedAt && !!book.uploadedAt;
 
 // Calibre custom column names and values, flattened for searching (#4811).
 const getCalibreColumnsText = (item: Book) =>
@@ -1386,8 +1360,6 @@ export type BookContextMenuItemId =
   | 'showInFinder'
   | 'searchGoodreads'
   | 'sendNearby'
-  | 'offlineDownload'
-  | 'offlineRemove'
   | 'delete';
 
 /**
@@ -1516,7 +1488,7 @@ export const pickFresherMetadata = (
  */
 export const getBookContextMenuItemIds = (
   book: Book,
-  opts?: { localSend?: boolean; absOffline?: boolean },
+  opts?: { localSend?: boolean },
 ): BookContextMenuItemId[] => {
   const ids: BookContextMenuItemId[] = ['select', 'group'];
   ids.push(book.readingStatus === 'finished' ? 'markUnread' : 'markFinished');
@@ -1534,11 +1506,6 @@ export const getBookContextMenuItemIds = (
   // this device; cloud-only books are excluded.
   if (!isFeedBook(book) && opts?.localSend && (book.downloadedAt || book.filePath)) {
     ids.push('sendNearby');
-  }
-  // Keep an Audiobookshelf book's media on the device (#6256); needs a native
-  // filesystem, so the caller enables it on Tauri only.
-  if (opts?.absOffline && isAbsOfflineCapable(book)) {
-    ids.push(book.absDownloadedAt ? 'offlineRemove' : 'offlineDownload');
   }
   ids.push('delete');
   return ids;

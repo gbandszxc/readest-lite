@@ -1,15 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Book } from '@/types/book';
-import type { BookDoc } from '@/libs/document';
 import type { FoliateView } from '@/types/view';
 import Dialog from '@/components/Dialog';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
-import {
-  isPseStreamFileName,
-  openPseStreamBook,
-  parsePseStreamFileName,
-} from '@/services/opds/pseStream';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useThemeStore } from '@/store/themeStore';
 import { getBookDirFromWritingMode } from '@/utils/book';
@@ -68,15 +62,10 @@ export default function ComicPreview({
         import('foliate-js/view.js'),
       ]);
       if (disposed) return;
-      let source: BookDoc;
-      if (book.url && isPseStreamFileName(book.url)) {
-        source = (await openPseStreamBook(parsePseStreamFileName(book.url))).book;
-      } else {
-        const { file } = await appService.loadBookContent(book);
-        releases.push(() => (file as Partial<ClosableFile>).close?.());
-        if (disposed) return;
-        source = (await new DocumentLoader(file).open()).book;
-      }
+      const { file } = await appService.loadBookContent(book);
+      releases.push(() => (file as Partial<ClosableFile>).close?.());
+      if (disposed) return;
+      const source = (await new DocumentLoader(file).open()).book;
       releases.push(() => source.destroy?.());
       if (disposed) return;
       const dir = getBookDirFromWritingMode(config.viewSettings?.writingMode ?? 'auto');

@@ -114,6 +114,17 @@ describe('LangPanel — Enable Translation availability', () => {
     cleanup();
   });
 
+  it('limits the interface to bundled languages and retains translation targets', () => {
+    render(<LangPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
+    const choices = (label: string) =>
+      Array.from(
+        (screen.getByLabelText(label) as HTMLSelectElement).options,
+        (option) => option.value,
+      );
+    expect(choices('Language').sort()).toEqual(['', 'en', 'zh-CN', 'zh-TW']);
+    expect(choices('Translate To')).toContain('ja');
+  });
+
   it('allows enabling translation for a translatable book', () => {
     render(<LangPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
 
@@ -282,18 +293,18 @@ describe('LangPanel — UI language', () => {
   // app always loads the global one. The picker must show and change the app's
   // language, or picking that language again in the book does nothing.
   it('shows and changes the app language, not one a book kept', () => {
-    state.bookUILanguage = 'fr';
+    state.bookUILanguage = 'zh-TW';
 
     render(<LangPanel bookKey='book-1' onRegisterReset={vi.fn()} />);
 
     const select = screen.getByRole('combobox', { name: 'Language' }) as HTMLSelectElement;
     expect(select.value).toBe('');
-    fireEvent.change(select, { target: { value: 'fr' } });
+    fireEvent.change(select, { target: { value: 'zh-TW' } });
     expect(vi.mocked(saveViewSettings)).toHaveBeenCalledWith(
       {},
       'book-1',
       'uiLanguage',
-      'fr',
+      'zh-TW',
       false,
       false,
       true,

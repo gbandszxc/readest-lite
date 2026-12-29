@@ -55,8 +55,6 @@ import Notebook from './notebook/Notebook';
 import LocalSendManager from '@/components/localsend/LocalSendManager';
 import BooksGrid from './BooksGrid';
 import AudiobookPairingDialog from './audiobook/AudiobookPairingDialog';
-import NeoDBLinkDialog from './neodb/NeoDBLinkDialog';
-import AniListLinkDialog from './anilist/AniListLinkDialog';
 import ModalPortal from '@/components/ModalPortal';
 import NotebookTransitionAlert from './notebook/NotebookTransitionAlert';
 import OpeningCover from './OpeningCover';
@@ -96,8 +94,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   const settingsDialogBookKey = useSettingsStore((s) => s.settingsDialogBookKey);
   const [showDetailsBook, setShowDetailsBook] = useState<Book | null>(null);
   const [audiobookBookKey, setAudiobookBookKey] = useState<string | null>(null);
-  const [neodbLinkBookKey, setNeoDBLinkBookKey] = useState<string | null>(null);
-  const [anilistLinkBookKey, setAniListLinkBookKey] = useState<string | null>(null);
   // What the render reads from the book data: which books are loaded, not their configs, which
   // change on every page turn.
   useBookDataStore((s) => s.getBookData(bookKeys?.[0] ?? '')?.book);
@@ -197,21 +193,9 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
       const detail = event.detail as { bookKey?: string } | undefined;
       if (detail?.bookKey) setAudiobookBookKey(detail.bookKey);
     };
-    const handleLinkNeoDBBook = (event: CustomEvent) => {
-      const detail = event.detail as { bookKey?: string } | undefined;
-      if (detail?.bookKey) setNeoDBLinkBookKey(detail.bookKey);
-    };
-    const handleLinkAniListSeries = (event: CustomEvent) => {
-      const detail = event.detail as { bookKey?: string } | undefined;
-      if (detail?.bookKey) setAniListLinkBookKey(detail.bookKey);
-    };
     eventDispatcher.on('manage-audiobook', handleManageAudiobook);
-    eventDispatcher.on('neodb-link-book', handleLinkNeoDBBook);
-    eventDispatcher.on('anilist-link-series', handleLinkAniListSeries);
     return () => {
       eventDispatcher.off('manage-audiobook', handleManageAudiobook);
-      eventDispatcher.off('neodb-link-book', handleLinkNeoDBBook);
-      eventDispatcher.off('anilist-link-series', handleLinkAniListSeries);
     };
   }, []);
 
@@ -301,7 +285,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
         // then shows the old progress on the next launch (#6623).
         await flushPendingLibrarySave();
       });
-      await eventDispatcher.dispatch('flush-obsidian-sync', { bookKey });
     }
   };
 
@@ -589,15 +572,6 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
             bookKey={audiobookBookKey}
             bookDoc={getBookData(audiobookBookKey)!.bookDoc!}
             onClose={() => setAudiobookBookKey(null)}
-          />
-        )}
-        {neodbLinkBookKey && (
-          <NeoDBLinkDialog bookKey={neodbLinkBookKey} onClose={() => setNeoDBLinkBookKey(null)} />
-        )}
-        {anilistLinkBookKey && (
-          <AniListLinkDialog
-            bookKey={anilistLinkBookKey}
-            onClose={() => setAniListLinkBookKey(null)}
           />
         )}
         <Notebook />

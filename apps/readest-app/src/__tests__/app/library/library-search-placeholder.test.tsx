@@ -52,7 +52,6 @@ const renderHeader = (searchTarget: LibrarySearchTarget) =>
       isSelectAll={false}
       onPullLibrary={vi.fn()}
       onImportBooksFromFiles={vi.fn()}
-      onOpenCatalogManager={vi.fn()}
       onOpenFeeds={vi.fn()}
       onToggleSelectMode={vi.fn()}
       onSelectAll={vi.fn()}

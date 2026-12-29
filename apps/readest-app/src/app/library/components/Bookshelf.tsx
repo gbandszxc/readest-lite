@@ -1,3 +1,4 @@
+import { isLegacyStream } from '@/utils/audiobook';
 import LibraryEmptyState from './LibraryEmptyState';
 import LibraryImportButton from './LibraryImportButton';
 import clsx from 'clsx';
@@ -14,7 +15,6 @@ import { useEnv } from '@/context/EnvContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useAutoFocus } from '@/hooks/useAutoFocus';
 import { useSettingsStore } from '@/store/settingsStore';
-import { isAbsBookOrphaned, useABSServerStore } from '@/store/absServerStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useMedianPageDurationsSecs } from '@/hooks/useMedianPageDurationSecs';
@@ -31,7 +31,6 @@ import {
   getCommonGroupName,
   findSelectedManualGroup,
   resolveCurrentShelfBooks,
-  selectAbsOfflineBooks,
   selectDownloadableBooks,
   unfinishedSeriesUpTo,
   withReadingStatus,
@@ -308,20 +307,9 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     [router, searchParams],
   );
 
-  // ABS books whose server row hasn't reached this device (or was removed)
-  // can't stream, have no cover source, and can't be opened — hide them from
-  // every shelf derivation (grid, groups, recent shelf, search). They stay in
-  // the store and keep syncing; they reappear the moment the server row
-  // lands. `absServers` and `settings.absServers` are deps because the orphan
-  // check reads the server store with a settings fallback, both of which
-  // hydrate asynchronously after the cached library first renders. Keying on
-  // the one settings field it reads keeps unrelated settings writes from
-  // re-filtering and re-sorting every shelf.
-  const absServers = useABSServerStore((state) => state.servers);
   const visibleBooks = useMemo(
-    () => libraryBooks.filter((book) => !book.deletedAt && !isAbsBookOrphaned(book)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [libraryBooks, absServers, settings.absServers],
+    () => libraryBooks.filter((book) => !book.deletedAt && !isLegacyStream(book)),
+    [libraryBooks],
   );
 
   const filteredBooks = useMemo(() => {
@@ -985,10 +973,6 @@ const Bookshelf: React.FC<BookshelfProps> = ({
     : [];
   // Audiobookshelf audiobooks have no cloud copy; Download keeps them on the
   // device instead (#6256), which needs a native filesystem.
-  const absOfflineBooks =
-    isSelectMode && isTauriAppPlatform()
-      ? selectAbsOfflineBooks(selectedBooks, sortedBookshelfItems, filteredBooks)
-      : [];
 
   const audioSelection = useMemo(() => {
     if (!isSelectMode || !selectedBooks.length || !getTTSCacheConfig().enabled) return [];
@@ -1036,12 +1020,8 @@ const Bookshelf: React.FC<BookshelfProps> = ({
 
   const downloadSelectedBooks = async () => {
     const books = downloadableBooks;
-    if (books.length === 0 && absOfflineBooks.length === 0) return;
+    if (!books.length) return;
     handleSetSelectMode(false);
-    if (absOfflineBooks.length > 0) {
-      eventDispatcher.dispatch('abs-offline-download', { books: absOfflineBooks });
-    }
-    if (books.length === 0) return;
     // One summary up front rather than a toast per book: a file backend
     // fetches them, and the user needs immediate feedback that the batch
     // started.
@@ -1444,7 +1424,7 @@ const Bookshelf: React.FC<BookshelfProps> = ({
           }
           sendNearbyEnabled={isTauriAppPlatform() && isLocalSendEnabled()}
           onSendNearby={sendSelectedNearby}
-          canDownload={downloadableBooks.length + absOfflineBooks.length > 0}
+          canDownload={downloadableBooks.length > 0}
           onOpen={openSelectedBooks}
           onGroup={groupSelectedBooks}
           onTag={tagSelectedBooks}

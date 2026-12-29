@@ -6,15 +6,7 @@ export type FlowKind = 'progress' | 'notes' | 'books';
 /** `pull` moves data into Readest, `push` moves it out. */
 export type FlowDirection = 'pull' | 'push';
 
-export type ConnectorId =
-  | 'readwise'
-  | 'neodb'
-  | 'anilist'
-  | 'obsidian'
-  | 'audiobookshelf'
-  | 'opds'
-  | 'localsend'
-  | FileSyncBackendKind;
+export type ConnectorId = 'localsend' | FileSyncBackendKind;
 
 export interface ConnectionCheck {
   ok: boolean;

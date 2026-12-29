@@ -33,9 +33,6 @@ import AppLockDialog from '@/components/settings/AppLockDialog';
 import { useAppLockStore } from '@/store/appLockStore';
 
 const OnScreenKeyboard = dynamic(() => import('@/components/OnScreenKeyboard'), { ssr: false });
-const OPDSBackgroundRefresh = dynamic(() => import('@/components/OPDSBackgroundRefresh'), {
-  ssr: false,
-});
 
 const Providers = ({ children }: { children: React.ReactNode }) => {
   const { envConfig, appService } = useEnv();
@@ -179,7 +176,6 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
             {showAppLockScreen && <AppLockScreen />}
             <WindowOutline />
             {!appService.hasKeyboard && <OnScreenKeyboard />}
-            {appService.isIOSApp && <OPDSBackgroundRefresh />}
           </CommandPaletteProvider>
         </DropdownProvider>
       </IconContext.Provider>

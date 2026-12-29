@@ -5,8 +5,6 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEnv } from '@/context/EnvContext';
 import { isTauriAppPlatform } from '@/services/environment';
 import { eventDispatcher } from '@/utils/event';
-import { isAniListOAuthRedirectUrl } from '@/services/anilist/anilistOAuth';
-import { isOPDSAuthCallbackUrl } from '@/app/opds/utils/opdsAuth';
 
 interface SingleInstancePayload {
   args: string[];
@@ -75,14 +73,8 @@ export function useAppUrlIngress() {
     // and native-side listener bookkeeping in lockstep.
 
     const dispatch = (urls: string[], action?: 'VIEW' | 'SEND') => {
-      // Drop integration OAuth redirects at the source so the book-import path
-      // never mistakes a callback URL for a file to open.
-      const appUrls = urls.filter(
-        (url) => !isAniListOAuthRedirectUrl(url) && !isOPDSAuthCallbackUrl(url),
-      );
-      if (!appUrls.length) return;
-      console.log('App incoming URL:', appUrls, 'action:', action);
-      eventDispatcher.dispatch('app-incoming-url', { urls: appUrls, action });
+      if (!urls.length) return;
+      eventDispatcher.dispatch('app-incoming-url', { urls, action });
     };
 
     const unlistenSingleInstance = getCurrentWindow().listen<SingleInstancePayload>(

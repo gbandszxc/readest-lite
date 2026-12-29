@@ -1,3 +1,4 @@
+import { formatSyncTimeFromNow } from '@/utils/time';
 import type { TranslationFunc } from '@/hooks/useTranslation';
 
 /**
@@ -12,6 +13,7 @@ export interface WebDAVRowInputs {
   /** A server URL and username are saved. */
   configured: boolean;
   syncing: boolean;
+  lastSyncedAt?: number;
   /** Last terminal sync error, from fileSyncStore. */
   lastError?: string | null;
 }
@@ -21,5 +23,6 @@ export const getWebDAVRowStatus = (_: TranslationFunc, s: WebDAVRowInputs): stri
   if (s.syncing) return _('Syncing…');
   if (s.lastError) return _('Sync failed');
   if (!s.configured) return _('Not connected');
+  if (s.lastSyncedAt) return _('Synced {{time}}', { time: formatSyncTimeFromNow(s.lastSyncedAt) });
   return _('Connected');
 };

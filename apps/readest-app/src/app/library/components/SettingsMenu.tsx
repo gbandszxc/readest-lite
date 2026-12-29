@@ -20,7 +20,6 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useTransferQueue } from '@/hooks/useTransferQueue';
 import { useTTSDownloadStore } from '@/store/ttsDownloadStore';
 import { useShallow } from 'zustand/react/shallow';
-import { formatSyncTimeFromNow } from '@/utils/time';
 import { canToggleFullScreen, tauriHandleSetAlwaysOnTop, toggleFullScreen } from '@/utils/window';
 import { setAboutDialogVisible } from '@/components/AboutWindow';
 import { setMigrateDataDirDialogVisible } from '@/app/library/components/MigrateDataWindow';
@@ -257,19 +256,12 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
     configured: webdavConfigured,
     syncing: webdavSyncing,
     lastError: webdavLastError,
+    lastSyncedAt: webdav?.lastSyncedAt,
   });
-  const webdavSyncLabel = webdavSyncing
-    ? _('Syncing…')
-    : webdavLastError
-      ? _('Sync failed')
-      : webdav?.lastSyncedAt
-        ? _('Synced {{time}}', { time: formatSyncTimeFromNow(webdav.lastSyncedAt) })
-        : webdavStatus;
-
-  const handleOpenWebDAVSettings = () => {
+  const openSyncSettings = (page: 'webdav' | 'manage-sync') => {
     setIsDropdownOpen?.(false);
     setRequestedPanel('Integrations');
-    setRequestedSubPage('webdav');
+    setRequestedSubPage(page);
     setSettingsDialogOpen(true);
   };
 
@@ -285,10 +277,17 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
         label={_('WebDAV Sync')}
         Icon={webdavLastError ? MdSyncProblem : MdSync}
         iconClassName={webdavSyncing ? 'animate-reverse-spin' : ''}
-        description={webdavSyncLabel}
-        onClick={handleSyncLibrary}
+        status={webdavStatus}
+        onClick={
+          webdav?.enabled && webdavConfigured ? handleSyncLibrary : () => openSyncSettings('webdav')
+        }
       />
-      <MenuItem label={_('WebDAV Settings')} onClick={handleOpenWebDAVSettings} />
+      <MenuItem
+        label={_('Manage Sync')}
+        Icon={PiGear}
+        onClick={() => openSyncSettings('manage-sync')}
+      />
+      <hr aria-hidden='true' className='border-base-200 my-1' />
 
       <MenuItem
         label={_('File Transfers')}
@@ -417,7 +416,7 @@ const SettingsMenu: React.FC<SettingsMenuProps> = ({ onPullLibrary, setIsDropdow
       </MenuItem>
       <hr aria-hidden='true' className='border-base-200 my-1' />
       {isWebAppPlatform() && <MenuItem label={_('Download Readest')} onClick={downloadReadest} />}
-      <MenuItem label={_('About Readest')} onClick={showAboutReadest} />
+      <MenuItem label={_('About Readest Lite')} onClick={showAboutReadest} />
     </Menu>
   );
 };

@@ -99,7 +99,7 @@ describe('useKeepOffline', () => {
 
   it('leaves audiobooks alone: offline is part of a plan there', async () => {
     keep({ Harbour: 2 });
-    setLibrary([book(1, { format: 'ABS' }), book(2, { format: 'M4B' })]);
+    setLibrary([book(1, { format: 'M4B' }), book(2, { format: 'M4B' })]);
     await act(async () => void renderHook(() => useKeepOffline(true)));
     expect(queued()).toEqual([]);
   });

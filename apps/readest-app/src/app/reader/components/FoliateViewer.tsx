@@ -1225,8 +1225,7 @@ const FoliateViewer: React.FC<{
       const handleTransformData = getDocTransformHandler({ width, height });
       book.transformTarget?.addEventListener('load', handleTransformLoad);
       book.transformTarget?.addEventListener('data', handleTransformData);
-      // Keep what handleTransformData prepares for the next open of the book (not for an
-      // Audiobookshelf ebook, format ABS: the server can replace its file).
+      // Reuse the transformed EPUB data when this file is reopened.
       const { book: bookRecord, fileStamp } = getBookData(bookKey) ?? {};
       if (appService && bookRecord?.format === 'EPUB' && fileStamp) {
         // everything handleTransformData's transforms read
