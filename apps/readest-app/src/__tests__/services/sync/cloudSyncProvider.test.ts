@@ -56,8 +56,14 @@ describe('WebDAV-only sync provider', () => {
     });
   });
 
-  test('syncBooks auto-enable is idempotent when WebDAV settings exist', () => {
-    const current = settings({ syncBooks: false });
+  test('migration leaves book uploads off for an inactive WebDAV connection', () => {
+    const current = settings({ enabled: false, syncBooks: false });
+    expect(applySyncBooksAutoEnable(current)).toBe(false);
+    expect(current.webdav.syncBooks).toBe(false);
+  });
+
+  test('syncBooks auto-enable is idempotent when WebDAV is enabled', () => {
+    const current = settings({ enabled: true, syncBooks: false });
     expect(applySyncBooksAutoEnable(current)).toBe(true);
     expect(current.webdav.syncBooks).toBe(true);
     expect(applySyncBooksAutoEnable(current)).toBe(false);

@@ -70,40 +70,44 @@ const join = (...parts: string[]): string => {
   return `/${cleaned.join('/')}`;
 };
 
+// String roots are the pre-folder layout. Preserve its case on existing servers.
+export type SyncRoot = string | { parent: string; folder: string };
 /** Absolute path of the Readest base directory (where library.json lives). */
-export const buildBasePath = (rootPath: string): string =>
-  join(normalizeRoot(rootPath), SYNC_BASE_DIR);
+export const buildBasePath = (rootPath: SyncRoot): string =>
+  typeof rootPath === 'string'
+    ? join(normalizeRoot(rootPath), SYNC_BASE_DIR)
+    : join(rootPath.parent, rootPath.folder);
 
 /** Absolute path of the per-book directory keyed by hash. */
-export const buildBookDirPath = (rootPath: string, bookHash: string): string =>
+export const buildBookDirPath = (rootPath: SyncRoot, bookHash: string): string =>
   join(buildBasePath(rootPath), SYNC_BOOKS_DIR, bookHash);
 
 /** Absolute path of one kind of a book's synced data (e.g. `tts`). */
-export const buildBookKindDirPath = (rootPath: string, bookHash: string, kind: string): string =>
+export const buildBookKindDirPath = (rootPath: SyncRoot, bookHash: string, kind: string): string =>
   join(buildBookDirPath(rootPath, bookHash), kind);
 
 /** Absolute path of the per-book TTS pack directory. */
-export const buildBookTTSDirPath = (rootPath: string, bookHash: string): string =>
+export const buildBookTTSDirPath = (rootPath: SyncRoot, bookHash: string): string =>
   buildBookKindDirPath(rootPath, bookHash, SYNC_BOOK_TTS_DIR);
 
 /** Absolute path of one TTS pack file (or sidecar) inside the tts dir. */
-export const buildBookTTSFilePath = (rootPath: string, bookHash: string, name: string): string =>
+export const buildBookTTSFilePath = (rootPath: SyncRoot, bookHash: string, name: string): string =>
   join(buildBookTTSDirPath(rootPath, bookHash), name);
 
 /** Absolute path of a book's config.json (progress + booknotes). */
-export const buildBookConfigPath = (rootPath: string, bookHash: string): string =>
+export const buildBookConfigPath = (rootPath: SyncRoot, bookHash: string): string =>
   join(buildBookDirPath(rootPath, bookHash), SYNC_BOOK_CONFIG_FILE);
 
 /** Absolute path of the shared library.json index. */
-export const buildLibraryPath = (rootPath: string): string =>
+export const buildLibraryPath = (rootPath: SyncRoot): string =>
   join(buildBasePath(rootPath), SYNC_LIBRARY_FILE);
 
 /** Absolute path of the fonts.json index. */
-export const buildFontsIndexPath = (rootPath: string): string =>
+export const buildFontsIndexPath = (rootPath: SyncRoot): string =>
   join(buildBasePath(rootPath), SYNC_FONTS_FILE);
 
 /** Absolute path of one font's directory, keyed by its contentId. */
-export const buildFontDirPath = (rootPath: string, contentId: string): string =>
+export const buildFontDirPath = (rootPath: SyncRoot, contentId: string): string =>
   join(buildBasePath(rootPath), SYNC_FONTS_DIR, contentId);
 
 /**
@@ -122,11 +126,11 @@ export const buildBookFileName = (book: Book): string => {
 };
 
 /** Absolute path of the book file, including the friendly file name. */
-export const buildBookFilePath = (rootPath: string, book: Book): string =>
+export const buildBookFilePath = (rootPath: SyncRoot, book: Book): string =>
   join(buildBookDirPath(rootPath, book.hash), buildBookFileName(book));
 
 /** Absolute path of the book cover image. */
-export const buildBookCoverPath = (rootPath: string, bookHash: string): string =>
+export const buildBookCoverPath = (rootPath: SyncRoot, bookHash: string): string =>
   join(buildBookDirPath(rootPath, bookHash), SYNC_BOOK_COVER_FILE);
 
 /**

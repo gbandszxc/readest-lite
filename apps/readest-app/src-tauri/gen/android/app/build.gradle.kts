@@ -33,7 +33,8 @@ android {
         // HTTP already allows cleartext. Scoped alternative (custom-scheme stream
         // proxy) is tracked as a follow-up.
         manifestPlaceholders["usesCleartextTraffic"] = "true"
-        applicationId = "com.bilingify.readest"
+        applicationId = "com.bilingify.readest.lite"
+        resValue("string", "readest_lite_name", "Readest Lite")
         minSdk = 26
         targetSdk = 36
         versionCode = tauriProperties.getProperty("tauri.android.versionCode", "1").toInt()

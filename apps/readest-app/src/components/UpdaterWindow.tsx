@@ -142,7 +142,8 @@ export const UpdaterContent = ({
       if (semver.gt(data.version, currentVersion)) {
         const platformKey = getAndroidPlatformKey(osArch());
         const arch = platformKey.replace('android-', '');
-        const downloadUrl = data.platforms[platformKey]?.url as string;
+        const artifact = data.platforms?.[platformKey];
+        if (!artifact?.url || !artifact.signature) throw new Error('Missing signed Android update');
         const apkFilePath = await appService.resolveFilePath(
           `Readest_${data.version}_${arch}.apk`,
           'Cache',
@@ -153,44 +154,15 @@ export const UpdaterContent = ({
           date: data.pub_date,
           body: data.notes,
           downloadAndInstall: async (onEvent) => {
-            await new Promise<void>(async (resolve, reject) => {
-              let downloaded = 0;
-              let total = 0;
-              await tauriDownload(downloadUrl, apkFilePath, (progress) => {
-                if (!onEvent) return;
-                if (!total && progress.total) {
-                  total = progress.total;
-                  onEvent({
-                    event: 'Started',
-                    data: { contentLength: total },
-                  });
-                } else if (downloaded > 0 && progress.progress === progress.total) {
-                  console.log('APK downloaded to', apkFilePath);
-                  onEvent?.({ event: 'Finished' });
-                  setTimeout(() => {
-                    resolve();
-                  }, 1000);
-                }
-
-                onEvent({
-                  event: 'Progress',
-                  data: { chunkLength: progress.progress - downloaded },
-                });
-                downloaded = progress.progress;
-              }).catch((error) => {
-                console.error('Download failed:', error);
-                reject(error);
-              });
-            });
-
-            const res = await installPackage({
-              path: apkFilePath,
-            });
-            if (res.success) {
-              console.log('APK installed successfully');
-            } else {
-              console.error('Failed to install APK:', res.error);
-            }
+            await downloadWithProgress(artifact.url, apkFilePath, onEvent);
+            const valid = await verifyUpdateSignature(
+              apkFilePath,
+              artifact.signature,
+              READEST_UPDATER_PUBKEY,
+            );
+            if (!valid) throw new Error('Signature verification failed');
+            const res = await installPackage({ path: apkFilePath });
+            if (!res.success) throw new Error(res.error || 'Failed to install APK');
           },
         } as GenericUpdate);
       }

@@ -82,6 +82,14 @@ afterEach(() => {
 });
 
 describe('FileSyncForm — Sync now health reporting', () => {
+  test('Sync now forwards the disabled progress and notes switches', async () => {
+    const switches = { syncProgress: false, syncNotes: false };
+    render(<FileSyncForm kind='webdav' stored={{ ...stored, ...switches }} persist={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
+    await waitFor(() => expect(syncLibrary).toHaveBeenCalledTimes(1));
+    expect(syncLibrary.mock.calls[0]![1]).toMatchObject(switches);
+  });
+
   test('a completed run clears a stale lastError', async () => {
     useFileSyncStore.getState().setLastError('webdav', 'server unreachable');
     renderForm();

@@ -103,6 +103,47 @@ beforeEach(() => {
 });
 
 describe('FileSyncEngine metadata reconciliation (#4756)', () => {
+  test('keeps shelf progress local when pulling newer metadata with progress sync off', async () => {
+    const local = makeLocalBook({ progress: [1, 10] });
+    const remote = makeLocalBook({ updatedAt: 200, title: 'Renamed', progress: [7, 10] });
+    const updateBookMetadata = vi.fn();
+    const engine = new FileSyncEngine(
+      makeProvider(makeRemoteIndex(remote), null, {}),
+      makeStore({ updateBookMetadata }),
+    );
+    await engine.syncLibrary([local], {
+      strategy: 'receive',
+      syncBooks: false,
+      syncProgress: false,
+      deviceId: 'pc',
+    });
+    expect(updateBookMetadata).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Renamed', progress: [1, 10] }),
+    );
+  });
+
+  test('preserves remote shelf progress and omits new progress when publishing metadata', async () => {
+    const remote = makeLocalBook({ progress: [7, 10] });
+    const local = makeLocalBook({ updatedAt: 200, title: 'Renamed', progress: [1, 10] });
+    const added = makeLocalBook({ hash: 'h2', progress: [2, 10] });
+    const capture: { index?: RemoteLibraryIndex | null } = {};
+    const engine = new FileSyncEngine(
+      makeProvider(makeRemoteIndex(remote), null, capture),
+      makeStore(),
+    );
+    await engine.syncLibrary([local, added], {
+      strategy: 'send',
+      syncBooks: false,
+      syncProgress: false,
+      deviceId: 'pc',
+    });
+    expect(capture.index?.books.find((b) => b.hash === local.hash)).toMatchObject({
+      title: 'Renamed',
+      progress: [7, 10],
+    });
+    expect(capture.index?.books.find((b) => b.hash === added.hash)).not.toHaveProperty('progress');
+  });
+
   test('pulls newer remote metadata for a book the device already has', async () => {
     const local = makeLocalBook({ updatedAt: 100 });
     const remote = makeLocalBook({ title: 'New Title', author: 'New Author', updatedAt: 200 });

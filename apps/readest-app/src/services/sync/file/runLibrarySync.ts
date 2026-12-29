@@ -208,12 +208,17 @@ export const runFileBookDownload = async (
   onProgress?: ProgressHandler,
   parentTransferId?: string,
 ): Promise<boolean> => {
-  const backends = getActiveFileSyncBackends(useSettingsStore.getState().settings);
+  const settings = useSettingsStore.getState().settings;
+  const backends = getActiveFileSyncBackends(settings);
   for (const kind of backends) {
     try {
       const engine = await buildEngine(envConfig, kind, parentTransferId);
       if (!engine) continue;
-      if (!(await engine.downloadBookFile(book, onProgress))) continue;
+      const downloaded = await engine.downloadBookFile(book, onProgress, {
+        syncProgress: settings.webdav?.syncProgress ?? true,
+        syncNotes: settings.webdav?.syncNotes ?? true,
+      });
+      if (!downloaded) continue;
       recordFlow({ ...bookFile(kind, 'pull'), bookTitle: book.title });
       book.downloadedAt = Date.now();
       if (!book.coverDownloadedAt) book.coverDownloadedAt = Date.now();

@@ -1,5 +1,24 @@
 # Readest Lite 当前进度 Handoff
 
+## 2026-12-29 复查补充
+
+以下记录优先于后面的首次交接快照。
+
+- Android 自用版的显示名称为 `Readest Lite`，应用 ID 为 `com.bilingify.readest.lite`。Kotlin 包名保持不变，两个启动器别名跟随应用 ID。原版可同时安装，两者的数据目录独立。已移除 Android 清单中的支付权限和已删除网盘的 OAuth 回调。
+- WebDAV 的手动同步和单本下载现在都传递进度、笔记开关。关闭进度同步时，书库索引也会分别保留本机和服务端进度。未开启 WebDAV 的配置迁移后保持书籍上传关闭。
+- 新连接可选坚果云、Koofr、pCloud 美国区和欧洲区，也可以填写自定义 URL。同步目录默认显示 `readest`，支持修改。父目录 `rootPath` 必须已存在，最后一级 `syncFolder` 由首次写入创建。旧配置没有 `syncFolder`，仍指向原来的 `<rootPath>/Readest/`，不会重命名远端文件。
+- 暂时移除 iOS 专项 Vitest 和 Linux 桌面配置测试，保留平台实现。Windows 跑全量测试建议与 CI 一样使用 Node 24，Node 22 下文档导入与 Web Locks 相关用例会失败。
+- Android APK 使用本机 keystore 签名。`src-tauri/gen/android/keystore.properties` 由 Git 忽略，重新生成 Android 工程前应先保留该文件。使用 JDK 17、NDK 28.2.13676358 和 MSVC Rust 工具链构建 ARM64。
+- Tauri 更新签名使用独立密钥。公钥已同步到 `tauri.conf.json` 和 `constants.ts`。稳定版 Android 下载完成后会验签，再交给系统安装。fork 的 GitHub Actions 已配置 `TAURI_SIGNING_PRIVATE_KEY`、`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`、`ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`、`ANDROID_KEY_BASE64`。macOS 的 Apple 签名与公证凭据仍待配置。请勿将私钥或密码提交到 Git。
+
+### 复查验证
+
+- 已生成并安装 Android ARM64 release 0.12.26（12026），验证了 APK 证书、独立更新签名、系统冷启动及书库显示。内置浏览器验证了坚果云地址填充、默认目录和中文目录编辑。未连接真实网盘。
+- Node 24.22.3 全量 Vitest 使用 9 个 worker、单测超时 60 秒和 Windows 长路径临时目录，19,057 通过、10 跳过。lint、Next 静态构建、Rust fmt 和 Clippy 通过。
+- Windows GNU Rust 测试程序缺少 Common Controls 6 清单，给测试副本嵌入清单后 239 通过，2 个路径断言失败（`dir_scanner` 与 `range_file`）。未改动 Windows 路径校验。
+
+## 首次交接快照
+
 - **日期**：2026-12-29
 - **仓库与分支**：`D:\ProjectSpace\github\readest-lite`，`main` 分支（个人自用 fork，禁止向上游提 PR/rebase）
 - **基线 / 本轮改造提交**：基线 `5ce04073a`；本轮 15 个改造提交为 `5ce04073a..4bab53144`

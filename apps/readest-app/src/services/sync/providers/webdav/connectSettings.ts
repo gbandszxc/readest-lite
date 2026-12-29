@@ -6,6 +6,7 @@ export interface WebDAVConnectFormValues {
   password: string;
   /** Already passed through `normalizeRootPath` by the caller. */
   rootPath: string;
+  syncFolder?: string;
 }
 
 /**
@@ -41,5 +42,6 @@ export const buildWebDAVConnectSettings = (
     username: form.username,
     password: form.password,
     rootPath: form.rootPath,
+    syncFolder: form.syncFolder,
   } as WebDAVSettings;
 };

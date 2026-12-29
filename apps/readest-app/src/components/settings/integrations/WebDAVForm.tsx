@@ -11,10 +11,26 @@ import {
   WebDAVConnectResult,
 } from '@/services/sync/providers/webdav/client';
 import { buildWebDAVConnectSettings } from '@/services/sync/providers/webdav/connectSettings';
-import { BoxedList, SettingsInput, SettingsRow } from '../primitives';
+import { SYNC_BASE_DIR } from '@/services/sync/file/layout';
+import { BoxedList, SettingsInput, SettingsRow, SettingsSelect } from '../primitives';
 import FileSyncForm from './FileSyncForm';
 import WebDAVBrowsePane from './WebDAVBrowsePane';
 import { forgetCloudProviderConnection, persistCloudProviderEnabled } from './cloudSync';
+
+const DEFAULT_FOLDER = 'readest';
+const NUTSTORE_URL = 'https://dav.jianguoyun.com/dav/';
+
+// Probe the parent. The engine creates the leaf with MKCOL on the first write.
+const splitDirectory = (value: string) => {
+  const parts = value.trim().split('/').filter(Boolean);
+  if (
+    !parts.length ||
+    parts.some((part) => /^(?:\.|%2e){1,2}$/i.test(part) || /\\|%2f|%5c/i.test(part))
+  )
+    return null;
+  const syncFolder = parts.pop()!;
+  return { rootPath: normalizeRootPath(parts.join('/')), syncFolder };
+};
 
 /**
  * Translate a connection-probe failure into a user-facing string. Each branch is
@@ -53,7 +69,26 @@ const WebDAVForm: React.FC = () => {
   const [url, setUrl] = useState(stored?.serverUrl || '');
   const [username, setUsername] = useState(stored?.username || '');
   const [password, setPassword] = useState(stored?.password || '');
-  const [rootPath, setRootPath] = useState(stored?.rootPath || '/');
+  const [directory, setDirectory] = useState(() =>
+    hasSavedConnection
+      ? [stored?.rootPath, stored?.syncFolder || SYNC_BASE_DIR]
+          .join('/')
+          .split('/')
+          .filter(Boolean)
+          .join('/')
+      : DEFAULT_FOLDER,
+  );
+  const folder = splitDirectory(directory);
+  const presets = [
+    { value: '', label: _('Custom') },
+    { value: NUTSTORE_URL, label: _('Nutstore') },
+    { value: 'https://app.koofr.net/dav/Koofr', label: 'Koofr' },
+    { value: 'https://webdav.pcloud.com', label: 'pCloud (US)' },
+    { value: 'https://ewebdav.pcloud.com', label: 'pCloud (EU)' },
+  ];
+  const preset = presets.find(
+    (item) => item.value.replace(/\/+$/, '') === url.trim().replace(/\/+$/, ''),
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
   const [isForgetting, setIsForgetting] = useState(false);
@@ -68,17 +103,17 @@ const WebDAVForm: React.FC = () => {
     setUrl('');
     setUsername('');
     setPassword('');
-    setRootPath('/');
+    setDirectory(DEFAULT_FOLDER);
     setShowPassword(false);
     setShowBrowse(false);
   }, [hasSavedConnection]);
 
   const handleTest = async () => {
-    if (!url || !username) return;
+    if (!url.trim() || !username || !folder || busy) return;
     setIsTesting(true);
     const result = await checkConnection(
-      { serverUrl: url, username, password },
-      normalizeRootPath(rootPath),
+      { serverUrl: url.trim(), username, password },
+      folder.rootPath,
     );
     setIsTesting(false);
     if (result.success) {
@@ -92,10 +127,12 @@ const WebDAVForm: React.FC = () => {
   };
 
   const handleSave = async () => {
-    if (!url || !username) return;
+    if (!url.trim() || !username || !folder || busy) return;
     setIsSaving(true);
-    const normalizedRoot = normalizeRootPath(rootPath);
-    const result = await checkConnection({ serverUrl: url, username, password }, normalizedRoot);
+    const result = await checkConnection(
+      { serverUrl: url.trim(), username, password },
+      folder.rootPath,
+    );
     if (!result.success) {
       eventDispatcher.dispatch('toast', {
         type: 'error',
@@ -110,7 +147,7 @@ const WebDAVForm: React.FC = () => {
         serverUrl: url,
         username,
         password,
-        rootPath: normalizedRoot,
+        ...folder,
       }),
     }));
     setIsSaving(false);
@@ -146,7 +183,7 @@ const WebDAVForm: React.FC = () => {
   };
 
   const busy = isSaving || isTesting || isForgetting;
-  const canSubmit = !!url && !!username && !busy;
+  const canSubmit = !!url.trim() && !!username && !!folder && !busy;
 
   return (
     <div className='space-y-5'>
@@ -160,6 +197,19 @@ const WebDAVForm: React.FC = () => {
           title={_('Connection')}
           data-setting-id='settings.integrations.webdav.connection'
         >
+          <SettingsRow label={_('Provider')}>
+            <SettingsSelect
+              ariaLabel={_('Provider')}
+              options={presets}
+              value={preset?.value ?? ''}
+              disabled={busy}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                setPassword('');
+                setShowPassword(false);
+              }}
+            />
+          </SettingsRow>
           <SettingsRow label={_('Server URL')}>
             <SettingsInput
               id='webdav-server-url'
@@ -170,7 +220,10 @@ const WebDAVForm: React.FC = () => {
               className='rtl:text-right'
               spellCheck='false'
               value={url}
-              onChange={(e) => setUrl(e.target.value)}
+              onChange={(e) => {
+                if (password && e.target.value.trim() !== url.trim()) setPassword('');
+                setUrl(e.target.value);
+              }}
             />
           </SettingsRow>
           <SettingsRow label={_('Username')}>
@@ -190,7 +243,7 @@ const WebDAVForm: React.FC = () => {
               id='webdav-password'
               aria-label={_('Password')}
               type={showPassword ? 'text' : 'password'}
-              placeholder={_('Your Password')}
+              placeholder={preset?.value === NUTSTORE_URL ? _('App password') : _('Your Password')}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete='current-password'
@@ -214,17 +267,18 @@ const WebDAVForm: React.FC = () => {
               )}
             </button>
           </SettingsRow>
-          <SettingsRow label={_('Root Path')}>
+          <SettingsRow label={_('Sync folder')}>
             <SettingsInput
               id='webdav-root'
-              aria-label={_('Root Path')}
+              aria-label={_('Sync folder')}
               type='text'
-              placeholder='/'
+              placeholder={DEFAULT_FOLDER}
               dir='ltr'
               className='rtl:text-right'
               spellCheck='false'
-              value={rootPath}
-              onChange={(e) => setRootPath(e.target.value)}
+              value={directory}
+              aria-invalid={!folder}
+              onChange={(e) => setDirectory(e.target.value)}
             />
           </SettingsRow>
           <div className='flex flex-wrap items-center justify-end gap-2 pe-4 py-3'>
@@ -245,7 +299,7 @@ const WebDAVForm: React.FC = () => {
             <button
               type='button'
               onClick={() => void handleTest()}
-              disabled={!url || !username || busy}
+              disabled={!canSubmit}
               className={clsx(
                 'btn btn-ghost eink-bordered h-10 min-h-10 rounded-lg px-4 text-sm font-medium',
                 busy && 'opacity-60',
@@ -303,7 +357,13 @@ const WebDAVForm: React.FC = () => {
               </>
             }
           />
-          {showBrowse && <WebDAVBrowsePane settings={stored} onUpdateSettings={persistWebdav} />}
+          {showBrowse && (
+            <WebDAVBrowsePane
+              key={JSON.stringify([stored.serverUrl, stored.rootPath, stored.syncFolder])}
+              settings={stored}
+              onUpdateSettings={persistWebdav}
+            />
+          )}
         </>
       )}
     </div>

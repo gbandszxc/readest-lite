@@ -194,6 +194,8 @@ export interface WebDAVSettings {
   username: string;
   password: string;
   rootPath: string;
+  /** Directory under rootPath. Older connections always used "Readest". */
+  syncFolder?: string;
   // Browser sort preference, persisted so a chosen "recent first" order
   // survives across sessions. Both optional: absent => name/ascending,
   // matching the pre-feature default (no migration needed).

@@ -47,13 +47,19 @@ describe('Android e-ink monochrome launcher icon', () => {
     expect(mainCategories).not.toContain('android.intent.category.LAUNCHER');
     expect(mainCategories).not.toContain('android.intent.category.LEANBACK_LAUNCHER');
 
-    const defaultAlias = findComponent(manifest, 'activity-alias', '.LauncherDefault');
+    // MainActivity constructs both component names from the installed package
+    // name, which differs from the Kotlin namespace in the Lite build.
+    const defaultAlias = findComponent(
+      manifest,
+      'activity-alias',
+      `\${applicationId}.LauncherDefault`,
+    );
     expect(defaultAlias, 'LauncherDefault alias').toBeDefined();
     expect(defaultAlias!.getAttribute('android:enabled')).toBe('true');
     expect(defaultAlias!.getAttribute('android:targetActivity')).toBe('.MainActivity');
     expect(hasLauncherFilter(defaultAlias!)).toBe(true);
 
-    const einkAlias = findComponent(manifest, 'activity-alias', '.LauncherEink');
+    const einkAlias = findComponent(manifest, 'activity-alias', `\${applicationId}.LauncherEink`);
     expect(einkAlias, 'LauncherEink alias').toBeDefined();
     expect(einkAlias!.getAttribute('android:enabled')).toBe('false');
     expect(einkAlias!.getAttribute('android:icon')).toBe('@drawable/splash_icon_eink');

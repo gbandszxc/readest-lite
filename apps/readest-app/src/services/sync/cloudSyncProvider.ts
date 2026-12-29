@@ -22,7 +22,14 @@ export const withConnectionForgotten = (
   _kind: ForgettableConnection,
 ): SystemSettings => ({
   ...settings,
-  webdav: { ...settings.webdav, serverUrl: '', username: '', password: '', rootPath: '/' },
+  webdav: {
+    ...settings.webdav,
+    serverUrl: '',
+    username: '',
+    password: '',
+    rootPath: '/',
+    syncFolder: undefined,
+  },
 });
 
 /** Human-readable provider name (product name — deliberately untranslated). */
@@ -48,7 +55,7 @@ export const getActiveFileSyncBackends = (
  * in place and returns whether anything changed.
  */
 export const applySyncBooksAutoEnable = (settings: SystemSettings): boolean => {
-  if (settings.webdav && !settings.webdav.syncBooks) {
+  if (settings.webdav?.enabled && !settings.webdav.syncBooks) {
     settings.webdav = { ...settings.webdav, syncBooks: true };
     return true;
   }

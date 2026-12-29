@@ -9,7 +9,6 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
-    <uses-permission android:name="com.android.vending.BILLING" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
@@ -22,7 +21,7 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:largeHeap="true"
         android:enableOnBackInvokedCallback="false"
-        android:label="@string/app_name"
+        android:label="@string/readest_lite_name"
         android:theme="@style/Theme.readest"
         android:hardwareAccelerated="true"
         android:requestLegacyExternalStorage="true"
@@ -49,7 +48,7 @@
         <activity
             android:configChanges="orientation|keyboardHidden|keyboard|navigation|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
             android:launchMode="singleTask"
-            android:label="@string/main_activity_title"
+            android:label="@string/readest_lite_name"
             android:hardwareAccelerated="true"
             android:name=".MainActivity"
             android:exported="true">
@@ -133,34 +132,6 @@
                 <data android:scheme="readest" android:host="auth-callback" />
             </intent-filter>
 
-            <!-- Google Drive OAuth reverse-DNS redirect (iOS-type client). Mirrors
-                 the deep-link.mobile scheme in tauri.conf.json so the redirect
-                 routes back even if the auto-generated section is regenerated. -->
-            <intent-filter android:label="gdrive-oauth">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="com.googleusercontent.apps.209390247301-ctpmep68ppfa56r1b8tr35e4qi4p60kq" />
-            </intent-filter>
-
-            <!-- OneDrive OAuth redirect. Mirrors the deep-link.mobile scheme in
-                 tauri.conf.json so the redirect routes back even if the
-                 auto-generated section is regenerated. -->
-            <intent-filter android:label="onedrive-oauth">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="readest-onedrive" android:host="auth" />
-            </intent-filter>
-
-            <!-- Dropbox OAuth redirect, as for OneDrive above. -->
-            <intent-filter android:label="dropbox-oauth">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="readest-dropbox" android:host="auth" />
-            </intent-filter>
-
             <!-- OPDS catalog sign-in callback (#8711): the shared callback the
                  Authentication for OPDS spec gives every client. Host-scoped so
                  other opds:// links don't open Readest. -->
@@ -172,19 +143,6 @@
             </intent-filter>
 
             <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->
-            <intent-filter android:autoVerify="true" >
-                <action android:name="android.intent.action.VIEW" />
-                <!-- ChromeOS ARC++ uses a different action for deep links -->
-                <action android:name="org.chromium.arc.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" />
-                <data android:host="web.readest.com" />
-                
-                
-                
-                
-            </intent-filter>
             <intent-filter >
                 <action android:name="android.intent.action.VIEW" />
                 <!-- ChromeOS ARC++ uses a different action for deep links -->
@@ -204,33 +162,7 @@
                 <action android:name="org.chromium.arc.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="readest-onedrive" />
-                
-                
-                
-                
-                
-            </intent-filter>
-            <intent-filter >
-                <action android:name="android.intent.action.VIEW" />
-                <!-- ChromeOS ARC++ uses a different action for deep links -->
-                <action android:name="org.chromium.arc.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="readest-dropbox" />
-                
-                
-                
-                
-                
-            </intent-filter>
-            <intent-filter >
-                <action android:name="android.intent.action.VIEW" />
-                <!-- ChromeOS ARC++ uses a different action for deep links -->
-                <action android:name="org.chromium.arc.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="com.googleusercontent.apps.209390247301-ctpmep68ppfa56r1b8tr35e4qi4p60kq" />
+                <data android:scheme="opds" />
                 
                 
                 
@@ -338,7 +270,7 @@
              color icon for other devices. File associations and deep links stay
              on MainActivity. -->
         <activity-alias
-            android:name=".LauncherDefault"
+            android:name="${applicationId}.LauncherDefault"
             android:enabled="true"
             android:exported="true"
             android:targetActivity=".MainActivity">
@@ -351,7 +283,7 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherEink"
+            android:name="${applicationId}.LauncherEink"
             android:enabled="false"
             android:exported="true"
             android:icon="@drawable/splash_icon_eink"

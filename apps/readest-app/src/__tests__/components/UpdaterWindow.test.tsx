@@ -103,7 +103,7 @@ vi.mock('@/components/Link', () => ({ default: () => null }));
 
 import { setUpdaterWindowVisible, UpdaterContent, UpdaterWindow } from '@/components/UpdaterWindow';
 import { tauriDownload } from '@/utils/transfer';
-import { installPackage } from '@/utils/bridge';
+import { installPackage, verifyUpdateSignature } from '@/utils/bridge';
 import { invoke } from '@tauri-apps/api/core';
 import { Command } from '@tauri-apps/plugin-shell';
 
@@ -119,6 +119,7 @@ beforeEach(() => {
   mockArch = 'aarch64';
   vi.mocked(tauriDownload).mockReset();
   vi.mocked(installPackage).mockReset();
+  vi.mocked(verifyUpdateSignature).mockReset();
   mockTranslate.mockClear();
   mockInstallNightlyUpdate.mockReset();
   window.fetch = vi.fn(async () => ({
@@ -132,6 +133,33 @@ afterEach(() => {
 });
 
 describe('UpdaterContent — auto-translated changelog', () => {
+  it.each([
+    true,
+    false,
+  ])('verifies a stable APK without a content length (valid: %s)', async (valid) => {
+    mockOS = 'android';
+    vi.mocked(tauriDownload).mockResolvedValueOnce({});
+    vi.mocked(verifyUpdateSignature).mockResolvedValueOnce(valid);
+    vi.mocked(installPackage).mockResolvedValueOnce({ success: true });
+    vi.mocked(window.fetch).mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({
+        version: '0.11.20',
+        platforms: { 'android-arm64': { url: 'https://example.com/update.apk', signature: 'sig' } },
+      }),
+    } as Response);
+    render(<UpdaterContent latestVersion='0.11.20' />);
+    fireEvent.click(await screen.findByRole('button', { name: 'DOWNLOAD & INSTALL' }));
+    const path = '/cache/Readest_0.11.20_arm64.apk';
+    await waitFor(() => expect(verifyUpdateSignature).toHaveBeenCalledWith(path, 'sig', 'pk'));
+    if (valid) {
+      expect(installPackage).toHaveBeenCalledWith({ path });
+    } else {
+      expect(await screen.findByText('Failed to download and install update')).toBeTruthy();
+      expect(installPackage).not.toHaveBeenCalled();
+    }
+  });
+
   it('contains a stable Android download failure and does not install a partial APK', async () => {
     mockOS = 'android';
     const failure = new Error('Response stream interrupted');
@@ -141,7 +169,7 @@ describe('UpdaterContent — auto-translated changelog', () => {
       ok: true,
       json: async () => ({
         version: '0.11.20',
-        platforms: { 'android-arm64': { url: 'https://example.com/update.apk' } },
+        platforms: { 'android-arm64': { url: 'https://example.com/update.apk', signature: 'sig' } },
       }),
     } as Response);
 
@@ -158,10 +186,13 @@ describe('UpdaterContent — auto-translated changelog', () => {
   const SPLIT_MANIFEST = {
     version: '0.11.20',
     platforms: {
-      'android-arm64': { url: 'https://example.com/Readest_0.11.20_arm64.apk' },
-      'android-armv7': { url: 'https://example.com/Readest_0.11.20_armv7.apk' },
-      'android-legacy': { url: 'https://example.com/Readest_0.11.20_legacy.apk' },
-      'android-universal': { url: 'https://example.com/Readest_0.11.20_armv7.apk' },
+      'android-arm64': { url: 'https://example.com/Readest_0.11.20_arm64.apk', signature: 'sig' },
+      'android-armv7': { url: 'https://example.com/Readest_0.11.20_armv7.apk', signature: 'sig' },
+      'android-legacy': { url: 'https://example.com/Readest_0.11.20_legacy.apk', signature: 'sig' },
+      'android-universal': {
+        url: 'https://example.com/Readest_0.11.20_armv7.apk',
+        signature: 'sig',
+      },
     },
   };
 

@@ -112,7 +112,7 @@ const BACKUP_SETTINGS_SERVER_CREDENTIALS = [
   // Switched on without its sign-in, WebDAV would sync nothing, so `enabled`
   // goes with the credentials.
   {
-    connection: ['webdav.enabled', 'webdav.serverUrl', 'webdav.rootPath'],
+    connection: ['webdav.enabled', 'webdav.serverUrl', 'webdav.rootPath', 'webdav.syncFolder'],
     credentials: ['webdav.username', 'webdav.password'],
   },
   {

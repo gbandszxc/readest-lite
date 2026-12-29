@@ -144,13 +144,21 @@ export const useFileSync = (bookKey: string) => {
   // settings so `lastSyncedAt` writes don't rebuild it.
   const engineKey = useMemo(() => {
     const w = settings.webdav;
-    return [!!w?.enabled, w?.serverUrl, w?.username, w?.password, w?.rootPath].join('|');
+    return JSON.stringify([
+      !!w?.enabled,
+      w?.serverUrl,
+      w?.username,
+      w?.password,
+      w?.rootPath,
+      w?.syncFolder,
+    ]);
   }, [
     settings.webdav?.enabled,
     settings.webdav?.serverUrl,
     settings.webdav?.username,
     settings.webdav?.password,
     settings.webdav?.rootPath,
+    settings.webdav?.syncFolder,
   ]);
 
   const [engine, setEngine] = useState<FileSyncEngine | null>(null);

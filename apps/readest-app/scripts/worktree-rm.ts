@@ -1,4 +1,4 @@
-import { execSync, type StdioOptions } from 'node:child_process';
+import { execFileSync, execSync, type StdioOptions } from 'node:child_process';
 import path from 'node:path';
 
 const arg = process.argv[2];
@@ -17,11 +17,12 @@ if (/^\d+$/.test(arg)) {
 } else {
   dirName = `readest-${arg.replace(/\//g, '-')}`;
 }
-const worktreePath = path.join(path.dirname(repoRoot), dirName);
+// Git's porcelain output uses forward slashes even on Windows.
+const worktreePath = path.posix.join(path.posix.dirname(repoRoot), dirName);
 
 // Check the worktree exists
 const worktrees = execSync('git worktree list --porcelain', { encoding: 'utf8', cwd: repoRoot });
-const found = worktrees.split('\n').some((line) => line === `worktree ${worktreePath}`);
+const found = worktrees.split(/\r?\n/).includes(`worktree ${worktreePath}`);
 if (!found) {
   console.error(`error: no worktree found at ${worktreePath}`);
   process.exit(1);
@@ -31,6 +32,9 @@ console.error(`Removing worktree: ${worktreePath}`);
 
 // --force also removes a worktree with submodules. Never `git submodule deinit`
 // first: it unregisters them in the config that all worktrees share.
-execSync(`git worktree remove --force "${worktreePath}"`, { stdio: gitStdio, cwd: repoRoot });
+execFileSync('git', ['worktree', 'remove', '--force', worktreePath], {
+  stdio: gitStdio,
+  cwd: repoRoot,
+});
 
 console.error('Done.');

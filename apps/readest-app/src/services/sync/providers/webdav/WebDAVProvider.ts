@@ -85,7 +85,9 @@ export const createWebDAVProvider = (settings: WebDAVSettings): FileSyncProvider
   };
 
   const provider: FileSyncProvider = {
-    rootPath: normalizeRootPath(settings.rootPath),
+    rootPath: settings.syncFolder
+      ? { parent: normalizeRootPath(settings.rootPath), folder: settings.syncFolder }
+      : normalizeRootPath(settings.rootPath),
     readText: (path) => wrap(() => getFile(config, path)),
     readBinary: (path) => wrap(() => getFileBinary(config, path)),
     head: (path): Promise<FileHead | null> => wrap(() => headFile(config, path)),

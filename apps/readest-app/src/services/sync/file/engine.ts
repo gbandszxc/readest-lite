@@ -829,6 +829,7 @@ export class FileSyncEngine {
         async (rb) => {
           const local = allBooksMap.get(rb.hash)!;
           const merged = mergeBookMetadata(local, rb);
+          if (!syncProgress) merged.progress = local.progress;
           // A book can also reach this pass with no clock newer at all, when
           // the index simply holds a group or a description this device is
           // missing (#5911 / #5912). That is an index-field repair: nothing
@@ -1052,7 +1053,9 @@ export class FileSyncEngine {
             // device's local fields: an index written by an older client still
             // carries its `filePath`, and adopting it would make this device
             // read the book as a purely-local record (#5084).
-            allBooksMap.set(rb.hash, stripDeviceLocalFields(rb));
+            const incoming = stripDeviceLocalFields(rb);
+            if (!syncProgress) incoming.progress = local?.progress;
+            allBooksMap.set(rb.hash, incoming);
           }
         }
       }
@@ -1485,7 +1488,9 @@ export class FileSyncEngine {
           // per backend. Follow-up.
           if (fullSync) {
             const fresh = await this.pullLibraryIndex();
+            if (!syncProgress && fresh) remoteAllByHash.clear();
             for (const rb of fresh?.books ?? []) {
+              if (!syncProgress) remoteAllByHash.set(rb.hash, rb);
               if (!indexByHash.has(rb.hash)) indexByHash.set(rb.hash, rb);
             }
             for (const hash of fresh?.uploadedHashes ?? []) uploadedHashes.add(hash);
@@ -1500,7 +1505,12 @@ export class FileSyncEngine {
 
           const newIndex: RemoteLibraryIndex = {
             schemaVersion: 1,
-            books: Array.from(indexByHash.values()).map(stripDeviceLocalFields),
+            books: Array.from(indexByHash.values(), (book) => {
+              const row = stripDeviceLocalFields(book);
+              // The shelf carries a second copy of progress outside config.json.
+              if (!syncProgress) row.progress = remoteAllByHash.get(book.hash)?.progress;
+              return row;
+            }),
             updatedAt: Date.now(),
             uploadedHashes: merged.uploadedHashes,
             emptyDirs: merged.emptyDirs,

@@ -50,8 +50,7 @@ export interface FileHead {
 }
 
 export interface FileSyncProvider {
-  /** Normalised root path: leading '/', no trailing slash (root === '/'). */
-  readonly rootPath: string;
+  readonly rootPath: import('./layout').SyncRoot;
 
   /** GET text. Resolves `null` when the path doesn't exist (404). */
   readText(path: string): Promise<string | null>;

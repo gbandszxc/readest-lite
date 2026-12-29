@@ -143,11 +143,11 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
       const store = createAppLocalStore({ appService, settings, envConfig });
       const engine = new FileSyncEngine(provider, store);
       const strategy = stored.strategy === 'prompt' ? 'silent' : (stored.strategy ?? 'silent');
-      // syncProgress / syncNotes are persisted here; the file engine does not
-      // accept them yet, so U5 enforces them when it removes account sync.
       const result = await engine.syncLibrary(currentLibrary, {
         strategy,
         syncBooks: stored.syncBooks ?? false,
+        syncProgress: stored.syncProgress ?? true,
+        syncNotes: stored.syncNotes ?? true,
         fullSync: stored.fullSync ?? false,
         deviceId: deviceId as string,
         onProgress: ({ book, index, total, action }) => {

@@ -32,7 +32,14 @@ const providerCache = new Map<
 
 const providerCacheKey = (settings: FileSyncBackendsSettings): string => {
   const w = settings.webdav;
-  return `webdav:${w?.enabled}:${w?.serverUrl}:${w?.username}:${w?.password}:${w?.rootPath}`;
+  return JSON.stringify([
+    w?.enabled,
+    w?.serverUrl,
+    w?.username,
+    w?.password,
+    w?.rootPath,
+    w?.syncFolder,
+  ]);
 };
 
 export const resetFileSyncProviderCache = (): void => {

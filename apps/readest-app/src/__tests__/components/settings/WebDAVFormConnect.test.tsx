@@ -37,6 +37,13 @@ vi.mock('@/components/settings/integrations/cloudSync', () => ({
 }));
 
 import WebDAVForm from '@/components/settings/integrations/WebDAVForm';
+import { createWebDAVProvider } from '@/services/sync/providers/webdav/WebDAVProvider';
+import {
+  buildLibraryPath,
+  buildFontsIndexPath,
+  buildBookConfigPath,
+} from '@/services/sync/file/layout';
+import type { WebDAVSettings } from '@/types/settings';
 
 const saved = {
   serverUrl: 'https://dav.example.com',
@@ -61,6 +68,58 @@ afterEach(() => {
 });
 
 describe('WebDAVForm connection actions', () => {
+  test('offers editable presets without sending the previous password to another server', () => {
+    render(<WebDAVForm />);
+    const provider = screen.getByRole('combobox', { name: 'Provider' });
+    const server = screen.getByLabelText('Server URL') as HTMLInputElement;
+    for (const url of [
+      'https://dav.jianguoyun.com/dav/',
+      'https://app.koofr.net/dav/Koofr',
+      'https://webdav.pcloud.com',
+      'https://ewebdav.pcloud.com',
+    ]) {
+      fireEvent.change(provider, { target: { value: url } });
+      expect(server.value).toBe(url);
+    }
+    expect((document.getElementById('webdav-password') as HTMLInputElement).value).toBe('');
+    fireEvent.change(server, { target: { value: 'https://my.dav/' } });
+    expect(server.value).toBe('https://my.dav/');
+    expect(checkConnection).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    'readest',
+    'my books',
+    'Books/小说',
+  ])('uses %s as the actual folder on a new connection', async (folder) => {
+    useSettingsStore.setState({ settings: { webdav: { rootPath: '/' } } } as never);
+    render(<WebDAVForm />);
+    const input = document.getElementById('webdav-root') as HTMLInputElement;
+    expect(input.value).toBe('readest');
+    fireEvent.change(screen.getByLabelText('Server URL'), { target: { value: saved.serverUrl } });
+    fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'reader' } });
+    fireEvent.change(input, { target: { value: folder } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(persistEnabled).toHaveBeenCalledOnce());
+    const mutate = persistEnabled.mock.calls[0]![3] as (s: object) => { webdav: WebDAVSettings };
+    const { webdav } = mutate({});
+    const { rootPath } = createWebDAVProvider(webdav);
+    expect(buildLibraryPath(rootPath)).toBe(`/${folder}/library.json`);
+    expect(buildFontsIndexPath(rootPath)).toBe(`/${folder}/fonts.json`);
+    expect(buildBookConfigPath(rootPath, 'h')).toBe(`/${folder}/books/h/config.json`);
+    expect(checkConnection).toHaveBeenCalledWith(
+      expect.anything(),
+      folder.includes('/') ? '/Books' : '/',
+    );
+  });
+
+  test('preserves the existing capitalized Readest subtree on reconnect', () => {
+    render(<WebDAVForm />);
+    expect((document.getElementById('webdav-root') as HTMLInputElement).value).toBe(
+      'Books/Readest',
+    );
+  });
+
   test('Test Connection probes the entered server and reports success', async () => {
     const dispatch = vi.spyOn(eventDispatcher, 'dispatch');
     render(<WebDAVForm />);

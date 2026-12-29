@@ -35,30 +35,47 @@ const SCRIPT = path.resolve(
   '../../../.claude/skills/triage-github/clean-merged-worktrees.py',
 );
 
-// A temp repo with one worktree. The stand-in `gh` reports its PR as merged.
+// Intercept only gh. A shell-script stub on PATH is ignored on Windows,
+// where Python could otherwise invoke the user's real GitHub CLI.
+const runWithMergedPr = `
+import os, runpy, subprocess, sys
+run = subprocess.run
+def with_merged_pr(args, **kwargs):
+    if args[0] == "gh":
+        return subprocess.CompletedProcess(args, 0, stdout=os.environ["TEST_MERGED_PR"])
+    return run(args, **kwargs)
+subprocess.run = with_merged_pr
+sys.argv.pop(0)
+runpy.run_path(sys.argv[0], run_name="__main__")
+`;
+
+// A temp repo with one worktree.
 const sweep = (args: string[] = [], prepare?: (main: string) => void) => {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'clean-merged-')));
   dirs.push(root);
   const main = path.join(root, 'readest');
-  const bin = path.join(root, 'bin');
   const worktree = path.join(root, 'readest-fix-x');
   fs.mkdirSync(main);
-  fs.mkdirSync(bin);
   git(main, 'init -q -b main');
   fs.writeFileSync(path.join(main, 'file.txt'), 'committed');
   git(main, 'add file.txt');
   git(main, 'commit -q -m first');
   git(main, 'worktree add -q -b fix/x ../readest-fix-x');
   const pr = JSON.stringify([{ merged_at: '2026-01-01', sha: git(main, 'rev-parse HEAD') }]);
-  fs.writeFileSync(path.join(bin, 'gh'), `#!/bin/sh\necho '${pr}'\n`, { mode: 0o755 });
   prepare?.(main);
 
-  const { status, stdout, stderr } = spawnSync('python3', ['-I', SCRIPT, ...args], {
-    cwd: main,
-    encoding: 'utf8',
-    env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env['PATH']}` },
-  });
-  return { status, stdout, stderr, kept: fs.existsSync(worktree) };
+  const python = process.platform === 'win32' ? 'python' : 'python3';
+  const { status, stdout, stderr, error } = spawnSync(
+    python,
+    ['-I', '-X', 'utf8', '-c', runWithMergedPr, SCRIPT, ...args],
+    {
+      cwd: main,
+      encoding: 'utf8',
+      env: { ...process.env, TEST_MERGED_PR: pr },
+    },
+  );
+  if (error) throw error;
+  return { status, stdout: stdout.replaceAll('\r\n', '\n'), stderr, kept: fs.existsSync(worktree) };
 };
 
 describe('clean-merged-worktrees', () => {

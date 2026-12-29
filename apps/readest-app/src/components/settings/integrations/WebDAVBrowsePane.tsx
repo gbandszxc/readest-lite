@@ -69,7 +69,13 @@ const WebDAVBrowsePane: React.FC<WebDAVBrowsePaneProps> = ({ settings, onUpdateS
 
   // The saved root is the authoritative "you can't navigate above me"
   // limit. Memoise so we don't recompute on every keystroke.
-  const savedRoot = useMemo(() => normalizeRootPath(settings.rootPath || '/'), [settings.rootPath]);
+  const savedRoot = useMemo(
+    () =>
+      settings.syncFolder
+        ? buildBasePath({ parent: settings.rootPath, folder: settings.syncFolder })
+        : normalizeRootPath(settings.rootPath || '/'),
+    [settings.rootPath, settings.syncFolder],
+  );
 
   // Provider for the engine-level cleanup helper (orphan GC). The browse
   // pane is WebDAV-specific UI, so it builds the WebDAV provider directly.
@@ -83,8 +89,8 @@ const WebDAVBrowsePane: React.FC<WebDAVBrowsePaneProps> = ({ settings, onUpdateS
   // can be string-compared against `currentPath` without further
   // normalisation.
   const booksDirPath = useMemo(
-    () => `${buildBasePath(settings.rootPath || '/')}/${SYNC_BOOKS_DIR}`,
-    [settings.rootPath],
+    () => `${settings.syncFolder ? savedRoot : buildBasePath(savedRoot)}/${SYNC_BOOKS_DIR}`,
+    [savedRoot, settings.syncFolder],
   );
 
   // `currentPath` may differ from `savedRoot` once the user drills

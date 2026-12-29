@@ -47,7 +47,7 @@ const inputs = {
   'webdav-server-url': '',
   'webdav-username': '',
   'webdav-password': '',
-  'webdav-root': '/',
+  'webdav-root': 'readest',
 };
 
 const setConnection = (values: object = saved, enabled = false) =>

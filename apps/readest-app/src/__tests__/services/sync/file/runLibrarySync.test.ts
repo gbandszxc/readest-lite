@@ -200,9 +200,11 @@ describe('explicit book transfer', () => {
   });
 
   test('downloads and stamps the book row', async () => {
+    const switches = { syncProgress: false, syncNotes: true };
+    useSettingsStore.setState({ settings: settings(switches) });
     const book = makeBook('h1');
     await expect(runFileBookDownload(envConfig, book)).resolves.toBe(true);
-    expect(engineMethods.downloadBookFile).toHaveBeenCalledWith(book, undefined);
+    expect(engineMethods.downloadBookFile).toHaveBeenCalledWith(book, undefined, switches);
     expect(book.downloadedAt).toEqual(expect.any(Number));
     expect(book.coverDownloadedAt).toEqual(expect.any(Number));
   });
