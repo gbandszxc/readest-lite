@@ -27,7 +27,8 @@ import type { TranslationFunc } from '@/hooks/useTranslation';
 import { getUserLang, stubTranslation as _ } from '@/utils/misc';
 import { SHOW_UNREAD_STATUS_BADGE, SIZE_PER_LOC, SIZE_PER_TIME_UNIT } from '@/services/constants';
 import { isFeedBook } from '@/services/rss/feedBookUrl';
-import { isAudiobook } from '@/utils/audiobook';
+import type { ResumeHint } from '@/services/sync/file/resume';
+import { isLegacyStream, isAudiobook } from '@/utils/audiobook';
 import { releaseOf } from '@/utils/series';
 import type { CalibreCustomColumn } from '@/libs/document';
 
@@ -752,20 +753,44 @@ export const createBookSorter =
     );
   };
 
+/** One pass over the home shelf. A hint may name only a known, readable
+ * book. Its contents never replace local file paths or library metadata. */
+export const selectResumeBook = (books: Book[], hint: ResumeHint | null): Book | undefined => {
+  let latest: Book | undefined;
+  for (const book of books) {
+    if (isLegacyStream(book) || isAudiobook(book)) continue;
+    const candidate =
+      hint && hint.hash === book.hash && hint.lastReadAt > (book.lastReadAt ?? 0)
+        ? {
+            ...book,
+            progress: hint.progress,
+            lastReadAt: hint.lastReadAt,
+            lastChapter: hint.lastChapter,
+          }
+        : book;
+    if (!isCurrentlyReadingBook(candidate)) continue;
+    if (
+      !latest ||
+      (candidate.lastReadAt ?? 0) > (latest.lastReadAt ?? 0) ||
+      (!candidate.lastReadAt && !latest.lastReadAt && candidate.updatedAt > latest.updatedAt)
+    )
+      latest = candidate;
+  }
+  return latest;
+};
+
 /**
  * Pick the books for the recently-read shelf: most-recently-read first, capped
  * at `count`. Only currently-reading books qualify (see `isCurrentlyReadingBook`):
- * finished, abandoned and freshly-imported books are left off. Recency uses
- * `updatedAt` (the library's "Updated" sort key) so the row matches the app's
- * existing sort convention. NB: `updatedAt` is last-modified (also bumped by
- * status/metadata edits and sync), not strictly last-read. Independent of the
+ * finished, abandoned and freshly-imported books are left off. Prefer actual
+ * page turns. Legacy rows use the old order until read again. Independent of the
  * main shelf's sort/grouping — always a flat, recency slice.
  */
 export const selectRecentShelfBooks = (books: Book[], count: number): Book[] => {
   const byRecency = createBookSorter(LibrarySortByType.Updated, '');
   return books
     .filter(isCurrentlyReadingBook)
-    .sort((a, b) => -byRecency(a, b))
+    .sort((a, b) => (b.lastReadAt ?? 0) - (a.lastReadAt ?? 0) || -byRecency(a, b))
     .slice(0, count);
 };
 

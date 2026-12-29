@@ -7,6 +7,7 @@ import { AppService } from '@/types/system';
 import { Book, BookConfig, BookFormat, BookNote } from '@/types/book';
 import { EnvConfigType, isTauriAppPlatform } from '@/services/environment';
 import { BookDoc } from '@/libs/document';
+import { getPositionTime } from '@/utils/positionTime';
 import { recordPurge } from '@/services/deletedDownload';
 import { useLibraryStore } from './libraryStore';
 
@@ -192,8 +193,10 @@ export const useBookDataStore = create<BookDataState>((set, get) => ({
     // the existing library array — Zustand subscribers see fresh references
     // and the visibleLibrary cache stays in sync via setLibrary's full update.
     const original = library[idx]!;
+    const lastReadAt = !config.positionTime?.isFirst && getPositionTime(config);
     const updatedBook: Book = {
       ...original,
+      ...(lastReadAt && { lastReadAt, lastChapter: config.positionTime?.chapter }),
       progress: config.progress,
       updatedAt: now,
       downloadedAt: original.downloadedAt || now,

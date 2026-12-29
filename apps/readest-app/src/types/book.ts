@@ -164,6 +164,9 @@ export interface Book {
   syncedAt?: number | null;
 
   lastUpdated?: number; // deprecated in favor of updatedAt
+  /** Last real page turn, independent of metadata and notes. */
+  lastReadAt?: number;
+  lastChapter?: string;
   progress?: [number, number] | null; // Add progress field: [current, total], 1-based page number
   readingStatus?: ReadingStatus;
   readingStatusUpdatedAt?: number; // ms; bumped only when readingStatus changes
@@ -743,6 +746,14 @@ export interface BookSearchResult {
 
 export const BOOK_CONFIG_SCHEMA_VERSION = 3;
 
+export interface ReadingPosition {
+  location: string;
+  at: number;
+  isFirst?: true;
+  chapter?: string;
+  progress?: [number, number];
+}
+
 export interface BookConfig {
   schemaVersion?: number;
   bookHash?: string;
@@ -791,11 +802,13 @@ export interface BookConfig {
   /**
    * When the reader turned to the page at `location`, for telling which device
    * read last; see getPositionTime. Tied to its page, so a position that comes
-   * from elsewhere without it can't take over an old time. Device-local.
+   * from elsewhere without it can't take over an old time. Shared with WebDAV.
    * `isFirst`: nobody turned to it, the book only opened there the first time.
    * `at` is 0 until that page is saved.
    */
-  positionTime?: { location: string; at: number; isFirst?: true };
+  positionTime?: ReadingPosition;
+  /** Recovery points stay on the device. */
+  positionHistory?: ReadingPosition[];
 
   lastSyncedAtConfig?: number;
   lastSyncedAtNotes?: number;

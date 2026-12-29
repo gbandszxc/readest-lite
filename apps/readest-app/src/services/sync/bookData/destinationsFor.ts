@@ -7,8 +7,7 @@ import type { BookDataDestination } from './types';
 
 /**
  * Where a book's data (downloaded read-aloud packs, etc.) syncs right now:
- * every enabled WebDAV destination. Book Data is always on with WebDAV — the
- * old sync-category / Readest Cloud switches were removed.
+ * every enabled WebDAV destination. Extra book data belongs to custom sync.
  */
 export const getBookDataDestinations = async (
   _appService: AppService,
@@ -17,6 +16,7 @@ export const getBookDataDestinations = async (
 ): Promise<BookDataDestination[]> => {
   const settings = useSettingsStore.getState().settings;
   const destinations: BookDataDestination[] = [];
+  if (settings.webdav?.syncPreset && settings.webdav.syncPreset !== 'custom') return destinations;
   for (const backend of getActiveFileSyncBackends(settings)) {
     const provider = await createFileSyncProvider(backend, settings).catch(() => null);
     if (provider) destinations.push(createFileSyncDestination(backend, provider));
@@ -25,5 +25,8 @@ export const getBookDataDestinations = async (
 };
 
 /** Whether a book's data has anywhere to sync right now. */
-export const hasBookDataDestination = (_bookHash: string): boolean =>
-  getActiveFileSyncBackends(useSettingsStore.getState().settings).length > 0;
+export const hasBookDataDestination = (_bookHash: string): boolean => {
+  const { settings } = useSettingsStore.getState();
+  const preset = settings.webdav?.syncPreset;
+  return (!preset || preset === 'custom') && getActiveFileSyncBackends(settings).length > 0;
+};

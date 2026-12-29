@@ -91,8 +91,13 @@ const syncWebDAV = async (
   }
 
   const strategy = ps?.strategy === 'prompt' ? 'silent' : (ps?.strategy ?? 'silent');
+  const startedAt = Date.now();
   const result = await engine.syncLibrary(useLibraryStore.getState().library, {
     strategy,
+    ...(ps?.syncPreset === 'progress' && {
+      progressOnly: true,
+      lastProgressSync: ps.lastProgressSync,
+    }),
     syncBooks: ps?.syncBooks ?? false,
     syncProgress: ps?.syncProgress ?? true,
     syncNotes: ps?.syncNotes ?? true,
@@ -122,7 +127,14 @@ const syncWebDAV = async (
   }
   if (!result.failures && !result.indexPushFailed) {
     const latest = useSettingsStore.getState().settings;
-    const next = { ...latest, webdav: { ...latest.webdav, lastSyncedAt: Date.now() } };
+    const next = {
+      ...latest,
+      webdav: {
+        ...latest.webdav,
+        lastSyncedAt: Date.now(),
+        ...(ps?.syncPreset === 'progress' && { lastProgressSync: startedAt }),
+      },
+    };
     useSettingsStore.getState().setSettings(next);
     await appService.saveSettings(next);
   }

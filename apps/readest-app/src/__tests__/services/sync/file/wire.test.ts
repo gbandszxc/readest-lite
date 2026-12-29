@@ -166,3 +166,11 @@ describe('wire envelope (frozen)', () => {
 
   // An offline Audiobookshelf download lives on this device only (#6256).
 });
+
+test('carries the actual turn time without exposing local recovery history', () => {
+  const positionTime = { location: 'loc', at: 12 };
+  const local = { ...config, positionTime, positionHistory: [{ location: 'before', at: 4 }] };
+  const sent = buildRemotePayload(book, local, 'd');
+  expect(sent.config.positionTime).toEqual(positionTime);
+  expect(sent.config).not.toHaveProperty('positionHistory');
+});

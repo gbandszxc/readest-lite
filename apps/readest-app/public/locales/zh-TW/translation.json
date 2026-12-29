@@ -1,4 +1,13 @@
 {
+  "Reading progress only": "僅閱讀進度",
+  "Sync content": "同步內容",
+  "Books and reading progress": "書籍與閱讀進度",
+  "Use the same book file on each device.": "請在各裝置匯入同一份書籍檔案。",
+  "Recent reading positions": "最近閱讀位置",
+  "Restore position": "恢復位置",
+  "Could not restore reading position": "無法恢復閱讀位置",
+  "Continue reading": "繼續閱讀",
+  "Collapse": "收合",
   "The sync path is not a folder": "同步路徑指向的不是資料夾",
   "Nutstore": "堅果雲",
   "App password": "應用程式密碼",

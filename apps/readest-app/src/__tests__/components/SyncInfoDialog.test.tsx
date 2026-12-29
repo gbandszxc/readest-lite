@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import type { SystemSettings } from '@/types/settings';
@@ -13,6 +13,8 @@ vi.mock('@/components/Dialog', () => ({
     isOpen ? <div role='dialog'>{children}</div> : null,
 }));
 
+import { useBookDataStore } from '@/store/bookDataStore';
+import { useReaderStore } from '@/store/readerStore';
 import SyncInfoDialog from '@/app/reader/components/SyncInfoDialog';
 
 const metadata = { title: 'My Book', author: 'Jane Doe', language: 'en' };
@@ -101,4 +103,24 @@ describe('SyncInfoDialog WebDAV status', () => {
     renderDialog();
     expect(screen.getByText('Sync failed')).toBeTruthy();
   });
+});
+
+test('restores a specific prior page in the current book', async () => {
+  const goTo = vi.fn().mockResolvedValue(undefined);
+  const location = 'epubcfi(/6/8!/4,/2,/4)';
+  const saved = vi.spyOn(useBookDataStore.getState(), 'getConfig').mockReturnValue({
+    updatedAt: 2,
+    positionHistory: [{ location, chapter: 'Chapter 3', at: 1 }],
+  });
+  const views = vi
+    .spyOn(useReaderStore.getState(), 'getView')
+    .mockImplementation((key) => (key === 'h1-view1' ? ({ goTo } as never) : null));
+  try {
+    renderDialog();
+    fireEvent.click(screen.getByText('Chapter 3'));
+    await waitFor(() => expect(goTo).toHaveBeenCalledWith(location));
+  } finally {
+    saved.mockRestore();
+    views.mockRestore();
+  }
 });

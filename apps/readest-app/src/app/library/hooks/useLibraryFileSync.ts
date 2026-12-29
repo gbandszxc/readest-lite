@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { useWindowActiveChanged } from '@/app/reader/hooks/useWindowActiveChanged';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -45,6 +46,13 @@ export const useLibraryFileSync = () => {
   // import) runs the waiting pass now. Cancelling it kept a new book out of
   // library.json until the user next sat on this screen for 5 s (#7464).
   useEffect(() => () => debouncedSync.flush(), [debouncedSync]);
+
+  useWindowActiveChanged((active) => {
+    if (active && hasWebDAV && libraryLoaded) {
+      debouncedSync.cancel();
+      passRef.current();
+    }
+  });
 
   // Library changes — import (adds a row), delete (sets deletedAt), book close
   // (bumps updatedAt) — all mutate `library`, so this single effect covers them

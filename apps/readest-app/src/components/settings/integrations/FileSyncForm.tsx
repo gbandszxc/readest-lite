@@ -18,7 +18,7 @@ import {
   createFileSyncProvider,
   type FileSyncBackendKind,
 } from '@/services/sync/file/providerRegistry';
-import type { SyncStrategy } from '@/types/settings';
+import type { SyncStrategy, WebDAVSettings } from '@/types/settings';
 import { BoxedList, SettingsRow, SettingsSelect, SettingsSwitchRow } from '../primitives';
 import { recordLibraryPass, recordLibraryPassFailure } from '@/services/sync/file/runLibrarySync';
 
@@ -29,6 +29,9 @@ export interface FileSyncFormSettings {
   syncNotes?: boolean;
   syncBooks?: boolean;
   syncFonts?: boolean;
+  lastProgressSync?: number;
+  syncPreset?: WebDAVSettings['syncPreset'];
+  customSyncCategories?: WebDAVSettings['customSyncCategories'];
   fullSync?: boolean;
   strategy?: SyncStrategy;
   deviceId?: string;
@@ -92,7 +95,34 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
   const endSync = useFileSyncStore((s) => s.endSync);
   const setLastError = useFileSyncStore((s) => s.setLastError);
 
-  const uploadBooks = stored.syncBooks ?? !stored.enabled;
+  const uploadBooks = stored.syncBooks ?? false;
+  // Old connections remain custom, including users with one-way sync.
+  const preset = stored.syncPreset ?? 'custom';
+  const [advanced, setAdvanced] = React.useState(false);
+  const changePreset = (event: React.ChangeEvent<HTMLSelectElement>) => {
+    const next = event.target.value;
+    if (next === 'custom') {
+      return persist({ syncPreset: next, ...stored.customSyncCategories });
+    }
+    if (next !== 'progress' && next !== 'books') return;
+    const customSyncCategories =
+      preset === 'custom'
+        ? {
+            syncProgress: stored.syncProgress ?? true,
+            syncBooks: uploadBooks,
+            syncNotes: stored.syncNotes ?? true,
+            syncFonts: stored.syncFonts ?? true,
+          }
+        : stored.customSyncCategories;
+    return persist({
+      syncPreset: next,
+      customSyncCategories,
+      syncBooks: next === 'books',
+      syncProgress: true,
+      syncNotes: false,
+      syncFonts: false,
+    });
+  };
   const handleToggleSyncBooks = () => persist({ syncBooks: !uploadBooks });
   const handleToggleSyncProgress = () => persist({ syncProgress: !(stored.syncProgress ?? true) });
   const handleToggleSyncNotes = () => persist({ syncNotes: !(stored.syncNotes ?? true) });
@@ -141,8 +171,13 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
       const store = createAppLocalStore({ appService, settings, envConfig });
       const engine = new FileSyncEngine(provider, store);
       const strategy = stored.strategy === 'prompt' ? 'silent' : (stored.strategy ?? 'silent');
+      const startedAt = Date.now();
       const result = await engine.syncLibrary(currentLibrary, {
         strategy,
+        ...(preset === 'progress' && {
+          progressOnly: true,
+          lastProgressSync: stored.lastProgressSync,
+        }),
         syncBooks: stored.syncBooks ?? false,
         syncProgress: stored.syncProgress ?? true,
         syncNotes: stored.syncNotes ?? true,
@@ -167,7 +202,10 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
       const failure = formatSyncFailure(result, _);
       setLastError(kind, failure);
       if (!failure) {
-        await persist({ lastSyncedAt: Date.now() });
+        await persist({
+          lastSyncedAt: Date.now(),
+          ...(preset === 'progress' && { lastProgressSync: startedAt }),
+        });
         eventDispatcher.dispatch('toast', {
           type: 'info',
           message: _('{{count}} book(s) synced', { count: result.booksSynced }),
@@ -193,48 +231,90 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
 
   return (
     <BoxedList title={_('Sync')}>
-      <SettingsSwitchRow
-        label={_('Upload Book Files')}
-        description={_('Uploads book files to your WebDAV server')}
-        checked={uploadBooks}
-        onChange={handleToggleSyncBooks}
-      />
-      <SettingsSwitchRow
-        label={_('Sync Reading Progress')}
-        description={_('Sync reading position across your devices')}
-        checked={stored.syncProgress ?? true}
-        onChange={handleToggleSyncProgress}
-      />
-      <SettingsSwitchRow
-        label={_('Sync Annotations & Bookmarks')}
-        description={_('Sync highlights, notes and bookmarks')}
-        checked={stored.syncNotes ?? true}
-        onChange={handleToggleSyncNotes}
-      />
-      <SettingsSwitchRow
-        label={_('Sync Custom Fonts')}
-        description={_('Sync custom font files with this server')}
-        checked={stored.syncFonts ?? true}
-        onChange={handleToggleSyncFonts}
-      />
-      <SettingsSwitchRow
-        label={_('Full Sync')}
-        description={_('Re-check every book instead of only changed ones')}
-        checked={stored.fullSync ?? false}
-        onChange={handleToggleFullSync}
-      />
-      <SettingsRow label={_('Sync Strategy')}>
+      <SettingsRow
+        label={_('Sync content')}
+        description={
+          preset === 'progress' ? _('Use the same book file on each device.') : undefined
+        }
+      >
         <SettingsSelect
-          value={stored.strategy ?? 'silent'}
-          onChange={handleStrategyChange}
-          ariaLabel={_('Sync Strategy')}
+          ariaLabel={_('Sync content')}
+          value={preset}
+          onChange={changePreset}
           options={[
-            { value: 'silent', label: _('Send and receive') },
-            { value: 'send', label: _('Send only') },
-            { value: 'receive', label: _('Receive only') },
+            { value: 'progress', label: _('Reading progress only') },
+            { value: 'books', label: _('Books and reading progress') },
+            { value: 'custom', label: _('Custom') },
           ]}
         />
       </SettingsRow>
+      {preset === 'custom' && (
+        <>
+          <SettingsSwitchRow
+            label={_('Upload Book Files')}
+            description={_('Uploads book files to your WebDAV server')}
+            checked={uploadBooks}
+            onChange={handleToggleSyncBooks}
+          />
+          <SettingsSwitchRow
+            label={_('Sync Reading Progress')}
+            description={_('Sync reading position across your devices')}
+            checked={stored.syncProgress ?? true}
+            onChange={handleToggleSyncProgress}
+          />
+          <SettingsSwitchRow
+            label={_('Sync Annotations & Bookmarks')}
+            description={_('Sync highlights, notes and bookmarks')}
+            checked={stored.syncNotes ?? true}
+            onChange={handleToggleSyncNotes}
+          />
+          <SettingsSwitchRow
+            label={_('Sync Custom Fonts')}
+            description={_('Sync custom font files with this server')}
+            checked={stored.syncFonts ?? true}
+            onChange={handleToggleSyncFonts}
+          />
+        </>
+      )}
+      <SettingsRow label={_('Advanced Settings')}>
+        <button
+          type='button'
+          className='btn btn-ghost btn-sm'
+          aria-expanded={advanced}
+          onClick={() => setAdvanced(!advanced)}
+        >
+          {advanced
+            ? _('Collapse')
+            : stored.strategy === 'send'
+              ? _('Send only')
+              : stored.strategy === 'receive'
+                ? _('Receive only')
+                : _('Send and receive')}
+          <span aria-hidden='true'>{advanced ? '⌃' : '⌄'}</span>
+        </button>
+      </SettingsRow>
+      {advanced && (
+        <>
+          <SettingsSwitchRow
+            label={_('Full Sync')}
+            description={_('Re-check every book instead of only changed ones')}
+            checked={stored.fullSync ?? false}
+            onChange={handleToggleFullSync}
+          />
+          <SettingsRow label={_('Sync Strategy')}>
+            <SettingsSelect
+              value={stored.strategy ?? 'silent'}
+              onChange={handleStrategyChange}
+              ariaLabel={_('Sync Strategy')}
+              options={[
+                { value: 'silent', label: _('Send and receive') },
+                { value: 'send', label: _('Send only') },
+                { value: 'receive', label: _('Receive only') },
+              ]}
+            />
+          </SettingsRow>
+        </>
+      )}
       {stored.enabled && (
         <SettingsRow
           label={statusLabel}

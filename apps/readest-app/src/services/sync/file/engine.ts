@@ -1,8 +1,9 @@
 import { Book, BookConfig, BookNote } from '@/types/book';
 import type { ProgressHandler } from '@/utils/transfer';
 import { isAudiobook, isLegacyStream } from '@/utils/audiobook';
-import { isFirstOpenPage } from '@/utils/positionTime';
+import { getPositionTime } from '@/utils/positionTime';
 import { FileHead, FileSyncError, FileSyncProvider } from './provider';
+import { parseResumeHint, resumePath, type ResumeHint } from './resume';
 import { LocalStore } from './localStore';
 import {
   ancestorsOf,
@@ -22,6 +23,7 @@ import {
   parseRemoteLibraryIndex,
   stripDeviceLocalFields,
   RemoteLibraryIndex,
+  type RemoteBookConfig,
 } from './wire';
 import {
   isRemoteBookClockNewer,
@@ -108,6 +110,8 @@ export interface SyncLibraryResult {
 
 export interface SyncLibraryOptions {
   syncBooks: boolean;
+  progressOnly?: boolean;
+  lastProgressSync?: number;
   /** Sync reading position fields in config.json (default true). */
   syncProgress?: boolean;
   /** Sync annotations / bookmarks in config.json (default true). */
@@ -327,14 +331,25 @@ export class FileSyncEngine {
   /** Read the remote config without taking a snapshot of the local one. */
   async readBookConfig(book: Book) {
     const path = buildBookConfigPath(this.provider.rootPath, book.hash);
-    return parseRemotePayload(await this.provider.readText(path));
+    const raw = await this.provider.readText(path);
+    const remote = parseRemotePayload(raw);
+    if (
+      raw != null &&
+      (!remote?.config ||
+        typeof remote.config !== 'object' ||
+        remote.bookHash !== book.hash ||
+        (remote.config.location != null && typeof remote.config.location !== 'string'))
+    ) {
+      throw new FileSyncError('Invalid remote book configuration', 'UNKNOWN');
+    }
+    return remote;
   }
 
   /**
    * Pull `<rootPath>/Readest/books/<hash>/config.json`, merge into the
    * provided local config, and return the merged result. The caller writes
    * the merged config back (so the engine stays free of store-write side
-   * effects here). `applied: false` when the remote file is absent/malformed.
+   * effects here). `applied: false` when absent. Malformed files fail closed.
    */
   async pullBookConfig(
     book: Book,
@@ -371,17 +386,21 @@ export class FileSyncEngine {
     config: BookConfig,
     deviceId: string,
     options: ConfigSyncOptions = {},
+    snapshot?: RemoteBookConfig | null,
   ): Promise<void> {
     const syncProgress = options.syncProgress ?? true;
     const syncNotes = options.syncNotes ?? true;
     if (!syncProgress && !syncNotes) return;
     let payloadConfig = config;
+    let existing: RemoteBookConfig | null = null;
     if (!syncProgress || !syncNotes) {
-      const remote = await this.readBookConfig(book);
+      const remote = snapshot === undefined ? await this.readBookConfig(book) : snapshot;
+      existing = remote;
       const next: BookConfig = { ...config };
       if (!syncProgress) {
         next.progress = remote?.config.progress;
         next.location = remote?.config.location;
+        next.positionTime = remote?.config.positionTime;
         next.xpointer = remote?.config.xpointer;
         next.updatedAt = remote?.config.updatedAt ?? remote?.updatedAt ?? config.updatedAt;
       }
@@ -391,7 +410,23 @@ export class FileSyncEngine {
       payloadConfig = next;
     }
     const path = buildBookConfigPath(this.provider.rootPath, book.hash);
-    const body = JSON.stringify(buildRemotePayload(book, payloadConfig, deviceId));
+    const payload = buildRemotePayload(book, payloadConfig, deviceId);
+    // Preserve a peer's notes, styles and other attachments in place. Do not
+    // import them or add this device's attachments in progress-only mode.
+    const body = JSON.stringify(
+      options.progressOnly
+        ? {
+            ...existing,
+            schemaVersion: 1,
+            bookHash: book.hash,
+            config: payload.config,
+            booknotes: existing?.booknotes ?? [],
+            writerDeviceId: deviceId,
+            writerVersion: payload.writerVersion,
+            updatedAt: payload.updatedAt,
+          }
+        : payload,
+    );
     await this.writeWithParents(path, () => this.provider.writeText(path, body));
   }
 
@@ -542,6 +577,99 @@ export class FileSyncEngine {
     return true;
   }
 
+  /** After a successful config PUT the parent directory already exists. */
+  async publishResume(book: Book, config: BookConfig) {
+    const at = getPositionTime(config);
+    if (!at || config.positionTime?.isFirst || !config.progress) return;
+    const hint: ResumeHint = {
+      hash: book.hash,
+      lastReadAt: at,
+      lastChapter: config.positionTime?.chapter,
+      progress: config.progress,
+    };
+    await this.provider.writeText(resumePath(this.provider.rootPath), JSON.stringify(hint));
+  }
+
+  // No shared shelf, covers, tombstones or discovery in this preset. Check
+  // changed local books plus the last book read elsewhere. Opening a book
+  // always checks its own config; Full Sync checks every known book.
+  private async syncPositions(
+    books: Book[],
+    options: SyncLibraryOptions,
+    result: SyncLibraryResult,
+  ) {
+    const hint = parseResumeHint(await this.provider.readText(resumePath(this.provider.rootPath)));
+    const since = options.lastProgressSync ?? 0;
+    const changed = books.filter(
+      (b) =>
+        !b.deletedAt &&
+        !isLegacyStream(b) &&
+        !isAudiobook(b) &&
+        (options.fullSync ||
+          b.hash === hint?.hash ||
+          (b.lastReadAt ?? (b.progress ? b.updatedAt : 0)) > since),
+    );
+    result.totalBooks = changed.length;
+    const switches = { syncProgress: true, syncNotes: false, progressOnly: true };
+    let latest: { book: Book; config: BookConfig; at: number } | undefined;
+    await runPool(changed, options.concurrency ?? 4, async (book, index) => {
+      options.onProgress?.({ book, index: index + 1, total: changed.length });
+      try {
+        const local = (await this.store.loadConfig(book)) ?? { updatedAt: 0 };
+        const remote = await this.readBookConfig(book);
+        const merged =
+          remote && options.strategy !== 'send'
+            ? mergeBookConfig(local, remote, switches).config
+            : local;
+        const at = getPositionTime(merged) ?? merged.updatedAt;
+        if (!merged.location || merged.positionTime?.isFirst) return;
+        if (
+          options.strategy !== 'send' &&
+          (configChanged(local, merged) || at > (book.lastReadAt ?? 0))
+        ) {
+          await this.store.saveBookConfig(book, merged);
+          await this.store.updateBookMetadata({
+            ...book,
+            progress: merged.progress,
+            lastReadAt: at,
+            lastChapter: merged.positionTime?.chapter,
+          });
+          result.configsDownloaded++;
+        }
+        if (
+          options.strategy !== 'receive' &&
+          (!remote ||
+            remote.config.location !== merged.location ||
+            getPositionTime(remote.config) !== getPositionTime(merged))
+        ) {
+          await this.pushBookConfig(book, merged, options.deviceId, switches, remote);
+          result.configsUploaded++;
+        }
+        if (at > (latest?.at ?? hint?.lastReadAt ?? 0)) {
+          latest = {
+            book,
+            config: merged.positionTime
+              ? merged
+              : { ...merged, positionTime: { at, location: merged.location } },
+            at,
+          };
+        }
+        result.booksSynced++;
+      } catch (error) {
+        result.failures++;
+        result.failedBooks.push({
+          hash: book.hash,
+          title: book.title,
+          phase: options.strategy === 'receive' ? 'download' : 'upload-config',
+          reason: formatFailureReason(error),
+        });
+      }
+    });
+    if (latest && options.strategy !== 'receive')
+      await this.publishResume(latest.book, latest.config);
+    return result;
+  }
+
   /** GET + parse the shared library.json index, or null when absent/malformed. */
   async pullLibraryIndex(): Promise<RemoteLibraryIndex | null> {
     const path = buildLibraryPath(this.provider.rootPath);
@@ -589,6 +717,7 @@ export class FileSyncEngine {
       indexPushFailed: false,
     };
 
+    if (options.progressOnly) return this.syncPositions(books, options, result);
     // Distinct books touched in any direction — the single "N book(s) synced"
     // number the UI surfaces. Tracked as a set because the per-action counters
     // overlap (a Full-Sync re-check both reconciles and re-pushes the same
@@ -702,6 +831,13 @@ export class FileSyncEngine {
     // Sync's job (see class doc), reached deliberately rather than paid for on
     // every background run. A failed pull aborts before this point.
     const remoteByHash = new Map<string, Book>();
+    // Ignore the shelf's independent progress clock in both directions
+    // when that category is disabled. Keep the original rows for publishing.
+    const preserveProgress = (target: Book, source?: Book) => {
+      target.progress = source?.progress;
+      target.lastReadAt = source?.lastReadAt;
+      target.lastChapter = source?.lastChapter;
+    };
     if (remoteIndex?.books) {
       for (const rb of remoteIndex.books) {
         if (!rb.deletedAt) remoteByHash.set(rb.hash, rb);
@@ -712,7 +848,7 @@ export class FileSyncEngine {
       if (!remote) return true;
       // Arguments swapped on purpose: "local newer on any clock". A metadata /
       // cover edit leaves updatedAt alone (#6414), and its cover still has to go.
-      return isRemoteBookClockNewer(remote, book);
+      return isRemoteBookClockNewer(remote, book, syncProgress);
     };
 
     // File-upload cursor (#4856): the index records which book FILES already
@@ -806,7 +942,7 @@ export class FileSyncEngine {
         // once and costs a library write each, so it must never run on the
         // incremental path — see isRemoteBookMissingLocally.
         return (
-          shouldApplyRemoteBookMetadata(local, rb) ||
+          shouldApplyRemoteBookMetadata(local, rb, syncProgress) ||
           (fullSync && isRemoteBookMissingLocally(local, rb))
         );
       });
@@ -816,14 +952,14 @@ export class FileSyncEngine {
         async (rb) => {
           const local = allBooksMap.get(rb.hash)!;
           const merged = mergeBookMetadata(local, rb);
-          if (!syncProgress) merged.progress = local.progress;
+          if (!syncProgress) preserveProgress(merged, local);
           // A book can also reach this pass with no clock newer at all, when
           // the index simply holds a group or a description this device is
           // missing (#5911 / #5912). That is an index-field repair: nothing
           // says the remote BYTES moved, so it must not cost a cover GET and a
           // config GET per book — which on a first run after the fix would be
           // one of each for the whole library.
-          const bytesMayHaveMoved = isRemoteBookClockNewer(local, rb);
+          const bytesMayHaveMoved = isRemoteBookClockNewer(local, rb, syncProgress);
           // Re-pull the cover so a changed cover travels with the metadata. The
           // subsequent push-side pushBookCover HEAD/size short-circuit then
           // matches (local now equals remote), so we never bounce it back up.
@@ -1041,7 +1177,7 @@ export class FileSyncEngine {
             // carries its `filePath`, and adopting it would make this device
             // read the book as a purely-local record (#5084).
             const incoming = stripDeviceLocalFields(rb);
-            if (!syncProgress) incoming.progress = local?.progress;
+            if (!syncProgress) preserveProgress(incoming, local);
             allBooksMap.set(rb.hash, incoming);
           }
         }
@@ -1252,24 +1388,38 @@ export class FileSyncEngine {
                 // Mirror the reader hook's pull-merge-push discipline so a manual
                 // "Sync now" can't blind-overwrite state this device hasn't pulled
                 // yet. Only in two-way ('silent') mode — 'send' keeps the blind
-                // push. A failed pull-merge falls back to the local config.
+                // push. A failed read must leave the remote copy intact.
                 let configToPush = config;
                 if (canPull) {
-                  try {
-                    const pull = await this.pullBookConfig(book, config, configOptions);
-                    if (pull.applied && pull.mergedConfig) {
-                      configToPush = pull.mergedConfig;
-                      // Persist the merged superset locally so this device
-                      // converges too, not just the remote.
-                      await this.store.saveBookConfig(book, pull.mergedConfig);
-                    }
-                  } catch (e) {
-                    // It would go over a place there that couldn't be read.
-                    if (!config.location || isFirstOpenPage(config)) throw e;
-                    console.warn('file sync: config pull-merge failed', book.hash, e);
+                  const pull = await this.pullBookConfig(book, config, configOptions);
+                  if (pull.applied && pull.mergedConfig) {
+                    configToPush = pull.mergedConfig;
+                    // Persist the merged superset locally so this device
+                    // converges too, not just the remote.
+                    await this.store.saveBookConfig(book, pull.mergedConfig);
                   }
                 }
                 await this.pushBookConfig(book, configToPush, options.deviceId, configOptions);
+                // The open reader can advance config.json before its library
+                // window gets a chance to publish library.json.
+                const at = getPositionTime(configToPush);
+                const row = allBooksMap.get(book.hash);
+                if (
+                  syncProgress &&
+                  row &&
+                  at &&
+                  !configToPush.positionTime?.isFirst &&
+                  at > (row.lastReadAt ?? 0)
+                ) {
+                  const updated = {
+                    ...row,
+                    lastReadAt: at,
+                    lastChapter: configToPush.positionTime?.chapter,
+                    progress: configToPush.progress,
+                  };
+                  allBooksMap.set(book.hash, updated);
+                  if (canPull) await this.store.updateBookMetadata(updated);
+                }
                 result.configsUploaded += 1;
                 syncedHashes.add(book.hash);
               }
@@ -1446,7 +1596,7 @@ export class FileSyncEngine {
             return true;
           // Local row newer on any clock — a group-only edit leaves updatedAt
           // alone (#6414) but still has to reach library.json.
-          return isRemoteBookRowNewer(r, b);
+          return isRemoteBookRowNewer(r, b, syncProgress);
         });
 
       if (indexDirty) {
@@ -1497,7 +1647,7 @@ export class FileSyncEngine {
             books: Array.from(indexByHash.values(), (book) => {
               const row = stripDeviceLocalFields(book);
               // The shelf carries a second copy of progress outside config.json.
-              if (!syncProgress) row.progress = remoteAllByHash.get(book.hash)?.progress;
+              if (!syncProgress) preserveProgress(row, remoteAllByHash.get(book.hash));
               return row;
             }),
             updatedAt: Date.now(),

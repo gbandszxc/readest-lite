@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest';
-import { getPositionTime, isStillOnPage } from '@/utils/positionTime';
+import { getPositionTime, isStillOnPage, rememberPosition } from '@/utils/positionTime';
 
 const page = 'epubcfi(/6/8!/4,/20/1:247,/30/1:323)';
 
@@ -29,4 +29,23 @@ test('getPositionTime only answers for the page that was stamped', () => {
   expect(getPositionTime({ location: 'epubcfi(/6/10!/4/2)', positionTime })).toBeUndefined();
   expect(getPositionTime({ location: page })).toBeUndefined();
   expect(getPositionTime(null)).toBeUndefined();
+});
+
+test('recovery keeps five distinct prior pages and skips first opens and the restored page', () => {
+  const positions = Array.from({ length: 7 }, (_, i) => ({ location: 'chapter-' + i, at: 10 - i }));
+  const config = { updatedAt: 20, positionTime: positions[0], positionHistory: positions.slice(1) };
+  const history = rememberPosition(config, 'chapter-2');
+  expect(history?.map((p) => p.location)).toEqual([
+    'chapter-0',
+    'chapter-1',
+    'chapter-3',
+    'chapter-4',
+    'chapter-5',
+  ]);
+  expect(
+    rememberPosition(
+      { updatedAt: 1, positionTime: { ...positions[0]!, isFirst: true } },
+      'chapter-1',
+    ),
+  ).toBeUndefined();
 });

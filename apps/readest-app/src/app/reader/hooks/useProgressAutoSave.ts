@@ -6,7 +6,12 @@ import { useBookProgress } from '@/store/readerProgressStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { debounce } from '@/utils/debounce';
 import { eventDispatcher } from '@/utils/event';
-import { getPositionTime, isFirstOpenPage, isStillOnPage } from '@/utils/positionTime';
+import {
+  getPositionTime,
+  isFirstOpenPage,
+  isStillOnPage,
+  rememberPosition,
+} from '@/utils/positionTime';
 import { isFeedBook } from '@/services/rss/feedBookUrl';
 import { lacksArticle } from '@/services/rss/feedReader';
 
@@ -55,20 +60,27 @@ export const useProgressAutoSave = (bookKey: string) => {
     }
     if (currentLocation === lastSavedLocationRef.current) return;
     const settings = useSettingsStore.getState().settings;
-    let { positionTime } = config;
+    let { positionTime, positionHistory } = config;
     if (
       currentLocation &&
       !(positionTime?.at && isStillOnPage(positionTime.location, currentLocation)) &&
       !isAway(currentLocation)
     ) {
       const isFirst = isFirstOpenPage(config);
-      positionTime = { location: currentLocation, at: Date.now(), ...(isFirst && { isFirst }) };
-      setConfig(bookKey, { positionTime });
+      positionHistory = rememberPosition(config, currentLocation);
+      positionTime = {
+        location: currentLocation,
+        at: Date.now(),
+        ...(isFirst && { isFirst }),
+        ...(config.progress && { progress: config.progress }),
+        ...(progress?.sectionLabel && { chapter: progress.sectionLabel }),
+      };
+      setConfig(bookKey, { positionTime, positionHistory });
     }
-    await saveConfig(envConfig, bookKey, { ...config, positionTime }, settings);
+    await saveConfig(envConfig, bookKey, { ...config, positionTime, positionHistory }, settings);
     lastSavedLocationRef.current = currentLocation;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bookKey]);
+  }, [bookKey, progress?.sectionLabel]);
 
   // Stable ref so the debounced closure and the hide listener (both created
   // once) always call the latest persist fn without being recreated.
@@ -114,16 +126,28 @@ export const useProgressAutoSave = (bookKey: string) => {
   useEffect(() => {
     // Mark the first page of a book never read here before a sync compares it,
     // until another one is turned to. Its time is set when it is saved.
-    const { location, positionTime } = getConfig(bookKey) ?? {};
+    const config = getConfig(bookKey);
+    const { location, positionTime } = config ?? {};
     if (location && !positionTime && lastSavedLocationRef.current === null) {
       setConfig(bookKey, { positionTime: { location, at: 0, isFirst: true } });
     } else if (
       location &&
-      positionTime?.isFirst &&
+      config &&
+      positionTime &&
+      !useReaderStore.getState().getViewState(bookKey)?.previewMode &&
       !isStillOnPage(positionTime.location, location) &&
       !isAway(location)
     ) {
-      setConfig(bookKey, { positionTime: { location, at: Date.now() } });
+      // Stamp the turn immediately. A foreground pull or close can beat the disk save.
+      setConfig(bookKey, {
+        positionHistory: rememberPosition(config, location),
+        positionTime: {
+          location,
+          at: Date.now(),
+          ...(config.progress && { progress: config.progress }),
+          ...(progress?.sectionLabel && { chapter: progress.sectionLabel }),
+        },
+      });
       // Saved even when the reader is back on the page that was saved with it.
       lastSavedLocationRef.current = '';
     }

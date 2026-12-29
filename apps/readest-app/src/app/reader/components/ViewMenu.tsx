@@ -196,8 +196,8 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
       setSettingsDialogOpen(true);
       return;
     }
+    // The push handler pulls and merges before it writes in two-way mode.
     eventDispatcher.dispatch('push-file-sync', { bookKey });
-    eventDispatcher.dispatch('pull-file-sync', { bookKey });
   };
 
   const handleStartRSVP = () => {

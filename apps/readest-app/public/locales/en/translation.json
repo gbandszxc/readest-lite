@@ -1,4 +1,13 @@
 {
+  "Reading progress only": "Reading progress only",
+  "Sync content": "Sync content",
+  "Books and reading progress": "Books and reading progress",
+  "Use the same book file on each device.": "Use the same book file on each device.",
+  "Recent reading positions": "Recent reading positions",
+  "Restore position": "Restore position",
+  "Could not restore reading position": "Could not restore reading position",
+  "Continue reading": "Continue reading",
+  "Collapse": "Collapse",
   "The sync path is not a folder": "The sync path is not a folder",
   "Nutstore": "Nutstore",
   "App password": "App password",

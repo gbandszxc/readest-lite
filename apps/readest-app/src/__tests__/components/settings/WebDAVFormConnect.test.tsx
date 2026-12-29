@@ -227,3 +227,34 @@ describe('WebDAVForm connection actions', () => {
     expect(persistEnabled).not.toHaveBeenCalled();
   });
 });
+
+test('presets preserve connection, transfer direction and custom categories', () => {
+  const spy = vi.spyOn(useSettingsStore.getState(), 'saveSettings').mockResolvedValue();
+  const custom = { syncProgress: false, syncNotes: true, syncBooks: false, syncFonts: true };
+  useSettingsStore.setState({
+    settings: { webdav: { ...saved, enabled: true, strategy: 'receive', ...custom } },
+  } as never);
+  render(<WebDAVForm managing />);
+  const choose = (value: string) =>
+    fireEvent.change(screen.getByLabelText('Sync content'), { target: { value } });
+  choose('progress');
+  const current = () => useSettingsStore.getState().settings.webdav;
+  expect(current()).toMatchObject({
+    ...saved,
+    strategy: 'receive',
+    syncBooks: false,
+    syncProgress: true,
+    syncFonts: false,
+    syncNotes: false,
+  });
+  choose('books');
+  expect(current()).toMatchObject({
+    syncBooks: true,
+    syncProgress: true,
+    syncFonts: false,
+    syncNotes: false,
+  });
+  choose('custom');
+  expect(current()).toMatchObject({ ...custom, strategy: 'receive' });
+  spy.mockRestore();
+});

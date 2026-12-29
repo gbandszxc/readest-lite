@@ -272,19 +272,29 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     const config = getConfig(bookKey);
     const { book } = getBookData(bookKey) || {};
     if (isPrimary && book && config) {
-      eventDispatcher.dispatch('sync-book-progress', { bookKey });
       // Persist locally before any remote flush. `beforeunload` and `quit-app`
       // can unload the document while a flush is still in flight, and losing
       // the reading position costs the user more than deferring a remote push
       // (the push is idempotent and resumes on the next sync).
       await saveOrAsk(async () => {
+        await eventDispatcher.dispatch('sync-book-progress', { bookKey });
         // Read at each try: they can change in another window while it asks.
-        await saveConfig(envConfig, bookKey, config, useSettingsStore.getState().settings);
+        await saveConfig(
+          envConfig,
+          bookKey,
+          getConfig(bookKey) ?? config,
+          useSettingsStore.getState().settings,
+        );
         // saveConfig defers the library.json write by up to 30s, and closing the
         // last window quits the app on Windows/Linux before it lands: the shelf
         // then shows the old progress on the next launch (#6623).
         await flushPendingLibrarySave();
       });
+      // Bound the wait so closing offline never depends on a WebDAV timeout.
+      await Promise.race([
+        eventDispatcher.dispatch('flush-file-sync', { bookKey }),
+        new Promise<void>((resolve) => setTimeout(resolve, 1200)),
+      ]);
     }
   };
 

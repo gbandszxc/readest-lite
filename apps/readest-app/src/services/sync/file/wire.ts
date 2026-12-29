@@ -99,6 +99,7 @@ export const buildRemotePayload = (
   const trimmed: Partial<BookConfig> = {
     progress: config.progress,
     location: config.location,
+    positionTime: config.positionTime,
     xpointer: config.xpointer,
     updatedAt: config.updatedAt,
   };

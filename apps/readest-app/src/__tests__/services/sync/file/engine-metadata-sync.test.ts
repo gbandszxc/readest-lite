@@ -411,7 +411,7 @@ describe('FileSyncEngine config merge before push (Sync now must not blind-overw
     expect(capture.config!.config.progress).toEqual([50, 100]);
   });
 
-  test('does not send a book never read here when the remote place cannot be read', async () => {
+  test('never overwrites an unreadable remote position in two-way sync, even after a turn', async () => {
     const location = 'epubcfi(/6/2!/4,/2,/6)';
     const pushed = async (config: BookConfig) => {
       const capture: { config?: RemoteBookConfig | null } = {};
@@ -433,7 +433,7 @@ describe('FileSyncEngine config merge before push (Sync now must not blind-overw
     expect(
       await pushed({ ...opened, positionTime: { location, at: 50, isFirst } }),
     ).toBeUndefined();
-    expect(await pushed({ ...opened, positionTime: { location, at: 50 } })).toMatchObject(opened);
+    expect(await pushed({ ...opened, positionTime: { location, at: 50 } })).toBeUndefined();
   });
 
   test('send strategy keeps the blind push (local authoritative, no pull-merge)', async () => {

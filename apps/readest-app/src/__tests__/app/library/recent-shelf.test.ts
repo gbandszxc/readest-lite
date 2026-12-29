@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, it, expect } from 'vitest';
-import { selectRecentShelfBooks } from '../../../app/library/utils/libraryUtils';
+import { selectRecentShelfBooks, selectResumeBook } from '../../../app/library/utils/libraryUtils';
 import { Book } from '../../../types/book';
 import { BookMetadata } from '@/libs/document';
 
@@ -97,4 +97,27 @@ describe('selectRecentShelfBooks', () => {
   it('returns an empty array when there are no books', () => {
     expect(selectRecentShelfBooks([], 10)).toEqual([]);
   });
+});
+
+it('ranks a synced page turn ahead of metadata edits and unstamped imports', () => {
+  const a = createMockBook({ hash: 'a', updatedAt: 999, lastReadAt: 1 });
+  const b = createMockBook({ hash: 'b', updatedAt: 200, lastReadAt: 200 });
+  const c = createMockBook({ hash: 'c', updatedAt: 1000 });
+  expect(selectRecentShelfBooks([a, b, c], 1)[0]?.hash).toBe('b');
+});
+
+it('shows an early WebDAV hint only for a known, unfinished book and respects newer local turns', () => {
+  const phone = createMockBook({ hash: 'phone', lastReadAt: 10 });
+  const mac = createMockBook({ hash: 'mac', lastReadAt: 20 });
+  const hint = {
+    hash: 'phone',
+    lastReadAt: 30,
+    progress: [628, 900] as [number, number],
+    lastChapter: '628',
+  };
+  expect(selectResumeBook([phone, mac], hint)).toMatchObject(hint);
+  expect(selectResumeBook([mac], hint)).toBe(mac);
+  expect(selectResumeBook([{ ...phone, deletedAt: 40 }, mac], hint)).toBe(mac);
+  expect(selectResumeBook([{ ...phone, readingStatus: 'finished' }, mac], hint)).toBe(mac);
+  expect(selectResumeBook([phone, mac], { ...hint, lastReadAt: 15 })).toBe(mac);
 });

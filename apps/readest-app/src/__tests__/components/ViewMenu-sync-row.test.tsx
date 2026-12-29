@@ -135,7 +135,7 @@ describe('ViewMenu WebDAV sync row', () => {
 
   afterEach(() => cleanup());
 
-  it('shows WebDAV status and dispatches only file-sync actions on tap', () => {
+  it('shows WebDAV status and starts one ordered sync on tap', () => {
     render(<ViewMenu bookKey='book-1' />);
 
     expect(screen.getByText('Connected')).toBeTruthy();
@@ -143,7 +143,7 @@ describe('ViewMenu WebDAV sync row', () => {
     fireEvent.click(screen.getByText('Connected'));
 
     const events = mockDispatch.mock.calls.map((call) => call[0]);
-    expect(events).toEqual(['push-file-sync', 'pull-file-sync']);
+    expect(events).toEqual(['push-file-sync']);
     expect(mockSetRequestedPanel).not.toHaveBeenCalled();
     expect(mockSetRequestedSubPage).not.toHaveBeenCalled();
   });

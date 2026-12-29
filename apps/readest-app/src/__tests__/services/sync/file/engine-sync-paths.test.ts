@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi } from 'vitest';
 
-import type { Book, BookConfig } from '@/types/book';
+import type { Book, BookConfig, BookNote } from '@/types/book';
 import type { WebDAVSettings } from '@/types/settings';
 import { createWebDAVProvider } from '@/services/sync/providers/webdav/WebDAVProvider';
 import { FileSyncEngine } from '@/services/sync/file/engine';
@@ -1346,4 +1346,60 @@ describe('FileSyncEngine config field switches', () => {
     });
     expect(sent.booknotes).toEqual([remoteNote]);
   });
+});
+
+test('progress preset exchanges only reading state for known books, without publishing library or covers', async () => {
+  const files = new Map<string, string>();
+  const provider = fakeProvider({
+    readText: async (path) => files.get(path) ?? null,
+    writeText: async (path, body) => {
+      files.set(path, body);
+    },
+    writeBinary: vi.fn(),
+  });
+  const book = makeBook('novel', { lastReadAt: 100, progress: [7, 10] });
+  const config: BookConfig = {
+    updatedAt: 200,
+    location: 'chapter7',
+    progress: [7, 10],
+    positionTime: { location: 'chapter7', at: 100 },
+    booknotes: [{ id: 'private' } as BookNote],
+    viewSettings: {
+      userStylesheet: 'PRIVATE',
+      userStylesheetsUpdatedAt: 1,
+    } as BookConfig['viewSettings'],
+  };
+  const options = {
+    strategy: 'silent',
+    deviceId: 'phone',
+    syncBooks: false,
+    syncNotes: false,
+    progressOnly: true,
+  } as const;
+  await new FileSyncEngine(
+    provider,
+    fakeStore({
+      loadConfig: async () => config,
+      loadBookCover: async () => ({ bytes: new ArrayBuffer(8), size: 8 }),
+    }),
+  ).syncLibrary([book], options);
+  expect([...files.keys()].sort()).toEqual([
+    '/Readest/books/novel/config.json',
+    '/Readest/resume.json',
+  ]);
+  expect([...files.values()].join('')).not.toMatch(/private|PRIVATE/);
+  expect(provider.writeBinary).not.toHaveBeenCalled();
+  const saveBookConfig = vi.fn();
+  const updateBookMetadata = vi.fn();
+  await new FileSyncEngine(provider, fakeStore({ saveBookConfig, updateBookMetadata })).syncLibrary(
+    [makeBook('novel')],
+    { ...options, strategy: 'receive' },
+  );
+  expect(saveBookConfig).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ location: 'chapter7' }),
+  );
+  expect(updateBookMetadata).toHaveBeenCalledWith(
+    expect.objectContaining({ lastReadAt: 100, progress: [7, 10] }),
+  );
 });

@@ -3,6 +3,9 @@ import Dialog from '@/components/Dialog';
 import { useTranslation } from '@/hooks/useTranslation';
 import { BookMetadata } from '@/libs/document';
 import { useSettingsStore } from '@/store/settingsStore';
+import { useBookDataStore } from '@/store/bookDataStore';
+import { useReaderStore } from '@/store/readerStore';
+import { eventDispatcher } from '@/utils/event';
 import { useFileSyncStore } from '@/store/fileSyncStore';
 import { formatLocaleDateTime, getMetadataHashInfo } from '@/utils/book';
 import { clampSyncTimeForDisplay } from '@/utils/time';
@@ -27,11 +30,29 @@ const Row: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value
 
 const SyncInfoDialog: React.FC<SyncInfoDialogProps> = ({
   isOpen,
+  bookKey,
   metadata,
   storedMetaHash,
   onClose,
 }) => {
   const _ = useTranslation();
+  const history = useBookDataStore((s) =>
+    bookKey ? s.getConfig(bookKey)?.positionHistory : undefined,
+  );
+  const restore = async (location: string) => {
+    if (!bookKey) return;
+    const view = useReaderStore.getState().getView(bookKey);
+    if (!view) return;
+    try {
+      await view.goTo(location);
+      onClose();
+    } catch {
+      void eventDispatcher.dispatch('toast', {
+        type: 'error',
+        message: _('Could not restore reading position'),
+      });
+    }
+  };
   const webdav = useSettingsStore((s) => s.settings.webdav);
   const syncing = useFileSyncStore((s) => s.byKind.webdav?.isSyncing ?? false);
   const failed = useFileSyncStore((s) => !!s.lastErrorByKind.webdav);
@@ -56,6 +77,29 @@ const SyncInfoDialog: React.FC<SyncInfoDialogProps> = ({
     >
       {isOpen && (
         <div className='mb-4 mt-0 flex flex-col gap-3 p-2 sm:p-4'>
+          {!!history?.length && (
+            <section>
+              <h3 className='mb-1 text-sm font-medium'>{_('Recent reading positions')}</h3>
+              <div className='eink-bordered bg-base-200 divide-base-300 divide-y rounded-lg'>
+                {history.map(({ location, at, progress, chapter }) => (
+                  <button
+                    type='button'
+                    key={location}
+                    onClick={() => void restore(location)}
+                    className='hover:bg-base-300 flex w-full items-center gap-2 p-2 text-start text-sm'
+                  >
+                    <span className='min-w-0 flex-1'>
+                      {chapter && <span className='block truncate'>{chapter}</span>}
+                      {formatLocaleDateTime(at)}
+                      {!!progress?.[1] &&
+                        ' · ' + Math.round((100 * progress[0]) / progress[1]) + '%'}
+                    </span>
+                    <span className='text-primary'>{_('Restore position')}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           <Row label={_('Book Fingerprint')} value={displayHash || placeholder} />
           <Row label={_('Title')} value={info?.title || placeholder} />
           <Row

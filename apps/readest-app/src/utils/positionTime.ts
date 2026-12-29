@@ -1,5 +1,5 @@
 import * as CFI from 'foliate-js/epubcfi.js';
-import type { BookConfig } from '@/types/book';
+import type { BookConfig, ReadingPosition } from '@/types/book';
 
 /**
  * True while the start of the page at `from` is still on the page at `now`: a
@@ -8,6 +8,8 @@ import type { BookConfig } from '@/types/book';
  */
 export const isStillOnPage = (from: string, now: string): boolean => {
   if (from === now) return true;
+  // The CFI parser treats unrelated non-CFI anchors as equal empty paths.
+  if (!from.startsWith('epubcfi(') || !now.startsWith('epubcfi(')) return false;
   try {
     const start = CFI.collapse(from);
     const nowStart = CFI.collapse(now);
@@ -26,10 +28,28 @@ export const isStillOnPage = (from: string, now: string): boolean => {
  */
 export const getPositionTime = (config?: Partial<BookConfig> | null): number | undefined => {
   const { positionTime, location } = config ?? {};
-  return positionTime && location && isStillOnPage(positionTime.location, location)
+  return positionTime &&
+    typeof positionTime.location === 'string' &&
+    Number.isFinite(positionTime.at) &&
+    positionTime.at >= 0 &&
+    location &&
+    isStillOnPage(positionTime.location, location)
     ? positionTime.at
     : undefined;
 };
+
+/** Keep the last five distinct saved places, excluding the current one. */
+export function rememberPosition(config: BookConfig, next: string): ReadingPosition[] | undefined {
+  const previous = config.positionTime;
+  if (!previous || previous.isFirst || !previous.at || isStillOnPage(previous.location, next))
+    return config.positionHistory;
+  return [
+    previous,
+    ...(config.positionHistory ?? []).filter(
+      (p) => p.location !== previous.location && p.location !== next,
+    ),
+  ].slice(0, 5);
+}
 
 /**
  * True while a book is where it opened at here for the first time. Saving that

@@ -5,7 +5,7 @@ import { resolveReferencePageCount } from '@/utils/progress';
 import { pickNewerUserStylesheets } from '@/utils/userStylesheets';
 import { bookGroupDiffers, pickFresherGroup } from '@/utils/book';
 import { incomingNoteWins } from '@/utils/booknoteStamp';
-import { isFirstOpenPage } from '@/utils/positionTime';
+import { getPositionTime, isFirstOpenPage, rememberPosition } from '@/utils/positionTime';
 import { mergeInkNotes } from '@/services/handwriting/inkMerge';
 import { RemoteBookConfig } from './wire';
 
@@ -13,6 +13,7 @@ import { RemoteBookConfig } from './wire';
 export interface ConfigSyncOptions {
   syncProgress?: boolean;
   syncNotes?: boolean;
+  progressOnly?: boolean;
 }
 
 /**
@@ -91,7 +92,7 @@ export const mergeBookConfig = (
   options: ConfigSyncOptions = {},
 ): { config: BookConfig; notes: BookNote[] } => {
   const syncProgress = options.syncProgress ?? true;
-  const syncNotes = options.syncNotes ?? true;
+  const syncNotes = !options.progressOnly && (options.syncNotes ?? true);
   const remoteConfigUpdated = remote.config.updatedAt ?? remote.updatedAt;
   // The page a book only opened at here gives way to any place read to.
   const isUnread = !!remote.config.location && isFirstOpenPage(local);
@@ -103,6 +104,31 @@ export const mergeBookConfig = (
     isUnread || remoteConfigUpdated >= localConfigUpdated
       ? ({ ...local, ...filteredRemote } as BookConfig)
       : ({ ...filteredRemote, ...local } as BookConfig);
+  // A style or annotation save only moves updatedAt. Old clients lack a turn
+  // timestamp, so use the old clock only for unstamped positions.
+  const incoming = remote.config;
+  const localAt = getPositionTime(local) ?? localConfigUpdated;
+  const remoteAt = getPositionTime(incoming) ?? remoteConfigUpdated;
+  const takeRemote =
+    syncProgress &&
+    !!incoming.location &&
+    (!local.location || isUnread || (!isFirstOpenPage(incoming) && remoteAt >= localAt));
+  merged.positionHistory = local.positionHistory;
+  if (takeRemote) {
+    merged.location = incoming.location;
+    merged.progress = incoming.progress;
+    merged.xpointer = incoming.xpointer;
+    merged.positionTime =
+      getPositionTime(incoming) !== undefined
+        ? incoming.positionTime
+        : { location: incoming.location!, at: remoteAt, progress: incoming.progress };
+    merged.positionHistory = rememberPosition(local, incoming.location!);
+  } else if (local.location || !syncProgress) {
+    merged.location = local.location;
+    merged.progress = local.progress;
+    merged.xpointer = local.xpointer;
+    merged.positionTime = local.positionTime;
+  }
   const notes = syncNotes
     ? mergeNotes(local.booknotes ?? [], remote.booknotes ?? [])
     : (local.booknotes ?? []);
@@ -111,13 +137,23 @@ export const mergeBookConfig = (
   // notes, so a disabled field must neither receive the remote value nor
   // later push the local one over it. Preserve the local side untouched.
   if (!syncProgress) {
-    merged.progress = local.progress;
-    merged.location = local.location;
-    merged.xpointer = local.xpointer;
     merged.updatedAt = local.updatedAt;
   }
   if (!syncNotes) {
     merged.booknotes = local.booknotes ?? [];
+  }
+  if (options.progressOnly) {
+    return {
+      config: {
+        ...local,
+        location: merged.location,
+        progress: merged.progress,
+        xpointer: merged.xpointer,
+        positionTime: merged.positionTime,
+        positionHistory: merged.positionHistory,
+      },
+      notes: local.booknotes ?? [],
+    };
   }
   // A union, whichever side won the scalars: recording audio never bumps
   // updatedAt, so the winner may lack the other side's packs.
@@ -185,7 +221,7 @@ export const mergeBookConfig = (
  *     metadata AFTER a peer changed the status: whole-book LWW alone would
  *     silently drop the status change.
  *
- * `progress` rides the row's `updatedAt` clock like the rest of the subset, so
+ * `progress` follows lastReadAt, falling back to updatedAt for legacy rows, so
  * a peer's reading position reaches the shelf without opening the book (#5067).
  * The bookshelf renders `book.progress`, and only `saveConfig` ever wrote it —
  * so before this the percentage stayed stale until the user opened the book,
@@ -217,6 +253,12 @@ export const mergeBookMetadata = (local: Book, remote: Book): Book => {
         metadataUpdatedAt: remote.metadataUpdatedAt,
       }
     : { ...local };
+  if (local.lastReadAt || remote.lastReadAt) {
+    const latest = (remote.lastReadAt ?? 0) > (local.lastReadAt ?? 0) ? remote : local;
+    merged.lastReadAt = latest.lastReadAt;
+    merged.lastChapter = latest.lastChapter;
+    merged.progress = latest.progress;
+  }
   if ((remote.readingStatusUpdatedAt ?? 0) > (local.readingStatusUpdatedAt ?? 0)) {
     merged.readingStatus = remote.readingStatus;
     merged.readingStatusUpdatedAt = remote.readingStatusUpdatedAt;
@@ -300,7 +342,8 @@ export const isRemoteBookMetadataNewer = (local: Book, remote: Book): boolean =>
  * the gate for re-pulling the cover and the config — the repair cases below
  * change only index fields and must not cost a download each.
  */
-export const isRemoteBookClockNewer = (local: Book, remote: Book): boolean =>
+export const isRemoteBookClockNewer = (local: Book, remote: Book, syncProgress = true): boolean =>
+  (syncProgress && (remote.lastReadAt ?? 0) > (local.lastReadAt ?? 0)) ||
   (remote.updatedAt ?? 0) > (local.updatedAt ?? 0) ||
   (remote.readingStatusUpdatedAt ?? 0) > (local.readingStatusUpdatedAt ?? 0) ||
   (remote.metadataUpdatedAt ?? 0) > (local.metadataUpdatedAt ?? 0) ||
@@ -312,12 +355,16 @@ export const isRemoteBookClockNewer = (local: Book, remote: Book): boolean =>
  * group-only change must still travel through library.json — but it moves no
  * bytes, which is why the group clock stays out of isRemoteBookClockNewer.
  */
-export const isRemoteBookRowNewer = (local: Book, remote: Book): boolean =>
-  isRemoteBookClockNewer(local, remote) ||
+export const isRemoteBookRowNewer = (local: Book, remote: Book, syncProgress = true): boolean =>
+  isRemoteBookClockNewer(local, remote, syncProgress) ||
   (remote.groupUpdatedAt ?? 0) > (local.groupUpdatedAt ?? 0);
 
-export const shouldApplyRemoteBookMetadata = (local: Book, remote: Book): boolean =>
-  !remote.deletedAt && !local.deletedAt && isRemoteBookRowNewer(local, remote);
+export const shouldApplyRemoteBookMetadata = (
+  local: Book,
+  remote: Book,
+  syncProgress = true,
+): boolean =>
+  !remote.deletedAt && !local.deletedAt && isRemoteBookRowNewer(local, remote, syncProgress);
 
 /**
  * FULL SYNC ONLY. Fields the remote index holds that this device is missing
@@ -409,12 +456,14 @@ export const resolvePublishedBook = (local: Book, remote: Book | undefined): Boo
   // A newer remote cover edit is never published over either (#8757): the push
   // loop leaves that cover.png alone, so the row must keep naming it.
   const remoteCoverNewer = isRemoteCoverNewer(local, remote);
+  const remoteReadLater = (remote.lastReadAt ?? 0) > (local.lastReadAt ?? 0);
   if (
     group.groupId === local.groupId &&
     group.groupName === local.groupName &&
     group.groupUpdatedAt === local.groupUpdatedAt &&
     !remoteMetaNewer &&
     !remoteCoverNewer &&
+    !remoteReadLater &&
     metadata === local.metadata &&
     originalFilename === local.originalFilename
   ) {
@@ -432,6 +481,11 @@ export const resolvePublishedBook = (local: Book, remote: Book | undefined): Boo
           metadataUpdatedAt: remote.metadataUpdatedAt,
         }
       : {}),
+    ...(remoteReadLater && {
+      lastReadAt: remote.lastReadAt,
+      lastChapter: remote.lastChapter,
+      progress: remote.progress,
+    }),
     ...(remoteCoverNewer
       ? { coverHash: remote.coverHash, coverUpdatedAt: remote.coverUpdatedAt }
       : {}),

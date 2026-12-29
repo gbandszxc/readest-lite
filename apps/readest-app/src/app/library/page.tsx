@@ -1,5 +1,8 @@
 'use client';
 
+import ContinueReading from './components/ContinueReading';
+import { readResumeHint, type ResumeHint } from '@/services/sync/file/resume';
+import { useWindowActiveChanged } from '@/app/reader/hooks/useWindowActiveChanged';
 import BookshelvesDialog from './components/BookshelvesDialog';
 
 import clsx from 'clsx';
@@ -122,6 +125,7 @@ import { useAudioDownloadResume } from './hooks/useAudioDownloadResume';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { Toast } from '@/components/Toast';
 import {
+  selectResumeBook,
   canRemoveFromDeviceOnly,
   createBookGroups,
   findGroupById,
@@ -410,6 +414,35 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   // Google Drive): keeps library.json current on import / delete / book-close,
   // parity with useBooksSync. No-op when no provider is enabled.
   useLibraryFileSync();
+  const [resumeHint, setResumeHint] = useState<ResumeHint | null>(null);
+  const hintRequest = useRef(0);
+  const refreshResume = useCallback(async () => {
+    const request = ++hintRequest.current;
+    const hint = await readResumeHint(useSettingsStore.getState().settings.webdav);
+    if (request === hintRequest.current) setResumeHint(hint);
+    return hint;
+  }, []);
+  const dav = settings.webdav;
+  useEffect(() => {
+    setResumeHint(null);
+    if (libraryLoaded && dav?.enabled) void refreshResume();
+    return () => {
+      hintRequest.current++;
+    };
+  }, [
+    libraryLoaded,
+    dav?.enabled,
+    dav?.syncProgress,
+    dav?.strategy,
+    dav?.serverUrl,
+    dav?.username,
+    dav?.rootPath,
+    dav?.syncFolder,
+    refreshResume,
+  ]);
+  useWindowActiveChanged((active) => {
+    if (active && libraryLoaded && dav?.enabled) void refreshResume();
+  });
   useLibraryRefresh(scroller, pullLibrary);
   const { isDragging } = useDragDropImport();
   useShortcuts({
@@ -793,7 +826,25 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       if (window.OPEN_WITH_FILES === filesBefore) {
         setCheckOpenWithBooks(opened);
         if (!opened && checkLastOpenBooks && settings.openLastBooks) {
-          opened = await handleOpenLastBooks(appService, settings.lastOpenBooks, library);
+          let ids = settings.lastOpenBooks;
+          const dav = settings.webdav;
+          // Preserve an explicit split view, and never delay offline startup
+          // indefinitely or let a late answer redirect a running reader.
+          if (
+            dav?.enabled &&
+            dav.syncProgress !== false &&
+            dav.strategy !== 'send' &&
+            ids.length <= 1
+          ) {
+            const hint = await Promise.race([
+              refreshResume(),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), 1200)),
+            ]);
+            const latest = selectResumeBook(library, hint);
+            if (latest?.lastReadAt) ids = [latest.hash];
+          }
+          if (window.OPEN_WITH_FILES === filesBefore)
+            opened = await handleOpenLastBooks(appService, ids, library);
         }
         setCheckLastOpenBooks(opened);
       }
@@ -2184,6 +2235,12 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
                   paddingLeft: `${shelfInset('left')}px`,
                 }}
               >
+                {!isSelectMode &&
+                  !librarySearchQuery &&
+                  !searchParams?.get('group') &&
+                  !searchParams?.get('shelf') && (
+                    <ContinueReading books={libraryBooks} hint={resumeHint} onOpen={openBook} />
+                  )}
                 <DropIndicator />
                 <Bookshelf
                   onRendered={handleShelfRendered}

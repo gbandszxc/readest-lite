@@ -862,3 +862,45 @@ describe('mergeBookConfig field-level sync switches', () => {
     expect(config.updatedAt).toBe(1);
   });
 });
+
+describe('WebDAV reading positions', () => {
+  const place = (page: number, at: number, updatedAt: number): BookConfig => ({
+    updatedAt,
+    progress: [page, 800],
+    location: String(page),
+    positionTime: { at, location: String(page) },
+  });
+  test('a settings save cannot rewind the book, but a deliberate reread can', () => {
+    const phone = place(628, 20, 20);
+    const desktop = place(600, 10, 40);
+    const merge = (a: BookConfig, b: BookConfig) =>
+      mergeBookConfig(a, envelope({ config: b })).config;
+    expect(merge(phone, desktop).location).toBe('628');
+    const pulled = merge(desktop, phone);
+    expect(pulled.location).toBe('628');
+    expect(pulled.positionHistory?.[0]).toMatchObject({ location: '600', at: 10 });
+    expect(merge(pulled, place(500, 30, 30)).progress).toEqual([500, 800]);
+    expect(merge(pulled, desktop).positionHistory).toEqual(pulled.positionHistory);
+  });
+  test('a disabled progress channel retains the local stamp and history', () => {
+    const local = place(1, 20, 20);
+    const merged = mergeBookConfig(local, envelope({ config: place(2, 30, 30) }), {
+      syncProgress: false,
+    });
+    expect(merged.config.positionTime).toEqual(local.positionTime);
+    expect(merged.config.positionHistory).toBeUndefined();
+  });
+  test('the shelf publishes the last actual turn even across a later title edit', () => {
+    const local = { hash: 'h', updatedAt: 80, lastReadAt: 10, progress: [1, 10] } as Book;
+    const remote = { ...local, updatedAt: 40, lastReadAt: 40, progress: [5, 10] } as Book;
+    expect(shouldApplyRemoteBookMetadata(local, remote)).toBe(true);
+    for (const row of [
+      mergeBookMetadata(local, remote),
+      mergeBookMetadata(remote, local),
+      resolvePublishedBook(local, remote),
+    ]) {
+      expect(row.progress).toEqual([5, 10]);
+      expect(row.lastReadAt).toBe(40);
+    }
+  });
+});

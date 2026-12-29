@@ -48,8 +48,11 @@ vi.mock('@/context/EnvContext', () => ({
   useEnv: () => envMocks,
 }));
 
+const focus = vi.hoisted(() => ({ change: (_active: boolean) => {} }));
 vi.mock('@/app/reader/hooks/useWindowActiveChanged', () => ({
-  useWindowActiveChanged: () => {},
+  useWindowActiveChanged: (callback: (active: boolean) => void) => {
+    focus.change = callback;
+  },
 }));
 
 const settingsState = vi.hoisted(() => ({
@@ -329,4 +332,28 @@ describe('useFileSync WebDAV', () => {
     expect(FileSyncEngine).not.toHaveBeenCalled();
     expect(readBookConfig).not.toHaveBeenCalled();
   });
+});
+
+test('refuses to replace an unreadable remote position with a stale local page', async () => {
+  readBookConfig.mockRejectedValue(new Error('offline'));
+  renderHook(() => useFileSync('h1-view1'));
+  await waitFor(() => expect(pushBookCover).toHaveBeenCalled());
+  expect(pushBookConfig).not.toHaveBeenCalled();
+});
+
+test('a short trip to another device refreshes immediately and keeps the displaced place', async () => {
+  const position = (chapter: string, at: number): BookConfig => ({
+    location: chapter,
+    updatedAt: at,
+    positionTime: { location: chapter, at },
+  });
+  bookDataState.config = position('chapter-600', 1);
+  readBookConfig.mockResolvedValue(remoteConfig(bookDataState.config));
+  renderHook(() => useFileSync('h1-view1'));
+  await waitFor(() => expect(saveConfigMock).toHaveBeenCalled());
+  act(() => focus.change(false));
+  readBookConfig.mockResolvedValue(remoteConfig(position('chapter-628', 2)));
+  act(() => focus.change(true));
+  await waitFor(() => expect(bookDataState.config.location).toBe('chapter-628'));
+  expect(bookDataState.config.positionHistory?.[0]?.location).toBe('chapter-600');
 });

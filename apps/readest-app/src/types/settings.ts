@@ -145,6 +145,14 @@ export interface WebDAVSettings {
   syncNotes?: boolean;
   syncBooks?: boolean;
   syncFonts?: boolean;
+  lastProgressSync?: number;
+  syncPreset?: 'progress' | 'books' | 'custom';
+  customSyncCategories?: {
+    syncBooks: boolean;
+    syncProgress: boolean;
+    syncNotes: boolean;
+    syncFonts: boolean;
+  };
   // When true, "Sync now" re-checks every book instead of only those whose
   // local copy differs from the shared library.json index (the default
   // incremental walk). An escape hatch for drift or a first full sync.
