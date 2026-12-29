@@ -4,12 +4,19 @@ import { invoke } from '@tauri-apps/api/core';
 import { fetch } from '@tauri-apps/plugin-http';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
-import { checkForAppUpdates, type ReleaseUpdate } from '@/helpers/updater';
+import {
+  checkForAppUpdates,
+  ignoreUpdate,
+  type ReleaseUpdate,
+  type UpdateDelay,
+} from '@/helpers/updater';
 import { useSettingsStore } from '@/store/settingsStore';
 import { getAppVersion } from '@/utils/version';
 import { tauriDownload } from '@/utils/transfer';
 import { installPackage } from '@/utils/bridge';
+import { isMainAppWindow } from '@/utils/window';
 import Dialog from './Dialog';
+import Link from './Link';
 
 const useUpdate = create<{ update: ReleaseUpdate | null }>(() => ({ update: null }));
 export const showUpdate = (update: ReleaseUpdate) => useUpdate.setState({ update });
@@ -18,12 +25,22 @@ export const UpdaterContent = ({ update }: { update: ReleaseUpdate }) => {
   const _ = useTranslation();
   const { appService } = useEnv();
   const [progress, setProgress] = useState<number | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [delay, setDelay] = useState<UpdateDelay>('1');
+  const [failure, setFailure] = useState<'install' | 'reminder' | null>(null);
+
+  const ignore = () => {
+    try {
+      ignoreUpdate(update.version, delay);
+      useUpdate.setState({ update: null });
+    } catch {
+      setFailure('reminder');
+    }
+  };
 
   const install = async () => {
     if (!appService || progress !== null) return;
     setProgress(0);
-    setFailed(false);
+    setFailure(null);
     try {
       const path = await appService.resolveFilePath(update.name, 'Cache');
       const response = await fetch(update.url + '.sig', { connectTimeout: 5000 });
@@ -46,7 +63,7 @@ export const UpdaterContent = ({ update }: { update: ReleaseUpdate }) => {
       useUpdate.setState({ update: null });
     } catch (error) {
       console.error('Failed to install update', error);
-      setFailed(true);
+      setFailure('install');
     } finally {
       setProgress(null);
     }
@@ -54,44 +71,76 @@ export const UpdaterContent = ({ update }: { update: ReleaseUpdate }) => {
 
   return (
     <div className='flex flex-col gap-4 pb-4 text-sm'>
-      <p className='font-bold'>
-        Readest Lite {getAppVersion()} → {update.version}
-      </p>
-      <p className='break-all' dir='ltr'>
-        {update.name}
-      </p>
-      {failed && (
+      <div className='flex flex-col gap-1'>
+        <p className='text-base font-bold'>
+          {_('Readest Lite {{version}} is available', { version: update.version })}
+        </p>
+        <p>{_('Current version: {{version}}', { version: getAppVersion() })}</p>
+        <Link className='self-start underline underline-offset-2' href={update.releaseUrl}>
+          {_('Release notes')}
+        </Link>
+      </div>
+      {failure && (
         <p className='text-error' role='alert'>
-          {_('Failed to download and install update')}
+          {failure === 'install'
+            ? _('Failed to download and install update')
+            : _('Could not save the update reminder. Try again.')}
         </p>
       )}
       {progress !== null && (
-        <progress className='progress w-full' max={100} value={progress || undefined} />
+        <progress
+          aria-label={_('Downloading update')}
+          className='progress w-full'
+          max={100}
+          value={progress || undefined}
+        />
       )}
-      <button
-        className='btn btn-warning eink-contrast self-end px-6 font-bold'
-        disabled={progress !== null}
-        onClick={install}
-      >
-        {_('DOWNLOAD & INSTALL')}
-      </button>
+      <div className='flex flex-wrap items-center justify-end gap-2'>
+        <select
+          aria-label={_('How long to ignore this update')}
+          className='select w-full min-w-0 sm:me-auto sm:w-auto'
+          value={delay}
+          onChange={(event) => setDelay(event.target.value as UpdateDelay)}
+          disabled={progress !== null}
+        >
+          <option value='1'>{_('Ignore for 1 day')}</option>
+          <option value='3'>{_('Ignore for 3 days')}</option>
+          <option value='7'>{_('Ignore for 7 days')}</option>
+          <option value='version'>{_('Ignore this version')}</option>
+        </select>
+        <button
+          type='button'
+          className='btn btn-ghost'
+          disabled={progress !== null}
+          onClick={ignore}
+        >
+          {_('Ignore')}
+        </button>
+        <button
+          type='button'
+          className='btn btn-contrast'
+          disabled={progress !== null}
+          onClick={install}
+        >
+          {_('Update now')}
+        </button>
+      </div>
     </div>
   );
 };
 
 export const UpdaterWindow = () => {
   const _ = useTranslation();
-  const { appService } = useEnv();
   const automatic = useSettingsStore((state) => state.settings.autoCheckUpdates);
   const update = useUpdate((state) => state.update);
 
   useEffect(() => {
-    if (appService?.hasUpdater && automatic) {
+    if (automatic && isMainAppWindow()) {
       void checkForAppUpdates().then((result) => {
         if (result) showUpdate(result);
       });
     }
-  }, [appService?.hasUpdater, automatic]);
+  }, [automatic]);
 
   return (
     <Dialog
@@ -99,7 +148,7 @@ export const UpdaterWindow = () => {
       isOpen={!!update}
       title={_('Software Update')}
       onClose={() => useUpdate.setState({ update: null })}
-      boxClassName='sm:w-[480px]! sm:h-auto'
+      boxClassName='h-auto! sm:w-[520px]!'
     >
       {update && <UpdaterContent update={update} />}
     </Dialog>

@@ -840,7 +840,6 @@ export const READEST_PUBLIC_STORAGE_BASE_URL = 'https://storage.readest.com';
 export const SYNC_PROGRESS_INTERVAL_SEC = 3;
 export const SYNC_NOTES_INTERVAL_SEC = 5;
 export const SYNC_BOOKS_INTERVAL_SEC = 5;
-export const CHECK_UPDATE_INTERVAL_SEC = 24 * 60 * 60;
 // A manual update check that hasn't answered by then reports an error, which
 // shows for UPDATE_ERROR_DISPLAY_MS before the Check Update button returns.
 export const CHECK_UPDATE_TIMEOUT_MS = 15_000;

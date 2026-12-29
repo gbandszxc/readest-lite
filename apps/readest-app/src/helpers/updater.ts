@@ -1,17 +1,56 @@
 import semver from 'semver';
 import { fetch } from '@tauri-apps/plugin-http';
 import { arch, type } from '@tauri-apps/plugin-os';
-import { CHECK_UPDATE_INTERVAL_SEC, CHECK_UPDATE_TIMEOUT_MS } from '@/services/constants';
+import { withTimeout } from '@/services/ai/utils/retry';
+import { CHECK_UPDATE_TIMEOUT_MS } from '@/services/constants';
 import { getAppVersion } from '@/utils/version';
 
 const origin = 'https://github.com';
 const releases = '/gbandszxc/readest-lite/releases';
 const lastCheck = 'lastLiteUpdateCheck';
+const reminderKey = 'liteUpdateReminder';
 
 export interface ReleaseUpdate {
   version: string;
   name: string;
   url: string;
+  releaseUrl: string;
+}
+
+export type UpdateDelay = '1' | '3' | '7' | 'version';
+
+export function ignoreUpdate(version: string, delay: UpdateDelay) {
+  const until = delay === 'version' ? null : Date.now() + Number(delay) * 86_400_000;
+  localStorage.setItem(reminderKey, JSON.stringify({ version, until }));
+}
+
+function isIgnored(version: string) {
+  try {
+    const reminder = JSON.parse(localStorage.getItem(reminderKey) || 'null');
+    return (
+      reminder?.version === version &&
+      (reminder.until === null || (Number.isFinite(reminder.until) && reminder.until > Date.now()))
+    );
+  } catch {
+    // Unavailable storage or a damaged preference must not hide a release.
+    return false;
+  }
+}
+
+// The shell injects its process ID and launch time into the initial main window.
+// A recreated Android activity retains that ID, a newly spawned webview doesn't get one.
+let checkedRun: string | undefined;
+function beginStartupCheck() {
+  const run = window.__READEST_APP_RUN_ID__;
+  if (!run || run === checkedRun) return false;
+  checkedRun = run;
+  try {
+    if (localStorage.getItem(lastCheck) === run) return false;
+    localStorage.setItem(lastCheck, run);
+  } catch {
+    // The in-memory marker still covers remounts when storage is unavailable.
+  }
+  return true;
 }
 
 const installers: Record<string, string> = {
@@ -72,7 +111,9 @@ export async function findNewerRelease(
     const name = `Readest-Lite-${version}-${installer}`;
     const path = `${releases}/download/${tag}/${name}`;
     const assets = await read(`${releases}/expanded_assets/${tag}`);
-    if (paths(assets, 'href').includes(path)) return { version, name, url: origin + path };
+    if (paths(assets, 'href').includes(path)) {
+      return { version, name, url: origin + path, releaseUrl: `${origin}${releases}/tag/${tag}` };
+    }
   }
   return null;
 }
@@ -83,29 +124,29 @@ export async function checkForAppUpdates(automatic = true): Promise<ReleaseUpdat
   try {
     const installer = installers[`${type()}-${arch()}`];
     if (!installer) return null;
-    const elapsed = Date.now() - Number(localStorage.getItem(lastCheck));
-    if (automatic && elapsed >= 0 && elapsed < CHECK_UPDATE_INTERVAL_SEC * 1000) return null;
+    if (automatic && !beginStartupCheck()) return null;
     if (!checking) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), CHECK_UPDATE_TIMEOUT_MS);
-      checking = findNewerRelease(getAppVersion(), installer, async (path) => {
+      const lookup = findNewerRelease(getAppVersion(), installer, async (path) => {
         const response = await fetch(origin + path, {
           signal: controller.signal,
           connectTimeout: 5000,
         });
         if (!response.ok) throw new Error(`GitHub HTTP ${response.status}`);
         return response.text();
-      }).finally(() => {
-        clearTimeout(timer);
+      });
+      // Some native response bodies can stall even after abort. Release the shared
+      // request at the deadline so a later manual check can start afresh.
+      checking = withTimeout(lookup, CHECK_UPDATE_TIMEOUT_MS, 'Update check timed out', () =>
+        controller.abort(),
+      ).finally(() => {
         checking = undefined;
       });
     }
     const update = await checking;
-    localStorage.setItem(lastCheck, String(Date.now()));
-    return update;
+    return automatic && update && isIgnored(update.version) ? null : update;
   } catch (error) {
     if (!automatic) throw error;
-    console.warn('Update check failed', error);
     return null;
   }
 }

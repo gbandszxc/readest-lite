@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   mergeNotes,
+  matchesRemoteConfig,
   mergeBookConfig,
   mergeBookMetadata,
   isRemoteBookMetadataNewer,
@@ -33,6 +34,33 @@ const envelope = (over: Partial<RemoteBookConfig> = {}): RemoteBookConfig => ({
   writerVersion: 'readest-webdav-1',
   updatedAt: 100,
   ...over,
+});
+
+describe('matching the WebDAV reading state', () => {
+  test('ignores note ordering but detects edits and tombstones even on a clock tie', () => {
+    const remote = envelope({ booknotes: [note('a', 1), note('b', 1)] });
+    const local = { updatedAt: 300, booknotes: [note('b', 1), note('a', 1)] };
+    expect(matchesRemoteConfig(local, remote, {})).toBe(true);
+    local.booknotes[0]!.note = 'edited';
+    expect(matchesRemoteConfig(local, remote, {})).toBe(false);
+    local.booknotes[0] = note('b', 1, 2);
+    expect(matchesRemoteConfig(local, remote, {})).toBe(false);
+    expect(matchesRemoteConfig(local, remote, { syncNotes: false })).toBe(true);
+  });
+
+  test('distinguishes a return to the same page and gates book styles in progress-only mode', () => {
+    const positionTime = { location: 'same', at: 20 };
+    const remote = envelope({ config: { location: 'same', positionTime } });
+    const local = { location: 'same', updatedAt: 30, positionTime: { ...positionTime, at: 30 } };
+    expect(matchesRemoteConfig(local, remote, {})).toBe(false);
+    local.positionTime = positionTime;
+    remote.userStylesheets = {
+      userStylesheet: 'img { display: none }',
+      userStylesheetsUpdatedAt: 10,
+    };
+    expect(matchesRemoteConfig(local, remote, {})).toBe(false);
+    expect(matchesRemoteConfig(local, remote, { progressOnly: true })).toBe(true);
+  });
 });
 
 describe('mergeNotes (element-set CRDT)', () => {

@@ -16,6 +16,57 @@ export interface ConfigSyncOptions {
   progressOnly?: boolean;
 }
 
+// Compare only what crosses the wire. Saving local preferences stamps updatedAt,
+// and every writer changes the envelope even when the reading state is identical.
+const sameData = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
+export const matchesRemoteConfig = (
+  local: BookConfig,
+  remote: RemoteBookConfig,
+  options: ConfigSyncOptions,
+): boolean => {
+  const incoming = remote.config;
+  if (
+    options.syncProgress !== false &&
+    (local.location !== incoming.location ||
+      local.xpointer !== incoming.xpointer ||
+      local.progress?.[0] !== incoming.progress?.[0] ||
+      local.progress?.[1] !== incoming.progress?.[1] ||
+      !sameData(local.positionTime, incoming.positionTime))
+  )
+    return false;
+  if (options.progressOnly) return true;
+
+  const view = local.viewSettings;
+  const css = remote.userStylesheets;
+  if (
+    (view?.referencePageCount || undefined) !== remote.referencePageCount ||
+    (view?.userStylesheetsUpdatedAt ?? 0) !== (css?.userStylesheetsUpdatedAt ?? 0) ||
+    (view?.userStylesheetsUpdatedAt &&
+      (view.userStylesheet !== css?.userStylesheet ||
+        view.userUIStylesheet !== css?.userUIStylesheet)) ||
+    !sameData(view?.ttsRoles, remote.ttsRoles) ||
+    !sameData(local.ttsPacks, remote.ttsPacks)
+  )
+    return false;
+  if (options.syncNotes === false) return true;
+
+  const notes = local.booknotes ?? [];
+  const other = remote.booknotes ?? [];
+  if (notes.length !== other.length) return false;
+  // Note order can differ across devices. Only allocate an index when needed.
+  let byId: Map<string, BookNote> | undefined;
+  for (const [i, note] of notes.entries()) {
+    let peer = other[i];
+    if (peer?.id !== note.id) {
+      byId ??= new Map(other.map((item) => [item.id, item]));
+      peer = byId.get(note.id);
+    }
+    if (!peer || note.updatedAt !== peer.updatedAt || !sameData(note, peer)) return false;
+  }
+  return true;
+};
+
 /**
  * Declarative merge policies for the file-sync engine. Each function is
  * pure (no I/O) and independently unit-tested with algebraic laws so the

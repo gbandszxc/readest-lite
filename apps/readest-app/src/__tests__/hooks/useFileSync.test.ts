@@ -188,6 +188,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 describe('remoteProgressApplied', () => {
@@ -200,6 +201,96 @@ describe('remoteProgressApplied', () => {
 });
 
 describe('useFileSync WebDAV', () => {
+  const openForTurns = async () => {
+    const { rerender } = renderHook(() => useFileSync('h1-view1'));
+    await waitFor(() => expect(pushBookCover).toHaveBeenCalled());
+    pushBookConfig.mockClear();
+    vi.useFakeTimers();
+    return (location: string) => {
+      progressState.location = location;
+      bookDataState.config = { ...bookDataState.config, location };
+      rerender();
+    };
+  };
+
+  test('batches page turns and sends the last position after the reader pauses', async () => {
+    const turn = await openForTurns();
+    turn('page-2');
+    await vi.advanceTimersByTimeAsync(10_000);
+    turn('page-3');
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(pushBookConfig).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(pushBookConfig).toHaveBeenCalledOnce();
+    expect(pushBookConfig.mock.lastCall?.[1].location).toBe('page-3');
+  });
+
+  test('continuous turns publish the latest page within a minute', async () => {
+    const turn = await openForTurns();
+    for (let page = 1; page <= 6; page++) {
+      turn(`page-${page}`);
+      expect(pushBookConfig).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(10_000);
+    }
+    expect(pushBookConfig).toHaveBeenCalledOnce();
+    expect(pushBookConfig.mock.lastCall?.[1].location).toBe('page-6');
+  });
+
+  test('a note made right after opening sends pending turns without a second upload', async () => {
+    const turn = await openForTurns();
+    bookDataState.config = { ...bookDataState.config, booknotes: [noteA] };
+    turn('page-2');
+    await vi.advanceTimersByTimeAsync(1_000);
+    turn('page-3');
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(pushBookConfig.mock.lastCall?.[1]).toMatchObject({
+      location: 'page-3',
+      booknotes: [noteA],
+    });
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(pushBookConfig).toHaveBeenCalledOnce();
+  });
+
+  test('editing another note still syncs when a peer clock is ahead', async () => {
+    const future = { ...noteB, updatedAt: 10_000 };
+    bookDataState.config.booknotes = [noteA, future];
+    readBookConfig.mockResolvedValue(remoteConfig(bookDataState.config));
+    const { rerender } = renderHook(() => useFileSync('h1-view1'));
+    await waitFor(() => expect(pushBookCover).toHaveBeenCalled());
+    vi.useFakeTimers();
+    const edit = { ...noteA, updatedAt: 20, note: 'local edit' };
+    bookDataState.config = { ...bookDataState.config, booknotes: [edit, future] };
+    rerender();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(pushBookConfig.mock.lastCall?.[1].booknotes).toEqual([edit, future]);
+  });
+
+  test('blur and close share the upload of the last pending page', async () => {
+    const turn = await openForTurns();
+    const pending = Promise.withResolvers<undefined>();
+    pushBookConfig.mockReturnValueOnce(pending.promise);
+    turn('last-page');
+    act(() => focus.change(false));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pushBookConfig.mock.lastCall?.[1].location).toBe('last-page');
+    const close = eventDispatcher.dispatch('flush-file-sync', { bookKey: 'h1-view1' });
+    pending.resolve(undefined);
+    await close;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(pushBookConfig).toHaveBeenCalledOnce();
+  });
+
+  test('opening and closing an unchanged book reads once without writing it back', async () => {
+    bookDataState.config.positionTime = { location: 'local-loc', at: 1, isFirst: true };
+    readBookConfig.mockResolvedValue(remoteConfig({ ...bookDataState.config, updatedAt: 100 }));
+    renderHook(() => useFileSync('h1-view1'));
+    await waitFor(() => expect(pushBookCover).toHaveBeenCalled());
+    await eventDispatcher.dispatch('flush-file-sync', { bookKey: 'h1-view1' });
+    expect(readBookConfig).toHaveBeenCalledOnce();
+    expect(saveConfigMock).not.toHaveBeenCalled();
+    expect(pushBookConfig).not.toHaveBeenCalled();
+  });
+
   test('pulls a remote config on open and merges progress + notes', async () => {
     readBookConfig.mockResolvedValueOnce(
       remoteConfig({ updatedAt: 2, location: 'remote-loc', booknotes: [noteA] }),
@@ -350,8 +441,10 @@ test('a short trip to another device refreshes immediately and keeps the displac
   bookDataState.config = position('chapter-600', 1);
   readBookConfig.mockResolvedValue(remoteConfig(bookDataState.config));
   renderHook(() => useFileSync('h1-view1'));
-  await waitFor(() => expect(saveConfigMock).toHaveBeenCalled());
+  await waitFor(() => expect(pushBookCover).toHaveBeenCalled());
+  expect(saveConfigMock).not.toHaveBeenCalled();
   act(() => focus.change(false));
+  expect(pushBookConfig).not.toHaveBeenCalled();
   readBookConfig.mockResolvedValue(remoteConfig(position('chapter-628', 2)));
   act(() => focus.change(true));
   await waitFor(() => expect(bookDataState.config.location).toBe('chapter-628'));

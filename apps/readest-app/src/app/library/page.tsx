@@ -110,7 +110,6 @@ import { useOpenBook } from './hooks/useOpenBook';
 import ComicFolder from './components/ComicFolder';
 import { BookDetails, BookDetailSidebar, type MetadataValueType } from '@/components/metadata';
 import { getDirFromUILanguage } from '@/utils/rtl';
-import { UpdaterWindow } from '@/components/UpdaterWindow';
 import { FeedsView } from './components/feeds/FeedsView';
 import AddFeedModal from './components/feeds/AddFeedModal';
 import { fetchAndParseFeed } from '@/services/rss/feedClient';
@@ -2333,7 +2332,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
       <VocabularyDialog />
       <KeyboardShortcutsHelp />
       <LocalSendManager />
-      <UpdaterWindow />
       <MigrateDataWindow />
       <BackupWindow onPullLibrary={pullLibrary} />
       <CacheManagerWindow />

@@ -4,7 +4,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { checkForAppUpdates } from '@/helpers/updater';
-import { CHECK_UPDATE_TIMEOUT_MS, UPDATE_ERROR_DISPLAY_MS } from '@/services/constants';
+import { UPDATE_ERROR_DISPLAY_MS } from '@/services/constants';
 import { isTauriAppPlatform } from '@/services/environment';
 import { parseWebViewInfo } from '@/utils/ua';
 import { getAppVersion } from '@/utils/version';
@@ -80,17 +80,8 @@ export const AboutWindow = () => {
   const handleCheckUpdate = async () => {
     const checkId = ++checkIdRef.current;
     setUpdateStatus('checking');
-    let deadline: ReturnType<typeof setTimeout> | undefined;
     try {
-      const hasUpdate = await Promise.race([
-        checkForAppUpdates(false),
-        new Promise<never>((_resolve, reject) => {
-          deadline = setTimeout(
-            () => reject(new Error('Update check timed out')),
-            CHECK_UPDATE_TIMEOUT_MS,
-          );
-        }),
-      ]);
+      const hasUpdate = await checkForAppUpdates(false);
       if (checkId !== checkIdRef.current) return;
       if (hasUpdate) {
         showUpdate(hasUpdate);
@@ -102,8 +93,6 @@ export const AboutWindow = () => {
       if (checkId !== checkIdRef.current) return;
       console.info('Error checking for updates:', error);
       setUpdateStatus('error');
-    } finally {
-      clearTimeout(deadline);
     }
   };
 

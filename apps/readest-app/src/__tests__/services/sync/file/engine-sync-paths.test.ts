@@ -396,6 +396,48 @@ describe('FileSyncEngine.syncLibrary — incremental diff (default)', () => {
     expect(captured.writes.some((w) => w.path.endsWith('library.json'))).toBe(false);
   });
 
+  test('a local-only layout save does not rewrite matching cloud reading data', async () => {
+    const captured: Captured = { writes: [] };
+    const remote = makeEnvelope({
+      config: { location: 'page-2', updatedAt: 10 },
+      booknotes: [{ id: 'remote-note', updatedAt: 10 } as BookNote],
+    });
+    const readText = vi.fn(async (path: string) =>
+      JSON.stringify(path.endsWith('library.json') ? makeIndex([makeBook('h1')]) : remote),
+    );
+    const local: BookConfig = {
+      location: 'page-2',
+      updatedAt: 20,
+      viewSettings: { defaultFontSize: 22 },
+    };
+    const engine = new FileSyncEngine(
+      fakeProvider({ captured, readText }),
+      fakeStore({ loadConfig: async () => local }),
+    );
+    const options = {
+      strategy: 'silent' as const,
+      syncBooks: false,
+      syncNotes: false,
+      deviceId: 'local',
+    };
+    const book = makeBook('h1', { updatedAt: 20 });
+    const result = await engine.syncLibrary([book], options);
+    expect(configWrites(captured)).toHaveLength(0);
+    expect(result.configsUploaded).toBe(0);
+
+    // Changing only the position must still upload, preserving the remote notes
+    // from the same read instead of doing another round trip.
+    local.location = 'page-3';
+    readText.mockClear();
+    await engine.syncLibrary([book], options);
+    expect(readText.mock.calls.filter(([path]) => path.endsWith('config.json'))).toHaveLength(1);
+    expect(configWrites(captured)).toHaveLength(1);
+    expect(JSON.parse(configWrites(captured)[0]!.body)).toMatchObject({
+      config: { location: 'page-3' },
+      booknotes: remote.booknotes,
+    });
+  });
+
   test('pushes a book that is newer locally than the index', async () => {
     const captured: Captured = { writes: [] };
     const provider = fakeProvider({
@@ -1389,6 +1431,13 @@ test('progress preset exchanges only reading state for known books, without publ
   ]);
   expect([...files.values()].join('')).not.toMatch(/private|PRIVATE/);
   expect(provider.writeBinary).not.toHaveBeenCalled();
+  const write = vi.spyOn(provider, 'writeText');
+  const unchanged = await new FileSyncEngine(
+    provider,
+    fakeStore({ loadConfig: async () => config }),
+  ).syncLibrary([book], options);
+  expect(write).not.toHaveBeenCalled();
+  expect(unchanged).toMatchObject({ booksSynced: 0, configsUploaded: 0, configsDownloaded: 0 });
   const saveBookConfig = vi.fn();
   const updateBookMetadata = vi.fn();
   await new FileSyncEngine(provider, fakeStore({ saveBookConfig, updateBookMetadata })).syncLibrary(

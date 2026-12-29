@@ -264,6 +264,16 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     }
   };
 
+  // In-window navigation keeps uploads alive. Only a closing webview needs a grace period.
+  const closingSyncs = useRef(new Set<Promise<void>>());
+  const waitForClosingSyncs = async () => {
+    if (!closingSyncs.current.size) return;
+    await Promise.race([
+      Promise.all(closingSyncs.current),
+      new Promise<void>((resolve) => setTimeout(resolve, 1200)),
+    ]);
+  };
+
   const saveBookConfig = async (bookKey: string) => {
     const { isPrimary } = getViewState(bookKey) || {};
     // Answers typed in the book's form fields wait for the reader to pause. A
@@ -290,11 +300,11 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
         // then shows the old progress on the next launch (#6623).
         await flushPendingLibrarySave();
       });
-      // Bound the wait so closing offline never depends on a WebDAV timeout.
-      await Promise.race([
-        eventDispatcher.dispatch('flush-file-sync', { bookKey }),
-        new Promise<void>((resolve) => setTimeout(resolve, 1200)),
-      ]);
+      const sync = eventDispatcher.dispatch('flush-file-sync', { bookKey }).catch((error) => {
+        console.warn('Failed to sync book on close', error);
+      });
+      closingSyncs.current.add(sync);
+      void sync.then(() => closingSyncs.current.delete(sync));
     }
   };
 
@@ -410,9 +420,10 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   // trigger that arrives mid-close joins the one already running.
   const closingBooksRef = useRef<Promise<void> | null>(null);
   const handleCloseBooks = (keepTTSAlive?: unknown) => {
-    closingBooksRef.current ??= runNotebookTransition(bookKeys, () =>
-      closeBooks(keepTTSAlive === true),
-    )
+    closingBooksRef.current ??= runNotebookTransition(bookKeys, async () => {
+      await closeBooks(keepTTSAlive === true);
+      await waitForClosingSyncs();
+    })
       .then(() => {})
       .finally(() => {
         closingBooksRef.current = null;
@@ -450,6 +461,7 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
         if (appService) {
           await ensureMainLibraryWindow(appService);
         }
+        await waitForClosingSyncs();
         await getCurrentWindow().close();
       } else {
         await leaveToLibrary(async () => {
@@ -492,11 +504,13 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
             void tauriHandleOnCloseWindow(handleCloseBooks).catch((error) => {
               console.info('Failed to register close-window listener:', error);
             });
+            await waitForClosingSyncs();
             await tauriHandleClose();
             return;
           }
           const currentWindow = getCurrentWindow();
           if (currentWindow.label.startsWith('reader')) {
+            await waitForClosingSyncs();
             await currentWindow.close();
             return;
           }

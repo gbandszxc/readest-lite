@@ -64,6 +64,8 @@ const savedScrollStates = new Map<string, { rowKeys: string; state: StateSnapsho
 // Seeds the first render after a remount, so the grid starts with the column
 // count (and rows) it had when the snapshot was taken.
 let lastStreamWidth = 0;
+let lastStreamHeight = 0;
+const DEFAULT_ROW_HEIGHT = 200;
 type StreamRow = {
   key: string;
   section: ShelfSection;
@@ -344,6 +346,13 @@ const VirtuosoShelf = ({
   const [restore] = useState(() => {
     const saved = scrollKey === undefined ? undefined : savedScrollStates.get(scrollKey);
     if (!saved) return {};
+    // During a back transition the viewport observer runs after the snapshot.
+    // Seed just the first screen at the top. A scrolled shelf needs its exact offset.
+    if (saved.state.scrollTop === 0 && lastStreamHeight > 0) {
+      return {
+        initialCount: Math.min(rows.length, Math.ceil(lastStreamHeight / DEFAULT_ROW_HEIGHT) + 1),
+      };
+    }
     return saved.rowKeys === rowKeys
       ? { state: saved.state }
       : { scrollTop: saved.state.scrollTop };
@@ -379,12 +388,13 @@ const VirtuosoShelf = ({
         ref={virtuoso}
         restoreStateFrom={restore.state}
         initialScrollTop={restore.scrollTop}
+        initialItemCount={restore.initialCount ?? 0}
         style={scale !== 1 ? { overflowX: 'hidden' } : undefined}
         data={rows}
         // `overscan` only adds rows once the ones ahead run out; paging needs them on both sides.
         overscan={pageNavigation ? 0 : overscan}
         increaseViewportBy={pageNavigation ? overscan : 0}
-        defaultItemHeight={200}
+        defaultItemHeight={DEFAULT_ROW_HEIGHT}
         context={context}
         components={COMPONENTS}
         scrollerRef={handleScrollerRef}
@@ -442,8 +452,9 @@ export default function BookshelfStream({
     if (!element) return;
     const measure = () => {
       lastStreamWidth = element.clientWidth;
-      setWidth(element.clientWidth);
-      setHeight(element.clientHeight);
+      lastStreamHeight = element.clientHeight;
+      setWidth(lastStreamWidth);
+      setHeight(lastStreamHeight);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(element);

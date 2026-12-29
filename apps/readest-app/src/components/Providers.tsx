@@ -28,6 +28,7 @@ import { DropdownProvider } from '@/context/DropdownContext';
 import { CommandPaletteProvider, CommandPalette } from '@/components/command-palette';
 import AtmosphereOverlay from '@/components/AtmosphereOverlay';
 import AppLockScreen from '@/components/AppLockScreen';
+import { UpdaterWindow } from '@/components/UpdaterWindow';
 import CarMediaLibraryBridge from '@/components/CarMediaLibraryBridge';
 import AppLockDialog from '@/components/settings/AppLockDialog';
 import { useAppLockStore } from '@/store/appLockStore';
@@ -167,6 +168,7 @@ const Providers = ({ children }: { children: React.ReactNode }) => {
             >
               <AppShellVisibleContext.Provider value={!appShellHidden}>
                 {children}
+                {appService.hasUpdater && !appShellHidden && <UpdaterWindow />}
                 <CommandPalette />
                 <AtmosphereOverlay />
                 <WindowResizeHandles />

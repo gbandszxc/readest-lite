@@ -75,7 +75,6 @@ vi.mock('@/services/environment', () => ({ isTauriAppPlatform: () => false }));
 vi.mock('@/utils/bridge', () => ({ getSysFontsList: vi.fn(), setSystemUIVisibility: vi.fn() }));
 vi.mock('@/components/AboutWindow', () => ({ AboutWindow: () => null }));
 vi.mock('@/components/KeyboardShortcutsHelp', () => ({ KeyboardShortcutsHelp: () => null }));
-vi.mock('@/components/UpdaterWindow', () => ({ UpdaterWindow: () => null }));
 vi.mock('@/components/Toast', () => ({ Toast: () => null }));
 vi.mock('@/components/stats/ReadingStatsDialog', () => ({ default: () => null }));
 vi.mock('@/components/vocabulary/VocabularyDialog', () => ({ VocabularyDialog: () => null }));

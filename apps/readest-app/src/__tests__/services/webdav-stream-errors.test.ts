@@ -1,9 +1,15 @@
 // @vitest-environment node
 import { beforeEach, expect, test, vi } from 'vitest';
+import { buildLibraryPath } from '@/services/sync/file/layout';
 import { createWebDAVProvider } from '@/services/sync/providers/webdav/WebDAVProvider';
 import type { WebDAVSettings } from '@/types/settings';
 
-const { upload, download } = vi.hoisted(() => ({ upload: vi.fn(), download: vi.fn() }));
+const { upload, download, http } = vi.hoisted(() => ({
+  upload: vi.fn(),
+  download: vi.fn(),
+  http: vi.fn<typeof fetch>(),
+}));
+vi.mock('@tauri-apps/plugin-http', () => ({ fetch: http }));
 vi.mock('@/services/environment', () => ({ isTauriAppPlatform: () => true }));
 vi.mock('@/utils/transfer', () => ({ tauriUpload: upload, tauriDownload: download }));
 const provider = () =>
@@ -36,4 +42,21 @@ test('preserves local filesystem errors without calling them network errors', as
 test('preserves download errors', async () => {
   download.mockRejectedValue('Permission denied (os error 13)');
   await expect(provider().downloadStream!('/book', '/local')).rejects.toThrow('Permission denied');
+});
+
+test('native buffering preserves ETags and bodyless 304s until an upload replaces the file', async () => {
+  const dav = provider();
+  const path = buildLibraryPath(dav.rootPath);
+  http
+    .mockResolvedValueOnce(new Response('old', { headers: { ETag: '"v1"' } }))
+    .mockResolvedValueOnce(new Response(null, { status: 304 }))
+    .mockResolvedValueOnce(new Response('new'));
+  upload.mockResolvedValueOnce(undefined);
+  expect(await dav.readText(path)).toBe('old');
+  expect(await dav.readText(path)).toBe('old');
+  await dav.uploadStream!(path, '/local');
+  expect(await dav.readText(path)).toBe('new');
+  expect(
+    http.mock.calls.map(([, init]) => new Headers(init?.headers).get('If-None-Match')),
+  ).toEqual([null, '"v1"', null]);
 });

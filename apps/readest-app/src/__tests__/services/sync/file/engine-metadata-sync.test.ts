@@ -397,7 +397,9 @@ describe('FileSyncEngine config merge before push (Sync now must not blind-overw
       makeRemoteConfig({ config: { updatedAt: 200, progress: [50, 100] }, booknotes: [] }),
       capture,
     );
+    const saveBookConfig = vi.fn();
     const store = makeStore({
+      saveBookConfig,
       loadConfig: async (): Promise<BookConfig> => ({
         updatedAt: 50,
         progress: [10, 100],
@@ -408,7 +410,11 @@ describe('FileSyncEngine config merge before push (Sync now must not blind-overw
     const engine = new FileSyncEngine(provider, store);
     await engine.syncLibrary([local], { strategy: 'silent', syncBooks: false, deviceId: 'pc' });
 
-    expect(capture.config!.config.progress).toEqual([50, 100]);
+    expect(saveBookConfig).toHaveBeenCalledWith(
+      local,
+      expect.objectContaining({ progress: [50, 100] }),
+    );
+    expect(capture.config).toBeUndefined();
   });
 
   test('never overwrites an unreadable remote position in two-way sync, even after a turn', async () => {

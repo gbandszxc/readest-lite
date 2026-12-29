@@ -68,7 +68,6 @@ import {
   SYNC_PROGRESS_INTERVAL_SEC,
   SYNC_NOTES_INTERVAL_SEC,
   SYNC_BOOKS_INTERVAL_SEC,
-  CHECK_UPDATE_INTERVAL_SEC,
   MAX_ZOOM_LEVEL,
   MIN_ZOOM_LEVEL,
   ZOOM_STEP,
@@ -872,11 +871,6 @@ describe('services/constants', () => {
     it('SYNC_BOOKS_INTERVAL_SEC is a positive number', () => {
       expect(typeof SYNC_BOOKS_INTERVAL_SEC).toBe('number');
       expect(SYNC_BOOKS_INTERVAL_SEC).toBeGreaterThan(0);
-    });
-
-    it('CHECK_UPDATE_INTERVAL_SEC is at least one hour', () => {
-      expect(typeof CHECK_UPDATE_INTERVAL_SEC).toBe('number');
-      expect(CHECK_UPDATE_INTERVAL_SEC).toBeGreaterThanOrEqual(3600);
     });
   });
 

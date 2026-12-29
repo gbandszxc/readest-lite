@@ -218,6 +218,55 @@ describe('ReaderContent window close', () => {
     await waitFor(() => expect(h.appService.saveLibraryBooks).toHaveBeenCalled());
   });
 
+  test.each([
+    'go-to-library',
+    'close-reader',
+  ])('%s shows the shelf while WebDAV is pending', async (event) => {
+    render(<ReaderContent settings={{} as SystemSettings} />);
+    await waitFor(() => expect(h.onCloseWindow).toHaveBeenCalled());
+    const pending = Promise.withResolvers<void>();
+    const upload = vi.fn(() => pending.promise);
+    eventDispatcher.on('flush-file-sync', upload);
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        void eventDispatcher.dispatch(event, { onClose: h.navigate });
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(h.appService.saveLibraryBooks.mock.lastCall?.[0]).toMatchObject([
+        { progress: [29, 39] },
+      ]);
+      expect(upload).toHaveBeenCalledOnce();
+      expect(h.navigate).toHaveBeenCalledOnce();
+    } finally {
+      pending.resolve();
+      eventDispatcher.off('flush-file-sync', upload);
+      vi.useRealTimers();
+    }
+  });
+
+  test('a closing window still gives pending WebDAV writes a bounded grace period', async () => {
+    render(<ReaderContent settings={{} as SystemSettings} />);
+    await waitFor(() => expect(h.onCloseWindow).toHaveBeenCalled());
+    const pending = Promise.withResolvers<void>();
+    const upload = () => pending.promise;
+    eventDispatcher.on('flush-file-sync', upload);
+    vi.useFakeTimers();
+    try {
+      const closed = vi.fn();
+      const close = Promise.resolve(h.onCloseWindow.mock.calls.at(-1)![0]()).then(closed);
+      await vi.advanceTimersByTimeAsync(1199);
+      expect(closed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await close;
+      expect(closed).toHaveBeenCalledOnce();
+    } finally {
+      pending.resolve();
+      eventDispatcher.off('flush-file-sync', upload);
+      vi.useRealTimers();
+    }
+  });
+
   // B is easy to press twice: while the books close, and after that, while the
   // library loads and the reader is still mounted.
   test('leaves once for go-to-library events in a row', async () => {

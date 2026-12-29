@@ -42,7 +42,6 @@ vi.mock('@/helpers/updater', () => ({
 }));
 
 vi.mock('@/services/constants', () => ({
-  CHECK_UPDATE_TIMEOUT_MS: 15_000,
   UPDATE_ERROR_DISPLAY_MS: 5_000,
 }));
 
@@ -92,6 +91,7 @@ vi.mock('@/components/Dialog', () => ({
 }));
 
 import { AboutWindow, setAboutDialogVisible } from '@/components/AboutWindow';
+import { showUpdate } from '@/components/UpdaterWindow';
 
 const openDialog = async () => {
   render(
@@ -222,56 +222,30 @@ describe('AboutWindow check update error auto-revert', () => {
     expect(screen.getByRole('button', { name: 'Check Update' })).toBeTruthy();
   });
 
-  it('ignores a check that was abandoned by closing the dialog', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    mockCheckForAppUpdates.mockImplementation(() => new Promise(() => {}));
+  it('opens the updater on an explicit check and closes About', async () => {
+    const release = { version: '1.0.0' };
+    mockCheckForAppUpdates.mockResolvedValueOnce(release);
     await openDialog();
-
     fireEvent.click(screen.getByRole('button', { name: 'Check Update' }));
-    expect(await screen.findByText('Checking for updates...')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000);
-      setAboutDialogVisible(true);
-    });
-    fireEvent.click(await screen.findByRole('button', { name: 'Check Update' }));
-    expect(await screen.findByText('Checking for updates...')).toBeTruthy();
-
-    // The abandoned check's deadline passes while the new check still runs.
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5_000);
-    });
-    expect(screen.getByText('Checking for updates...')).toBeTruthy();
-    expect(screen.queryByText('Error checking for updates')).toBeNull();
-
-    // The new check's own deadline still reports.
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(10_000);
-    });
-    expect(screen.getByText('Error checking for updates')).toBeTruthy();
+    await waitFor(() => expect(showUpdate).toHaveBeenCalledWith(release));
+    expect(mockCheckForAppUpdates).toHaveBeenCalledWith(false);
+    expect(screen.queryByText(/Version 0\.11\.20/)).toBeNull();
   });
 
-  it('turns a hung check into the error state after the deadline', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    // A connected-but-stalled response never settles (connectTimeout only
-    // bounds the connect phase); the deadline must rescue the dialog.
-    mockCheckForAppUpdates.mockImplementationOnce(() => new Promise(() => {}));
+  it('ignores a failed check abandoned by closing the dialog while a new check runs', async () => {
+    const first = Promise.withResolvers<never>();
+    const second = Promise.withResolvers<null>();
+    mockCheckForAppUpdates.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     await openDialog();
-
     fireEvent.click(screen.getByRole('button', { name: 'Check Update' }));
-    expect(await screen.findByText('Checking for updates...')).toBeTruthy();
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(15_000);
-    });
-    expect(screen.getByText('Error checking for updates')).toBeTruthy();
-
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5_000);
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Close dialog' }));
+    setAboutDialogVisible(true);
+    fireEvent.click(await screen.findByRole('button', { name: 'Check Update' }));
+    await act(async () => first.reject(new Error('Update check timed out')));
+    expect(screen.getByText('Checking for updates...')).toBeTruthy();
     expect(screen.queryByText('Error checking for updates')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Check Update' })).toBeTruthy();
+    await act(async () => second.resolve(null));
+    expect(screen.getByText('Already the latest version')).toBeTruthy();
   });
 });
 

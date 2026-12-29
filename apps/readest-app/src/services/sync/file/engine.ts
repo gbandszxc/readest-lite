@@ -30,6 +30,7 @@ import {
   isRemoteBookRowNewer,
   isRemoteBookMissingLocally,
   configChanged,
+  matchesRemoteConfig,
   mergeBookConfig,
   type ConfigSyncOptions,
   mergeBookMetadata,
@@ -623,10 +624,10 @@ export class FileSyncEngine {
             : local;
         const at = getPositionTime(merged) ?? merged.updatedAt;
         if (!merged.location || merged.positionTime?.isFirst) return;
-        if (
+        const download =
           options.strategy !== 'send' &&
-          (configChanged(local, merged) || at > (book.lastReadAt ?? 0))
-        ) {
+          (configChanged(local, merged) || at > (book.lastReadAt ?? 0));
+        if (download) {
           await this.store.saveBookConfig(book, merged);
           await this.store.updateBookMetadata({
             ...book,
@@ -636,12 +637,10 @@ export class FileSyncEngine {
           });
           result.configsDownloaded++;
         }
-        if (
+        const upload =
           options.strategy !== 'receive' &&
-          (!remote ||
-            remote.config.location !== merged.location ||
-            getPositionTime(remote.config) !== getPositionTime(merged))
-        ) {
+          (!remote || !matchesRemoteConfig(merged, remote, switches));
+        if (upload) {
           await this.pushBookConfig(book, merged, options.deviceId, switches, remote);
           result.configsUploaded++;
         }
@@ -654,7 +653,7 @@ export class FileSyncEngine {
             at,
           };
         }
-        result.booksSynced++;
+        if (download || upload) result.booksSynced++;
       } catch (error) {
         result.failures++;
         result.failedBooks.push({
@@ -1389,17 +1388,25 @@ export class FileSyncEngine {
                 // "Sync now" can't blind-overwrite state this device hasn't pulled
                 // yet. Only in two-way ('silent') mode — 'send' keeps the blind
                 // push. A failed read must leave the remote copy intact.
+                const remote = canPull ? await this.readBookConfig(book) : undefined;
                 let configToPush = config;
-                if (canPull) {
-                  const pull = await this.pullBookConfig(book, config, configOptions);
-                  if (pull.applied && pull.mergedConfig) {
-                    configToPush = pull.mergedConfig;
-                    // Persist the merged superset locally so this device
-                    // converges too, not just the remote.
-                    await this.store.saveBookConfig(book, pull.mergedConfig);
-                  }
+                let needsUpload = !remote;
+                if (remote && !matchesRemoteConfig(config, remote, configOptions)) {
+                  configToPush = mergeBookConfig(config, remote, configOptions).config;
+                  await this.store.saveBookConfig(book, configToPush);
+                  needsUpload = !matchesRemoteConfig(configToPush, remote, configOptions);
                 }
-                await this.pushBookConfig(book, configToPush, options.deviceId, configOptions);
+                if (needsUpload) {
+                  await this.pushBookConfig(
+                    book,
+                    configToPush,
+                    options.deviceId,
+                    configOptions,
+                    remote,
+                  );
+                  result.configsUploaded += 1;
+                  syncedHashes.add(book.hash);
+                }
                 // The open reader can advance config.json before its library
                 // window gets a chance to publish library.json.
                 const at = getPositionTime(configToPush);
@@ -1419,9 +1426,8 @@ export class FileSyncEngine {
                   };
                   allBooksMap.set(book.hash, updated);
                   if (canPull) await this.store.updateBookMetadata(updated);
+                  syncedHashes.add(book.hash);
                 }
-                result.configsUploaded += 1;
-                syncedHashes.add(book.hash);
               }
               // Covers ride along with the config-level sync, NOT with syncBooks:
               // the receiving device can't regenerate them without the book bytes.

@@ -15,7 +15,6 @@ import {
   buildRequestUrl,
   deleteDirectory,
   ensureDirectory,
-  getFile,
   getFileBinary,
   headFile,
   listDirectory,
@@ -23,6 +22,7 @@ import {
   putFile,
   putFileBinary,
 } from './client';
+import { createTextReader } from './textReader';
 
 /**
  * WebDAV implementation of {@link FileSyncProvider} — the first concrete
@@ -84,19 +84,32 @@ export const createWebDAVProvider = (settings: WebDAVSettings): FileSyncProvider
     password: settings.password,
   };
 
+  const rootPath = settings.syncFolder
+    ? { parent: normalizeRootPath(settings.rootPath), folder: settings.syncFolder }
+    : normalizeRootPath(settings.rootPath);
+  const text = createTextReader(config, rootPath);
+  const write = (path: string, put: () => Promise<void>) =>
+    wrap(async () => {
+      await put();
+      text.invalidate(path);
+    });
+
   const provider: FileSyncProvider = {
-    rootPath: settings.syncFolder
-      ? { parent: normalizeRootPath(settings.rootPath), folder: settings.syncFolder }
-      : normalizeRootPath(settings.rootPath),
-    readText: (path) => wrap(() => getFile(config, path)),
+    rootPath,
+    readText: (path) => wrap(() => text.read(path)),
     readBinary: (path) => wrap(() => getFileBinary(config, path)),
     head: (path): Promise<FileHead | null> => wrap(() => headFile(config, path)),
     list: (path): Promise<FileEntry[]> => wrap(() => listDirectory(config, path)),
-    writeText: (path, body, contentType) => wrap(() => putFile(config, path, body, contentType)),
+    writeText: (path, body, contentType) =>
+      write(path, () => putFile(config, path, body, contentType)),
     writeBinary: (path, body, contentType) =>
-      wrap(() => putFileBinary(config, path, body, contentType)),
+      write(path, () => putFileBinary(config, path, body, contentType)),
     ensureDir: (paths) => wrap(() => ensureDirectory(config, paths)),
-    deleteDir: (path) => wrap(() => deleteDirectory(config, path)),
+    deleteDir: (path) =>
+      wrap(async () => {
+        await deleteDirectory(config, path);
+        text.invalidateDirectory(path);
+      }),
   };
 
   if (isTauriAppPlatform()) {
@@ -115,6 +128,7 @@ export const createWebDAVProvider = (settings: WebDAVSettings): FileSyncProvider
           undefined,
           authHeaders() as unknown as Map<string, string>,
         );
+        text.invalidate(remotePath);
         return true;
       } catch (e) {
         throw mapError(e);

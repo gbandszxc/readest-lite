@@ -487,12 +487,13 @@ describe('mixed bookshelf stream in Chromium', () => {
       });
     });
   }
-  // A phone grid shows the cloud state on the cover and no other buttons (#8822).
-  it('shows no book action buttons in an auto grid at 390px, only 44px cover badges', async () => {
+  it('keeps the whole card as the only tap target for local and cloud books at 390px', async () => {
     await page.viewport(390, 900);
     const grid: ShelfSection = {
       definition: { ...createBookshelf('books', 'books'), layout: 'grid' },
-      items: books(12),
+      items: books(12).map((book, i) =>
+        i % 2 ? { ...book, uploadedAt: 1 } : { ...book, downloadedAt: 1 },
+      ),
     };
     const { container } = render(
       <div style={{ width: 390, height: 900 }}>
@@ -507,11 +508,15 @@ describe('mixed bookshelf stream in Chromium', () => {
     await waitFor(() => expect(container.querySelectorAll('.book-item').length).toBeGreaterThan(3));
     const items = [...container.querySelectorAll<HTMLElement>('.book-item')];
     for (const item of items) {
-      const buttons = [...item.querySelectorAll('button')].filter((b) => b.checkVisibility());
-      expect(buttons.length, item.textContent!).toBe(1);
-      expect(buttons[0]!.querySelector('.book-cloud-badge')?.checkVisibility()).toBe(true);
-      const { width, height } = buttons[0]!.getBoundingClientRect();
-      expect([width, height]).toEqual([44, 44]);
+      const card = item.closest<HTMLElement>('[role="button"]')!;
+      const actions = [...item.querySelectorAll('button, [role="button"]')];
+      expect(
+        actions.filter((action) => action.checkVisibility()),
+        item.textContent!,
+      ).toHaveLength(0);
+      const { width, height } = card.getBoundingClientRect();
+      expect(width).toBeGreaterThanOrEqual(44);
+      expect(height).toBeGreaterThanOrEqual(44);
     }
   });
   for (const width of [640, 768, 1440]) {
@@ -805,6 +810,26 @@ describe('mixed bookshelf stream in Chromium', () => {
       });
     }
   }
+  it('includes the first covers before the first resize callback on a return to the top', async () => {
+    const shelf = (
+      <div style={{ width: 390, height: 700 }}>
+        <BookshelfStream
+          sections={[section('books', 'grid', 120)]}
+          autoColumns={false}
+          fixedColumns={3}
+          renderItem={renderItem}
+          scrollKey='at-top'
+        />
+      </div>
+    );
+    const first = render(shelf);
+    await waitFor(() => expect(first.container.querySelector('[data-book="2"]')).toBeTruthy());
+    first.unmount();
+    const second = render(shelf);
+    expect(second.container.querySelector('[data-book="2"]')).toBeTruthy();
+    expect(second.container.querySelector('[data-book="119"]')).toBeNull();
+  });
+
   it('returns to the same place after the library remounts (opening a book and coming back)', async () => {
     const shelves = (count: number) => [
       section('reading', 'carousel', 12),

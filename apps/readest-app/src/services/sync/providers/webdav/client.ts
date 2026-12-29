@@ -477,7 +477,7 @@ const requestWithMethod = async (
   config: WebDAVConfig,
   path: string,
   method: string,
-  init: { headers?: Record<string, string>; body?: BodyInit | null } = {},
+  init: { headers?: Record<string, string>; body?: BodyInit | null; cache?: RequestCache } = {},
 ): Promise<Response> => {
   const url = buildUrl(config.serverUrl, path);
   const fetchFn = getFetch();
@@ -494,7 +494,7 @@ const requestWithMethod = async (
       const response = await fetchWithTimeout(
         fetchFn,
         url,
-        { method, headers, body: init.body ?? null },
+        { method, headers, body: init.body ?? null, cache: init.cache },
         timeoutForMethod(method),
       );
       if (attempt + 1 >= attempts || ![408, 429, 500, 502, 503, 504].includes(response.status)) {
@@ -503,11 +503,13 @@ const requestWithMethod = async (
       await response.body?.cancel();
     } catch (e) {
       if (attempt + 1 >= attempts) {
-        throw new WebDAVRequestError(
+        const error = new WebDAVRequestError(
           (e instanceof Error ? e.message : String(e)) || 'Network error',
           undefined,
           'NETWORK',
         );
+        error.cause = e;
+        throw error;
       }
     }
     await new Promise((resolve) => setTimeout(resolve, 250 * 2 ** attempt));
@@ -527,13 +529,18 @@ const isMissingFile = async (config: WebDAVConfig, path: string, status: number)
   return false;
 };
 
-/**
- * GET a file's content. Returns `null` when the server replies 404, so the
- * caller can treat "first push" as a non-error code path. Any other
- * non-2xx surfaces as a `WebDAVRequestError` with the status attached.
- */
-export const getFile = async (config: WebDAVConfig, path: string): Promise<string | null> => {
-  const response = await requestWithMethod(config, path, 'GET');
+/** A 304 is meaningful only to a caller that supplied a validator for its own copy. */
+export const getTextResponse = async (
+  config: WebDAVConfig,
+  path: string,
+  etag?: string,
+): Promise<Response | null> => {
+  const response = await requestWithMethod(config, path, 'GET', {
+    // Keep authenticated reads independent of the browser's shared HTTP cache.
+    cache: 'no-store',
+    headers: etag ? { 'If-None-Match': etag } : undefined,
+  });
+  if (etag && response.status === 304) return response;
   if (await isMissingFile(config, path, response.status)) return null;
   if (response.status === 401 || response.status === 403) {
     throw new WebDAVRequestError('Authentication failed', response.status, 'AUTH_FAILED');
@@ -541,7 +548,13 @@ export const getFile = async (config: WebDAVConfig, path: string): Promise<strin
   if (response.status < 200 || response.status >= 300) {
     throw new WebDAVRequestError(`GET failed with status ${response.status}`, response.status);
   }
-  return response.text();
+  return response;
+};
+
+/** GET text, returning null for a missing file. */
+export const getFile = async (config: WebDAVConfig, path: string): Promise<string | null> => {
+  const response = await getTextResponse(config, path);
+  return response?.text() ?? null;
 };
 
 /**

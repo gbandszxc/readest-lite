@@ -5,7 +5,7 @@
  * `eink-contrast` in ink, while every button's label turns ink. The other
  * daisyUI colors kept their fill under an ink label: the update dialog's
  * yellow "DOWNLOAD & INSTALL" read light grey on yellow in dark themes.
- * They are paper with an ink rule now, and the update dialog's one action
+ * They are paper with an ink rule now, and the update dialog's primary action
  * is solid ink. Off e-ink, that button's label was the theme's paper, white
  * on yellow in light themes.
  *
@@ -24,7 +24,7 @@ vi.mock('@/context/EnvContext', () => ({
 }));
 vi.mock('@/components/Dialog', () => ({ default: () => null }));
 vi.mock('@/utils/version', () => ({ getAppVersion: () => '0.12.26' }));
-vi.mock('@/helpers/updater', () => ({ checkForAppUpdates: vi.fn() }));
+vi.mock('@/helpers/updater', () => ({ checkForAppUpdates: vi.fn(), ignoreUpdate: vi.fn() }));
 vi.mock('@/utils/transfer', () => ({ tauriDownload: vi.fn() }));
 vi.mock('@/utils/bridge', () => ({ installPackage: vi.fn() }));
 
@@ -135,7 +135,7 @@ describe.each([
   ['default-light', true],
   ['default-dark', true],
 ] as const)('the update dialog in %s (e-ink: %s)', (theme, eink) => {
-  it('has a readable DOWNLOAD & INSTALL button', async () => {
+  it('has a readable Update now button', async () => {
     setMode(theme, eink);
     await act(async () => {
       render(
@@ -144,12 +144,13 @@ describe.each([
             version: '0.12.27',
             name: 'Readest-Lite-0.12.27-android-arm64.apk',
             url: 'https://github.com',
+            releaseUrl: 'https://github.com/gbandszxc/readest-lite/releases/tag/0.12.27',
           }}
         />,
       );
     });
     const button = [...document.querySelectorAll('button')].find(
-      (b) => b.textContent === 'DOWNLOAD & INSTALL',
+      (b) => b.textContent === 'Update now',
     )!;
     // Enabled: the update was found.
     expect(button.className).not.toContain('btn-disabled');

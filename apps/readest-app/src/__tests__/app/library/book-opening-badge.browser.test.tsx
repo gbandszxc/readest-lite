@@ -231,15 +231,18 @@ describe('the Opening badge', () => {
     expect(box('.bookitem-main').toJSON()).toEqual(before.toJSON());
   });
 
-  // The button is taller than the band, so its top edge would show above it.
-  it('takes the place of the cloud button on a phone cover', async () => {
+  it('shows Opening on a cloud-only phone cover until a failed open settles', async () => {
     await page.viewport(390, 844);
-    renderItem('grid', 'crop', { ...book, uploadedAt: 1 });
-    const cloudButtons = () => document.querySelectorAll('.book-cloud-badge').length;
-    expect(cloudButtons()).toBe(1);
+    const cloudBook = { ...book, uploadedAt: 1 };
+    const pending = Promise.withResolvers<boolean>();
+    openBook.mockReturnValueOnce(pending.promise);
+    renderItem('grid', 'crop', cloudBook);
+
     tap();
-    await waitFor(() => expect(badge()).not.toBeNull());
-    expect(cloudButtons()).toBe(0);
+    await waitFor(() => expect(openBook).toHaveBeenCalledExactlyOnceWith(cloudBook));
+    expect(badge()!.checkVisibility()).toBe(true);
+    await act(async () => pending.resolve(false));
+    expect(badge()).toBeNull();
   });
 
   it.each(['default-light', 'default-dark'])('is ink with paper text (%s)', async (theme) => {
