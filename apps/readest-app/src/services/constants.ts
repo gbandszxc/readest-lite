@@ -98,7 +98,6 @@ export const DEFAULT_SYSTEM_SETTINGS: Partial<SystemSettings> = {
   openBookInNewWindow: true,
   alwaysShowStatusBar: false,
   autoCheckUpdates: true,
-  updateChannel: 'stable',
   screenWakeLock: false,
   autohideCursor: true,
   screenBrightness: -1, // -1~100, -1 for system default
@@ -835,21 +834,6 @@ export const BOOK_IDS_SEPARATOR = '+';
 export const DOWNLOAD_READEST_URL = 'https://readest.com?utm_source=readest_web';
 
 export const READEST_WEB_BASE_URL = 'https://web.readest.com';
-
-const LATEST_DOWNLOAD_BASE_URL =
-  'https://github.com/gbandszxc/readest-lite/releases/latest/download';
-
-export const READEST_UPDATER_FILE = `${LATEST_DOWNLOAD_BASE_URL}/latest.json`;
-
-export const READEST_CHANGELOG_FILE = `${LATEST_DOWNLOAD_BASE_URL}/release-notes.json`;
-
-export const READEST_NIGHTLY_UPDATER_FILE = `${LATEST_DOWNLOAD_BASE_URL}/latest.json`;
-
-// Public (verification) key, identical to src-tauri/tauri.conf.json `updater.pubkey`.
-// Used to verify nightly artifacts in the custom install flows (portable /
-// AppImage / Android). Safe to embed — it is a public key.
-export const READEST_UPDATER_PUBKEY =
-  'dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDExNEM1NzIxRTcwRjZEOTIKUldTU2JRL25JVmRNRVY0ME0vQXFYN1dpS21aWUVhTzNDNll4bjVxWmpFWnVkaWNCWlE1cjB1VEsK';
 
 export const READEST_PUBLIC_STORAGE_BASE_URL = 'https://storage.readest.com';
 

@@ -1,334 +1,143 @@
-name: Release Readest
+name: Release Readest Lite
 
-on:
-  workflow_dispatch:
-  release:
-    types: [published]
+on: workflow_dispatch
 
-permissions: read-all
+permissions:
+  contents: read
+
+concurrency: release
+
+defaults:
+  run:
+    shell: pwsh
 
 jobs:
-  get-release:
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    outputs:
-      release_id: ${{ steps.get-release.outputs.release_id }}
-      release_tag: ${{ steps.get-release.outputs.release_tag }}
-      release_note: ${{ steps.get-release-notes.outputs.release_note }}
-      release_version: ${{ steps.get-release-notes.outputs.release_version }}
-
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: setup node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
-      - name: get version
-        run: echo "PACKAGE_VERSION=$(node -p "require('./apps/readest-app/package.json').version")" >> $GITHUB_ENV
-      - name: get release
-        id: get-release
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
-        with:
-          retries: 3
-          script: |
-            const { data } = await github.rest.repos.getLatestRelease({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-            })
-            core.setOutput('release_id', data.id);
-            core.setOutput('release_tag', data.tag_name);
-      - name: get release notes
-        id: get-release-notes
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
-        with:
-          script: |
-            const fs = require('fs');
-            const version = require('./apps/readest-app/package.json').version;
-            const releaseNotesFileContent = fs.readFileSync('./apps/readest-app/release-notes.json', 'utf8');
-            const releaseNotes = JSON.parse(releaseNotesFileContent).releases[version] || {};
-            const notes = releaseNotes.notes || [];
-            const releaseNote = notes.map((note, index) => `${index + 1}. ${note}`).join(' ');
-            console.log('Formatted release note:', releaseNote);
-            core.setOutput('release_version', version);
-            core.setOutput('release_note', releaseNote);
-
-  update-release:
-    permissions:
-      contents: write
-    runs-on: ubuntu-latest
-    needs: get-release
-
-    steps:
-      - name: update release
-        id: update-release
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
-        env:
-          release_id: ${{ needs.get-release.outputs.release_id }}
-          release_tag: ${{ needs.get-release.outputs.release_tag }}
-          release_note: ${{ needs.get-release.outputs.release_note }}
-        with:
-          retries: 3
-          script: |
-            const { data } = await github.rest.repos.generateReleaseNotes({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              tag_name: process.env.release_tag,
-            })
-            const notes = process.env.release_note.split(/\d+\.\s/).filter(Boolean);
-            const formattedNotes = notes.map(note => `* ${note.trim()}`).join("\n");
-            const body = `## Release Highlights\n${formattedNotes}\n\n${data.body}`;
-            core.setOutput('release_description', body);
-
-            await github.rest.repos.updateRelease({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              release_id: process.env.release_id,
-              body: body,
-              draft: false,
-              prerelease: false
-            })
-
-  build-tauri:
-    needs: get-release
-    permissions:
-      contents: write
-      # Required by actions/attest-build-provenance: id-token mints the Sigstore
-      # OIDC identity, attestations writes the provenance to the repo's store.
-      id-token: write
-      attestations: write
+  build:
     strategy:
       fail-fast: false
       matrix:
-        config:
-          # Android ARM64 APK; `arch` names the APK and its updater key
-          # (android-<arch>, see src/helpers/updater.ts::getAndroidPlatformKey).
-          - os: ubuntu-latest
-            release: android
-            arch: arm64
-            rust_target: aarch64-linux-android
-            android_args: '-t aarch64'
-          - os: macos-latest
-            release: macos
-            arch: aarch64
-            rust_target: aarch64-apple-darwin
-            args: '--target aarch64-apple-darwin --bundles dmg'
-          - os: windows-latest
-            release: windows
-            arch: x86_64
-            rust_target: x86_64-pc-windows-msvc
-            args: '--target x86_64-pc-windows-msvc --bundles nsis'
-
-    runs-on: ${{ matrix.config.os }}
-    # An Android build is capped at 90 below; the job backstop leaves room for
-    # setup and signing on top of that.
-    timeout-minutes: ${{ matrix.config.release == 'android' && 110 || 90 }}
+        include:
+          - runner: ubuntu-latest
+            target: aarch64-linux-android
+            package: android-arm64.apk
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            package: windows-x86_64.exe
+            bundle: nsis
+          - runner: macos-latest
+            target: aarch64-apple-darwin
+            package: macos-arm64.dmg
+            bundle: dmg
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 110
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192
+      NEXT_PUBLIC_APP_PLATFORM: tauri
+      TARGET: ${{ matrix.target }}
+      BUNDLE: ${{ matrix.bundle }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: initialize git submodules
-        run: git submodule update --init --recursive
-
-      - name: setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - name: setup node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+      - if: runner.os == 'Windows'
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version: 24
           cache: pnpm
-
-      - name: setup Java (for Android build only)
-        if: matrix.config.release == 'android'
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8
         with:
-          distribution: 'zulu'
-          java-version: '17'
-
-      - name: setup Android SDK (for Android build only)
-        if: matrix.config.release == 'android'
-        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
-        with:
-          # The obsolete `tools` package (part of the action's default) no
-          # longer exists in the SDK repository and makes sdkmanager fail.
-          packages: 'platform-tools'
-
-      - name: install NDK (for Android build only)
-        if: matrix.config.release == 'android'
-        run: sdkmanager "ndk;28.2.13676358"
-
-      - name: install dependencies
-        run: pnpm install --frozen-lockfile --prefer-offline
-
-      - name: copy pdfjs-dist and simplecc-dist to public directory
-        run: pnpm --filter @readest/readest-app setup-vendors
-
-      - name: install Rust stable
-        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
-        with:
-          targets: ${{ matrix.config.rust_target }}
-
-      # Cargo checks out git dependencies whole (the turso crates in the root
-      # Cargo.toml's [patch.crates-io], and localsend with its Flutter
-      # submodule), and a turso test fixture and Flutter's deeper files run
-      # past 260 characters under ~/.cargo/git/checkouts. Cargo's libgit2
-      # refuses such paths unless core.longpaths is set (#8305).
-      - name: allow long paths in cargo git checkouts (Windows only)
-        if: matrix.config.os == 'windows-latest'
-        run: git config --global core.longpaths true
-
+          toolchain: stable
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@df37377b3192c40600c03a34012e0a8131f55926 # v2
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @readest/readest-app setup-vendors
+      - name: Test release selection and installation
+        if: runner.os == 'Linux'
+        working-directory: apps/readest-app
+        run: pnpm test --run src/__tests__/helpers/updater.test.ts src/__tests__/components/UpdaterWindow.test.tsx
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        if: runner.os == 'Linux'
         with:
-          key: ${{ matrix.config.os }}-${{ matrix.config.release }}-${{ matrix.config.arch }}-cargo
-
-      - name: create .env.local file for Next.js
+          distribution: zulu
+          java-version: 17
+      - name: Initialize Android project
+        if: runner.os == 'Linux'
+        working-directory: apps/readest-app
         run: |
-          echo "NEXT_PUBLIC_APP_PLATFORM=tauri" >> .env.local
-          cp .env.local apps/readest-app/.env.local
-
-      - name: prepare Android project
-        if: matrix.config.release == 'android'
-        env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
-        run: |
-          cd apps/readest-app/
-          rm -rf src-tauri/gen/android
-          pnpm tauri android init
+          $env:NDK_HOME = "$env:ANDROID_HOME/ndk/28.2.13676358"
+          & "$env:ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;28.2.13676358' 'platforms;android-36'
+          "NDK_HOME=$env:NDK_HOME" >> $env:GITHUB_ENV
+          Move-Item -LiteralPath src-tauri/gen/android -Destination "$env:RUNNER_TEMP/android-template"
+          pnpm tauri android init --ci
           pnpm tauri icon public/icon.png
-          git checkout .
-
-      - name: configure Android signing
-        if: matrix.config.release == 'android'
+          git restore -- .
+      - name: Configure APK signing
+        if: runner.os == 'Linux'
         working-directory: apps/readest-app/src-tauri/gen/android
         env:
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          KEY: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          set -euo pipefail
-          umask 077
-          printf '%s' "${ANDROID_KEY_BASE64:?}" | base64 --decode > "$RUNNER_TEMP/keystore.jks"
-          printf 'keyAlias=%s\npassword=%s\nstoreFile=%s\n' \
-            "${ANDROID_KEY_ALIAS:?}" "${ANDROID_KEY_PASSWORD:?}" "$RUNNER_TEMP/keystore.jks" > keystore.properties
-
-      - name: build Android apk
-        if: matrix.config.release == 'android'
-        timeout-minutes: 90
+          $path = "$env:RUNNER_TEMP/keystore.jks"
+          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:KEY))
+          "keyAlias=$env:ALIAS", "password=$env:PASSWORD", "storeFile=$path" | Set-Content keystore.properties
+      - name: Build installer
         working-directory: apps/readest-app
-        env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
         run: |
-          version=${{ needs.get-release.outputs.release_version }}
-          apk=Readest_${version}_${{ matrix.config.arch }}.apk
-          pnpm tauri android build ${{ matrix.config.android_args }} --apk
-          cp src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk $apk
-
-      - name: sign Android update
-        if: matrix.config.release == 'android'
+          if ($env:BUNDLE) {
+            pnpm tauri build --target $env:TARGET --bundles $env:BUNDLE
+            $ext = if ($IsWindows) { 'exe' } else { 'dmg' }
+            $file = Get-ChildItem "../../target/$env:TARGET/release/bundle/$env:BUNDLE/*.$ext"
+          } else {
+            pnpm tauri android build -t aarch64 --apk --ci
+            $file = Get-Item src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk
+          }
+          if ($LASTEXITCODE -ne 0 -or @($file).Count -ne 1) { throw 'Expected one installer' }
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $name = "Readest-Lite-$version-${{ matrix.package }}"
+          Copy-Item -LiteralPath $file.FullName -Destination $name
+          "INSTALLER=$name" >> $env:GITHUB_ENV
+      - name: Sign installer
         working-directory: apps/readest-app
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: pnpm tauri signer sign Readest_${{ needs.get-release.outputs.release_version }}_${{ matrix.config.arch }}.apk
-
-      - name: upload Android apk and signature
-        if: matrix.config.release == 'android'
-        working-directory: apps/readest-app
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ needs.get-release.outputs.release_tag }}
-        run: |
-          apk=Readest_${{ needs.get-release.outputs.release_version }}_${{ matrix.config.arch }}.apk
-          ../../.github/scripts/retry.sh gh release upload "$RELEASE_TAG" "$apk" "$apk.sig" --clobber
-
-      - name: attest Android apk
-        if: matrix.config.release == 'android'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        run: pnpm tauri signer sign $env:INSTALLER
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          subject-path: apps/readest-app/Readest_${{ needs.get-release.outputs.release_version }}_${{ matrix.config.arch }}.apk
+          name: ${{ matrix.package }}
+          path: apps/readest-app/Readest-Lite-*
+          if-no-files-found: error
+          compression-level: 0
 
-      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1.0.1
-        id: tauri
-        if: matrix.config.release != 'android'
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          NODE_OPTIONS: '--max-old-space-size=8192'
-        with:
-          projectPath: apps/readest-app
-          tauriScript: pnpm tauri
-          releaseId: ${{ needs.get-release.outputs.release_id }}
-          releaseBody: ${{ needs.get-release.outputs.release_note }}
-          args: ${{ matrix.config.args || '' }}
-          # Retries each asset upload and the latest.json merge on a transient
-          # GitHub error. It also reruns a failed build, which is incremental
-          # and so fails again quickly when the failure is real.
-          retryAttempts: 2
-
-      # Attest the freshly built desktop bundles (installers, dmg, updater
-      # archives + their .sig). tauri-action reports their on-disk paths as a
-      # JSON array; fromJSON('"\n"') yields a real newline to join them into
-      # the newline-delimited list subject-path expects.
-      - name: attest desktop bundles
-        if: matrix.config.release != 'android' && steps.tauri.outputs.artifactPaths != ''
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: ${{ join(fromJSON(steps.tauri.outputs.artifactPaths), fromJSON('"\n"')) }}
-
-      - name: upload release notes to GitHub release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        # Runs on every leg; Windows would default to pwsh, which cannot run
-        # the retry script.
-        shell: bash
-        run: |
-          echo "Uploading release notes to GitHub release"
-          .github/scripts/retry.sh gh release upload ${{ needs.get-release.outputs.release_tag }} apps/readest-app/release-notes.json --clobber
-
-  # Runs once after build-tauri, so the Android leg does not race the desktop
-  # legs that tauri-action updates latest.json for.
-  update-android-latest-json:
-    needs: [get-release, build-tauri]
-    if: ${{ !cancelled() && needs.build-tauri.result == 'success' }}
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
     permissions:
       contents: write
-    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
-          sparse-checkout: .github/scripts
-
-      - name: download and update latest.json for Android release
+          persist-credentials: false
+          sparse-checkout: apps/readest-app/package.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: installers
+          merge-multiple: true
+      - name: Publish all three signed installers
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
-          tag=${{ needs.get-release.outputs.release_tag }}
-          version=${{ needs.get-release.outputs.release_version }}
-
-          if ! .github/scripts/retry.sh gh release download "$tag" --pattern "latest.json" --clobber; then
-            echo '{"platforms":{}}' > latest.json
-          fi
-          if ! jq empty latest.json 2>/dev/null; then
-            echo "::error::Existing latest.json is not valid JSON; aborting."
-            exit 1
-          fi
-
-          .github/scripts/retry.sh gh release download "$tag" --pattern "Readest_${version}_arm64.apk.sig" --clobber
-
-          apk=Readest_${version}_arm64.apk
-          # A separate assignment so a missing .sig fails the step (set -e).
-          sig=$(cat ${apk}.sig)
-          jq --arg url "https://github.com/${{ github.repository }}/releases/download/${tag}/${apk}" \
-              --arg sig "$sig" \
-              --arg key "android-arm64" \
-              '.platforms[$key] = {signature: $sig, url: $url}' latest.json > tmp.$$.json && mv tmp.$$.json latest.json
-
-          echo "Uploading updated latest.json to GitHub release"
-          .github/scripts/retry.sh gh release upload "$tag" latest.json --clobber
+          $version = (Get-Content apps/readest-app/package.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Expected x.y.z' }
+          $files = foreach ($package in 'android-arm64.apk', 'windows-x86_64.exe', 'macos-arm64.dmg') {
+            $path = "installers/Readest-Lite-$version-$package"
+            Get-Item -LiteralPath $path, "$path.sig" -ErrorAction Stop
+          }
+          gh release create "v$version" @($files.FullName) --target $env:GITHUB_SHA --title "Readest Lite $version" --generate-notes

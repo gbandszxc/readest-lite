@@ -39,7 +39,6 @@ tauri-build = { version = "2", features = ["codegen"] }
 [dependencies]
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
-semver = "1"
 base64 = "0.22"
 psl = "2" # Validate response cookie domains before updating the browser session.
 minisign-verify = "0.2"
@@ -198,18 +197,8 @@ tauri-plugin-dialog = "2"
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-cli = "2"
 tauri-plugin-single-instance = "2"
-# Without the default `zip` feature: it only unpacks Tauri v1 update bundles, and
-# ours are plain installers. It brings in a vulnerable zip 4 on Windows.
-tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls"] }
 tauri-plugin-window-state = "2"
 discord-rich-presence = "1.0.0"
-
-[target.'cfg(any(target_os = "macos", windows))'.dependencies]
-# Only turns on system proxies for the updater, whose own `system-proxy` feature
-# (a default) can't be named: its `feat/cef` fork (.cargo/cef.toml) lacks it.
-updater-reqwest = { package = "reqwest", version = "0.13", default-features = false, features = [
-  "system-proxy",
-] }
 
 [target.'cfg(windows)'.dependencies]
 # The notification area icon (src/windows/tray.rs). Windows only, so Linux

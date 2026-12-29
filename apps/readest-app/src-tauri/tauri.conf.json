@@ -193,8 +193,7 @@
         "role": "Viewer",
         "rank": "Owner"
       }
-    ],
-    "createUpdaterArtifacts": true
+    ]
   },
   "plugins": {
     "fs": {
@@ -239,12 +238,6 @@
       "desktop": {
         "schemes": ["readest"]
       }
-    },
-    "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDExNEM1NzIxRTcwRjZEOTIKUldTU2JRL25JVmRNRVY0ME0vQXFYN1dpS21aWUVhTzNDNll4bjVxWmpFWnVkaWNCWlE1cjB1VEsK",
-      "endpoints": [
-        "https://github.com/gbandszxc/readest-lite/releases/latest/download/latest.json"
-      ]
     },
     "webview-upgrade": {
       "minUpgradeMajor": 121,

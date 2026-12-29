@@ -683,7 +683,7 @@ export class NativeAppService extends BaseAppService {
   override hasSafeAreaInset = OS_TYPE === 'ios' || OS_TYPE === 'android';
   override hasHaptics = OS_TYPE === 'ios' || OS_TYPE === 'android';
   override hasUpdater =
-    OS_TYPE !== 'ios' &&
+    ['android', 'windows', 'macos'].includes(OS_TYPE) &&
     !process.env['NEXT_PUBLIC_DISABLE_UPDATER'] &&
     !window.__READEST_UPDATER_DISABLED;
   // orientation lock is not supported on iPad

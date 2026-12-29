@@ -3,8 +3,7 @@ import Image from 'next/image';
 import { invoke } from '@tauri-apps/api/core';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
-import { useSettingsStore } from '@/store/settingsStore';
-import { checkForAppUpdates, checkAppReleaseNotes } from '@/helpers/updater';
+import { checkForAppUpdates } from '@/helpers/updater';
 import { CHECK_UPDATE_TIMEOUT_MS, UPDATE_ERROR_DISPLAY_MS } from '@/services/constants';
 import { isTauriAppPlatform } from '@/services/environment';
 import { parseWebViewInfo } from '@/utils/ua';
@@ -15,6 +14,7 @@ import SupportLinks from './SupportLinks';
 import LegalLinks from './LegalLinks';
 import StoreRatingLink from './StoreRatingLink';
 import Dialog from './Dialog';
+import { showUpdate } from './UpdaterWindow';
 import Link from './Link';
 
 export const setAboutDialogVisible = (visible: boolean) => {
@@ -32,7 +32,6 @@ type UpdateStatus = 'checking' | 'updating' | 'updated' | 'error';
 export const AboutWindow = () => {
   const _ = useTranslation();
   const { appService } = useEnv();
-  const { settings } = useSettingsStore();
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus | null>(null);
   const [browserInfo, setBrowserInfo] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -82,11 +81,10 @@ export const AboutWindow = () => {
   const handleCheckUpdate = async () => {
     const checkId = ++checkIdRef.current;
     setUpdateStatus('checking');
-    // The manifest requests have no read timeout, so bound the wait here.
     let deadline: ReturnType<typeof setTimeout> | undefined;
     try {
       const hasUpdate = await Promise.race([
-        checkForAppUpdates(_, false, settings.updateChannel),
+        checkForAppUpdates(false),
         new Promise<never>((_resolve, reject) => {
           deadline = setTimeout(
             () => reject(new Error('Update check timed out')),
@@ -96,6 +94,7 @@ export const AboutWindow = () => {
       ]);
       if (checkId !== checkIdRef.current) return;
       if (hasUpdate) {
+        showUpdate(hasUpdate);
         handleClose();
       } else {
         setUpdateStatus('updated');
@@ -106,15 +105,6 @@ export const AboutWindow = () => {
       setUpdateStatus('error');
     } finally {
       clearTimeout(deadline);
-    }
-  };
-
-  const handleShowRecentUpdates = async () => {
-    const hasNotes = await checkAppReleaseNotes(false);
-    if (hasNotes) {
-      handleClose();
-    } else {
-      setUpdateStatus('error');
     }
   };
 
@@ -174,10 +164,10 @@ export const AboutWindow = () => {
               </button>
             </div>
             <div className='my-1 h-5'>
-              {!updateStatus && (
+              {appService?.hasUpdater && !updateStatus && (
                 <button
                   className='btn btn-sm btn-primary cursor-pointer p-1 text-xs'
-                  onClick={appService?.hasUpdater ? handleCheckUpdate : handleShowRecentUpdates}
+                  onClick={handleCheckUpdate}
                 >
                   {_('Check Update')}
                 </button>

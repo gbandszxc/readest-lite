@@ -260,7 +260,6 @@ export interface SystemSettings {
   openBookInNewWindow: boolean;
   ttsNarrationSkipSeconds?: number;
   autoCheckUpdates: boolean;
-  updateChannel: 'stable' | 'nightly';
   screenWakeLock: boolean;
   autohideCursor: boolean;
   screenBrightness: number;

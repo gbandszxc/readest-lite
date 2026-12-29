@@ -60,10 +60,10 @@ mod localsend;
 mod macos;
 mod media_proxy;
 mod mobi_parser;
-mod nightly_update;
 mod parser_common;
 mod pdf_parser;
 mod range_file;
+mod release_update;
 mod transfer_file;
 mod tts_pack;
 mod web_browser;
@@ -657,9 +657,7 @@ pub fn run() {
             localsend::commands::localsend_cancel_receive,
             localsend::commands::localsend_send_files,
             localsend::commands::localsend_cancel_send,
-            nightly_update::verify_update_signature,
-            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-            nightly_update::install_nightly_update,
+            release_update::prepare_update,
         ])
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_persisted_scope::init())
@@ -704,9 +702,6 @@ pub fn run() {
     );
 
     let builder = builder.plugin(tauri_plugin_deep_link::init());
-
-    #[cfg(desktop)]
-    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
     // Strip invalid geometry from the saved window state before the
     // window-state plugin loads it, so a bad `.window-state.json` (e.g. the

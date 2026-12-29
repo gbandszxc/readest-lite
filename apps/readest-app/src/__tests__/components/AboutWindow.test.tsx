@@ -35,13 +35,10 @@ vi.mock('@/context/EnvContext', () => ({
   useEnv: () => mockEnv,
 }));
 
-vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: () => ({ settings: { updateChannel: 'stable' } }),
-}));
+vi.mock('@/components/UpdaterWindow', () => ({ showUpdate: vi.fn() }));
 
 vi.mock('@/helpers/updater', () => ({
   checkForAppUpdates: mockCheckForAppUpdates,
-  checkAppReleaseNotes: vi.fn(),
 }));
 
 vi.mock('@/services/constants', () => ({

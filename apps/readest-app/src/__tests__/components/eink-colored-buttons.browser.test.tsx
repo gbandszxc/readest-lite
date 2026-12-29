@@ -19,9 +19,6 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string) => s,
 }));
-vi.mock('@/hooks/useTranslator', () => ({
-  useTranslator: () => ({ translate: async (input: string[]) => input }),
-}));
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService: { hasUpdater: true } }),
 }));
@@ -32,24 +29,9 @@ vi.mock('next/image', () => ({ __esModule: true, default: () => null }));
 vi.mock('@/components/Dialog', () => ({ default: () => null }));
 vi.mock('@/components/Link', () => ({ default: () => null }));
 vi.mock('@/utils/version', () => ({ getAppVersion: () => '0.12.26' }));
-vi.mock('@/helpers/updater', () => ({
-  getAndroidPlatformKey: () => 'android-arm64',
-  setLastShownReleaseNotesVersion: vi.fn(),
-}));
-vi.mock('@tauri-apps/plugin-os', () => ({ type: () => 'linux', arch: () => 'x86_64' }));
-vi.mock('@tauri-apps/plugin-updater', () => ({
-  check: async () => ({ currentVersion: '0.12.26', version: '0.12.27' }),
-  Update: class {},
-}));
-vi.mock('@tauri-apps/plugin-process', () => ({ relaunch: vi.fn(), exit: vi.fn() }));
-vi.mock('@tauri-apps/plugin-http', () => ({ fetch: vi.fn() }));
-vi.mock('@tauri-apps/plugin-shell', () => ({ Command: { create: vi.fn() } }));
+vi.mock('@/helpers/updater', () => ({ checkForAppUpdates: vi.fn() }));
 vi.mock('@/utils/transfer', () => ({ tauriDownload: vi.fn() }));
-vi.mock('@/utils/bridge', () => ({
-  installPackage: vi.fn(),
-  verifyUpdateSignature: vi.fn(),
-  installNightlyUpdate: vi.fn(),
-}));
+vi.mock('@/utils/bridge', () => ({ installPackage: vi.fn() }));
 
 const { UpdaterContent } = await import('@/components/UpdaterWindow');
 await import('@/styles/globals.css');
@@ -166,7 +148,15 @@ describe.each([
   it('has a readable DOWNLOAD & INSTALL button', async () => {
     setMode(theme, eink);
     await act(async () => {
-      render(<UpdaterContent latestVersion='0.12.27' />);
+      render(
+        <UpdaterContent
+          update={{
+            version: '0.12.27',
+            name: 'Readest-Lite-0.12.27-android-arm64.apk',
+            url: 'https://github.com',
+          }}
+        />,
+      );
     });
     const button = [...document.querySelectorAll('button')].find(
       (b) => b.textContent === 'DOWNLOAD & INSTALL',
