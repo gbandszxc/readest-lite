@@ -1,6 +1,15 @@
 name: Release Readest Lite
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      macos_runner:
+        description: macOS build host (both produce ARM64)
+        type: choice
+        default: macos-latest
+        options:
+          - macos-latest
+          - macos-26-intel
 
 permissions:
   contents: read
@@ -24,7 +33,7 @@ jobs:
             target: x86_64-pc-windows-msvc
             package: windows-x86_64.exe
             bundle: nsis
-          - runner: macos-latest
+          - runner: ${{ inputs.macos_runner }}
             target: aarch64-apple-darwin
             package: macos-arm64.dmg
             bundle: dmg
