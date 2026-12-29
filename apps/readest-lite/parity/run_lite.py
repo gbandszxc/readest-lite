@@ -3,8 +3,8 @@
 Writes OUT/captures.jsonl (capture.js per step), OUT/timing.json (per step: handler time and the
 latency of the first and last frame), OUT/ipc.json (every Tauri command called, and how it ended:
 ipc-log.js) and OUT/step-NNN.pgm (the frame shown when the step was captured). Runs under a
-scratch HOME in OUT/home and a private D-Bus session. With PARITY_BACKEND (backend.py's DIR) the
-app uses that server, signed in; with PARITY_HOME (a previous run's OUT/home) it starts on a copy
+scratch HOME in OUT/home and a private D-Bus session.
+With PARITY_HOME (a previous run's OUT/home) it starts on a copy
 of that home, as after a restart.
 """
 import json, os, re, shutil, signal, subprocess, sys, threading, time
@@ -67,11 +67,6 @@ hooks = """
 """ % (delay, len(input_steps), scenario.get('settle_ms', 8000))
 init = f'{out}/init.js'
 probe = open(scenario['probe']).read() if scenario.get('probe') else ''
-backend = os.environ.get('PARITY_BACKEND')
-# PARITY_ACCOUNT: the other app's account (cef), to see what that app synced.
-account = os.environ.get('PARITY_ACCOUNT', 'lite')
-backend_js = subprocess.run([sys.executable, f'{here}/backend.py', 'init', backend, account], check=True,
-                            capture_output=True, text=True).stdout if backend else ''
 # `books`: files dropped on the library window (books-drop.js), as run_cef.mjs drops them. A real
 # drop lets the app read its files; these are copied where the fs scope allows (`**/Readest/**`).
 books = []
@@ -88,7 +83,7 @@ for paths in scenario.get('pick', []):
 saves = [os.path.abspath(f'{home}/Drop/Readest/{name}') for name in scenario.get('save', [])]
 if saves:
     os.makedirs(f'{home}/Drop/Readest', exist_ok=True)
-open(init, 'w').write(backend_js + open(f'{here}/ipc-log.js').read() + open(f'{here}/pick.js').read()
+open(init, 'w').write(open(f'{here}/ipc-log.js').read() + open(f'{here}/pick.js').read()
                      + open(f'{here}/capture.js').read()
                      + open(f'{here}/text-steps.js').read() + open(f'{here}/books-drop.js').read() + probe + hooks
                      + f'\n__parityPick({json.dumps(picks)}, {json.dumps(saves)});\n__parityTexts({json.dumps(texts)});\n'

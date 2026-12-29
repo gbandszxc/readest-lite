@@ -37,7 +37,7 @@ GIT_SSH_COMMAND="ssh -o ServerAliveInterval=15 -o ServerAliveCountMax=8" \
 
 **Update 2026-11-04 — push over HTTPS and keep the hook:** with the hook at
 ~3.5 min, even the keepalive SSH push died (exit 141, `Broken pipe`) after the
-hook passed. `git push https://github.com/readest/readest.git HEAD:refs/heads/<branch>`
+hook passed. `git push https://github.com/gbandszxc/readest-lite.git HEAD:refs/heads/<branch>`
 worked every time (4 pushes): the `gh auth git-credential` helper supplies auth,
 HTTPS has no idle link to drop, and the hook still runs. Prefer this over
 `--no-verify`. Two more traps:
@@ -58,7 +58,7 @@ ARE created; the script aborts before `pnpm install`. Unblock with
 or just commit/push from the half-built worktree and run the gates in the main
 tree.
 
-Keep `origin = git@github.com:readest/readest.git` (goes through the working
+Keep `origin = git@github.com:gbandszxc/readest-lite.git` (goes through the working
 proxy). Push in the background ([[feedback_dont_push_every_change]]). ls-remote and
 `gh` API calls (small) work fine through the proxy without special handling.
 Only skip the hook with `--no-verify` after you have actually run the gates —
@@ -66,4 +66,4 @@ see [[verification.md]] / project rules. Related: [[push-workflow-file-needs-ssh
 
 **2026-11-04:** an HTTPS push whose hook passed came back `! [remote rejected] ... (Internal Server Error)`
 (GitHub-side, transient). The gates had just run at that head, so a retry with `--no-verify` over HTTPS landed at once;
-confirm with `git ls-remote https://github.com/readest/readest.git refs/heads/<branch>`.
+confirm with `git ls-remote https://github.com/gbandszxc/readest-lite.git refs/heads/<branch>`.

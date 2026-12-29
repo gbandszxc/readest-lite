@@ -10,7 +10,6 @@ import { parseWebViewInfo } from '@/utils/ua';
 import { getAppVersion } from '@/utils/version';
 import { writeTextToClipboard } from '@/utils/clipboard';
 import { eventDispatcher } from '@/utils/event';
-import SupportLinks from './SupportLinks';
 import LegalLinks from './LegalLinks';
 import StoreRatingLink from './StoreRatingLink';
 import Dialog from './Dialog';
@@ -210,7 +209,10 @@ export const AboutWindow = () => {
             </p>
             <p className='text-neutral-content text-xs'>
               Source code is available at{' '}
-              <Link href='https://github.com/readest/readest' className='text-blue-500 underline'>
+              <Link
+                href='https://github.com/gbandszxc/readest-lite'
+                className='text-blue-500 underline'
+              >
                 GitHub
               </Link>
               .
@@ -218,7 +220,6 @@ export const AboutWindow = () => {
 
             <LegalLinks />
           </div>
-          <SupportLinks />
         </div>
       )}
     </Dialog>

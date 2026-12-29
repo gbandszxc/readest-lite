@@ -51,11 +51,11 @@
     <keyword>sync</keyword>
   </keywords>
 
-  <url type="homepage">https://github.com/readest/readest</url>
-  <url type="bugtracker">https://github.com/readest/readest/issues</url>
-  <url type="help">https://github.com/readest/readest/wiki</url>
+  <url type="homepage">https://github.com/gbandszxc/readest-lite</url>
+  <url type="bugtracker">https://github.com/gbandszxc/readest-lite/issues</url>
+  <url type="help">https://github.com/gbandszxc/readest-lite/wiki</url>
   <url type="donation">https://github.com/sponsors/readest</url>
-  <url type="vcs-browser">https://github.com/readest/readest</url>
+  <url type="vcs-browser">https://github.com/gbandszxc/readest-lite</url>
 
   <launchable type="desktop-id">com.bilingify.readest.desktop</launchable>
 
@@ -239,19 +239,19 @@
   <screenshots>
     <screenshot type="default">
       <caption>Readest main interface with annotation</caption>
-      <image type="source">https://raw.githubusercontent.com/readest/readest/refs/heads/main/data/screenshots/annotations.png</image>
+      <image type="source">https://raw.githubusercontent.com/gbandszxc/readest-lite/refs/heads/main/data/screenshots/annotations.png</image>
     </screenshot>
     <screenshot>
       <caption>Reading interface with dark mode</caption>
-      <image type="source">https://raw.githubusercontent.com/readest/readest/refs/heads/main/data/screenshots/dark_mode.png</image>
+      <image type="source">https://raw.githubusercontent.com/gbandszxc/readest-lite/refs/heads/main/data/screenshots/dark_mode.png</image>
     </screenshot>
     <screenshot>
       <caption>Reading with TTS speak out</caption>
-      <image type="source">https://raw.githubusercontent.com/readest/readest/refs/heads/main/data/screenshots/tts_speak_aloud.png</image>
+      <image type="source">https://raw.githubusercontent.com/gbandszxc/readest-lite/refs/heads/main/data/screenshots/tts_speak_aloud.png</image>
     </screenshot>
     <screenshot>
       <caption>Reading tools with Wikipedia integration</caption>
-      <image type="source">https://raw.githubusercontent.com/readest/readest/refs/heads/main/data/screenshots/wikipedia_vertical.png</image>
+      <image type="source">https://raw.githubusercontent.com/gbandszxc/readest-lite/refs/heads/main/data/screenshots/wikipedia_vertical.png</image>
     </screenshot>
   </screenshots>
 

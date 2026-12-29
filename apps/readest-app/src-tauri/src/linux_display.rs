@@ -9,7 +9,7 @@ pub fn check_display(display: Option<&OsStr>) -> Result<(), &'static str> {
          On Wayland, enable XWayland; on Niri, install xwayland-satellite and restart your session. \
          Launch Readest from that session so it inherits DISPLAY. \
          Flatpak also needs access to the X11 socket. \
-         See https://github.com/readest/readest#linux-fails-to-launch-on-wayland--niri")
+         See https://github.com/gbandszxc/readest-lite#linux-fails-to-launch-on-wayland--niri")
 }
 
 #[cfg(test)]

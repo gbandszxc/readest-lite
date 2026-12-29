@@ -54,7 +54,7 @@ notices() { # <version> <patches commit> <base.apk>
     cat <<EOF
 Chromium WebView $version for Readest
 
-Readest (https://github.com/readest/readest) can download these packages on
+Readest (https://github.com/gbandszxc/readest-lite) can download these packages on
 Android devices whose own WebView is too old to show the app.
 
 LineageOS built this WebView from Chromium $version with its own patches.

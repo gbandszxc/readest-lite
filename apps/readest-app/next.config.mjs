@@ -10,23 +10,12 @@ const isDev = process.env['NODE_ENV'] === 'development';
 const appPlatform = process.env['NEXT_PUBLIC_APP_PLATFORM'];
 
 const exportOutput = appPlatform !== 'web' && !isDev;
-// Opt-in standalone output, set only by the Docker production build
-// (Dockerfile). Every other path keeps the original behavior: Tauri `export`,
-// local `build-web` (output undefined), dev, and the Cloudflare/OpenNext
-// deploy — which forces standalone itself via NEXT_PRIVATE_STANDALONE.
-const standaloneOutput = !exportOutput && process.env['BUILD_STANDALONE'] === 'true';
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Ensure Next.js uses SSG instead of SSR
   // https://nextjs.org/docs/pages/building-your-application/deploying/static-exports
-  // The Docker production image opts into a self-contained `.next/standalone`
-  // tree (see Dockerfile) so it can ship only the traced runtime; all other
-  // web builds fall back to the default server output.
-  output: exportOutput ? 'export' : standaloneOutput ? 'standalone' : undefined,
-  // Monorepo: trace from the repo root so workspace packages land in the
-  // standalone tree. Only relevant to — and only set for — the Docker build.
-  outputFileTracingRoot: standaloneOutput ? path.join(__dirname, '../../') : undefined,
+  output: exportOutput ? 'export' : undefined,
   pageExtensions: exportOutput ? ['jsx', 'tsx'] : ['js', 'jsx', 'ts', 'tsx'],
   // Note: This feature is required to use the Next.js Image component in SSG mode.
   // See https://nextjs.org/docs/messages/export-image-api for different workarounds.
@@ -48,21 +37,7 @@ const nextConfig = {
     // limit the clone is truncated and the handler sees a short body ending
     // cleanly — an upload that "succeeds" while storing a corrupt file, with no
     // error to the client (#6091).
-    //
-    // The clone is buffered in memory before any handler can reject it, which
-    // makes this ceiling an unauthenticated memory budget on every /api/* route
-    // — so only the self-hosted image, which may proxy whole book files through
-    // the Node server, gets real headroom. `standaloneOutput` is the right gate
-    // because BUILD_STANDALONE is set by the Dockerfile alone: web.readest.com
-    // runs on Cloudflare/Vercel, never on that image. (This value is baked into
-    // required-server-files.json at build time, so a runtime env var could not
-    // do the same job.)
-    //
-    // 32MB is deliberately under SEND_INBOX_FILE_MAX_BYTES (40MB): the only
-    // build that both runs the Node server and takes that route is a plain
-    // `next start`, since Cloudflare and Vercel never reach this code path, so
-    // the tighter budget is worth more there than the last 8MB of an upload.
-    proxyClientMaxBodySize: standaloneOutput ? 1024 * 1024 * 1024 : 32 * 1024 * 1024,
+    proxyClientMaxBodySize: 32 * 1024 * 1024,
   },
   // Configure assetPrefix or else the server won't properly resolve your assets.
   assetPrefix: '',

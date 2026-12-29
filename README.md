@@ -1,6 +1,6 @@
 <div align="center">
   <a href="https://readest.com?utm_source=github&utm_medium=referral&utm_campaign=readme" target="_blank">
-    <img src="https://github.com/readest/readest/blob/main/apps/readest-app/src-tauri/icons/icon.png?raw=true" alt="Readest Logo" width="20%" />
+    <img src="https://github.com/gbandszxc/readest-lite/blob/main/apps/readest-app/src-tauri/icons/icon.png?raw=true" alt="Readest Logo" width="20%" />
   </a>
   <h1>Readest</h1>
   <br>
@@ -123,7 +123,7 @@ Try it without installing. `--accept-flake-config` opts in to the project's
 binary cache; without it Nix builds the whole Rust/Tauri stack from source.
 
 ```sh
-nix run --accept-flake-config github:readest/readest
+nix run --accept-flake-config github:gbandszxc/readest-lite
 ```
 
 To install it, add the input to your `flake.nix`:
@@ -131,7 +131,7 @@ To install it, add the input to your `flake.nix`:
 ```nix
 # Due to a limitation in how Nix fetches submodules, a regular GitHub input type will fail to evaluate.
 inputs.readest = {
-  url = "https://github.com/readest/readest.git";
+  url = "https://github.com/gbandszxc/readest-lite.git";
   type = "git";
   submodules = true;
 };
@@ -163,6 +163,12 @@ Guides, tutorials, and FAQs for installing and using Readest live in the officia
 Contributor references live in the repository: [architecture](./apps/readest-app/docs/architecture.md),
 [code layout](./apps/readest-app/docs/code-layout.md), and
 [testing](./apps/readest-app/docs/testing.md).
+
+### Keyboard shortcuts
+
+Open **Settings → Control → Keyboard Shortcuts** to see every action, including
+actions without a default key. The list reflects your platform and any custom
+bindings. Select an action to change its shortcut.
 
 ## Building from Source
 
@@ -227,9 +233,9 @@ and WebKitGTK environment variables do not affect CEF.
 
 Readest is open-source, and contributions are welcome! Feel free to open issues, suggest features, or submit pull requests. Please **review our [contributing guidelines](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md) before you start**. We also welcome you to join our [Discord][link-discord] community for either support or contributing guidance.
 
-<a href="https://github.com/readest/readest/graphs/contributors">
+<a href="https://github.com/gbandszxc/readest-lite/graphs/contributors">
   <p align="left">
-    <img width="500" src="https://contrib.rocks/image?repo=readest/readest" alt="A table of avatars from the project's contributors" />
+    <img width="500" src="https://contrib.rocks/image?repo=gbandszxc/readest-lite" alt="A table of avatars from the project's contributors" />
   </p>
 </a>
 
@@ -241,7 +247,7 @@ If Readest has been useful to you, consider supporting its development at [donat
 
 <p align="center">
   <a title="Browser testing via TestMu AI" href="https://www.testmuai.com/?utm_medium=sponsor&utm_source=readest" target="_blank">
-    <img src="https://raw.githubusercontent.com/readest/readest/refs/heads/main/data/sponsors/testmu-ai-logo.png" style="vertical-align: middle;" width="250" />
+    <img src="https://raw.githubusercontent.com/gbandszxc/readest-lite/refs/heads/main/data/sponsors/testmu-ai-logo.png" style="vertical-align: middle;" width="250" />
   </a>
 </p>
 
@@ -275,10 +281,10 @@ We would also like to thank the [Web Chinese Fonts Plan](https://chinese-font.ne
 [badge-website]: https://img.shields.io/badge/website-readest.com-orange
 [badge-web-app]: https://img.shields.io/badge/read%20online-web.readest.com-orange
 [badge-license]: https://img.shields.io/badge/license-AGPL--3.0-teal
-[badge-release]: https://img.shields.io/github/v/release/readest/readest?color=green
+[badge-release]: https://img.shields.io/github/v/release/gbandszxc/readest-lite?color=green
 [badge-platforms]: https://img.shields.io/badge/platforms-macOS%2C%20Windows%2C%20Linux%2C%20Android%2C%20iOS%2C%20Web%2C%20PWA-green
-[badge-last-commit]: https://img.shields.io/github/last-commit/readest/readest?color=blue
-[badge-commit-activity]: https://img.shields.io/github/commit-activity/m/readest/readest?color=blue
+[badge-last-commit]: https://img.shields.io/github/last-commit/gbandszxc/readest-lite?color=blue
+[badge-commit-activity]: https://img.shields.io/github/commit-activity/m/gbandszxc/readest-lite?color=blue
 [badge-discord]: https://img.shields.io/discord/1314226120886976544?color=5865F2&label=discord&labelColor=black&logo=discord&logoColor=white&style=flat-square
 [badge-hellogithub]: https://abroad.hellogithub.com/v1/widgets/recommend.svg?rid=8a5b6ade2aee461a8bd94e59200682a7&claim_uid=eRLUbPOy2qZtDgw&theme=small
 [badge-donate]: https://donate.readest.com/badge.svg
@@ -291,17 +297,17 @@ We would also like to thank the [Web Chinese Fonts Plan](https://chinese-font.ne
 [link-flathub]: https://flathub.org/en/apps/com.bilingify.readest
 [link-web-readest]: https://web.readest.com
 [link-docs]: https://readest.com/docs
-[link-gh-releases]: https://github.com/readest/readest/releases
-[link-gh-commits]: https://github.com/readest/readest/commits/main
-[link-gh-pulse]: https://github.com/readest/readest/pulse
-[link-gh-wiki]: https://github.com/readest/readest/wiki
+[link-gh-releases]: https://github.com/gbandszxc/readest-lite/releases
+[link-gh-commits]: https://github.com/gbandszxc/readest-lite/commits/main
+[link-gh-pulse]: https://github.com/gbandszxc/readest-lite/pulse
+[link-gh-wiki]: https://github.com/gbandszxc/readest-lite/wiki
 [link-discord]: https://discord.gg/gntyVNk3BJ
 [link-parallel-read]: https://readest.com/#parallel-read
 [link-koreader]: https://github.com/koreader/koreader
 [link-hellogithub]: https://hellogithub.com/repository/8a5b6ade2aee461a8bd94e59200682a7
-[link-deepwiki]: https://deepwiki.com/readest/readest
-[link-locales]: https://github.com/readest/readest/tree/main/apps/readest-app/public/locales
-[link-kosync-wiki]: https://github.com/readest/readest/wiki/Sync-with-Koreader-devices
-[link-readalong]: https://github.com/readest/readest/blob/main/apps/readest-app/docs/read-along-narration.md
+[link-deepwiki]: https://deepwiki.com/gbandszxc/readest-lite
+[link-locales]: https://github.com/gbandszxc/readest-lite/tree/main/apps/readest-app/public/locales
+[link-kosync-wiki]: https://github.com/gbandszxc/readest-lite/wiki/Sync-with-Koreader-devices
+[link-readalong]: https://github.com/gbandszxc/readest-lite/blob/main/apps/readest-app/docs/read-along-narration.md
 [link-storyteller]: https://storyteller-platform.dev/
 [link-reddit]: https://reddit.com/r/readest/

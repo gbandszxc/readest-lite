@@ -303,7 +303,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   meta = {
     description = "Modern, feature-rich ebook reader";
-    homepage = "https://github.com/readest/readest";
+    homepage = "https://github.com/gbandszxc/readest-lite";
     mainProgram = "readest";
     license = lib.licenses.agpl3Plus;
     platforms = lib.platforms.linux;

@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         <p align="center">
-          <img src="https://github.com/readest/readest/blob/main/apps/readest-app/src-tauri/icons/icon.png?raw=true" alt="Readest Logo" width="20%" />
+          <img src="https://github.com/gbandszxc/readest-lite/blob/main/apps/readest-app/src-tauri/icons/icon.png?raw=true" alt="Readest Logo" width="20%" />
         </p>
 
         Please replace the **`BUG DESCRIPTION`** template above with a clear and concise description of what the current behavior is.

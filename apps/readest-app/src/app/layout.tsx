@@ -30,7 +30,7 @@ export const metadata: Metadata = {
   authors: [
     {
       name: 'readest',
-      url: 'https://github.com/readest/readest',
+      url: 'https://github.com/gbandszxc/readest-lite',
     },
   ],
   icons: {
@@ -125,7 +125,7 @@ const devHmrPatchScript = `(${patchTauriHmrWebSocket.toString()})(${JSON.stringi
 )});`;
 
 // `/runtime-config.js` is a dynamic route handler that only exists in the
-// web/Docker build. The Tauri build is statically exported (`output:
+// web build. The Tauri build is statically exported (`output:
 // 'export'`), so the file isn't emitted — the request would return the SPA
 // fallback HTML and crash with `Unexpected token '<'`. All runtime-config
 // consumers fall back to `NEXT_PUBLIC_*` envs baked at build time on Tauri.

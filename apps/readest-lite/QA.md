@@ -14,7 +14,6 @@ in `parity/commands-missing.json`; anything built on them is out of scope here (
 | Unit: app | readest-app changes made for Lite | `pnpm test --run <files>`, `pnpm lint` in readest-app | When readest-app changes |
 | Commands | Every Tauri command Readest answers on Linux is answered by Lite or listed as missing | `parity/commands.py` (last step of `scripts/build-frontend.sh`) | Every frontend build |
 | Screens | Each step of a scenario shows the same thing in both apps | `run_cef.mjs` + `run_lite.py` + `compare.py` (section 2) | Every scenario touched by a change; all of them after a rebase or a vendor bump |
-| Behavior | Same data after the same actions: library, files, session, sync | `backend.py up` + `behavior.py` | Changes to sync, storage, fetch, start-up |
 | Device | Touch input, e-ink paint, speed and memory on the Kindle | `lp.sh` scratch home, `drag.lua`/`tap.lua`, framebuffer captures, perf scripts (section 5) | Input, paint and performance changes; each build installed for the owner |
 
 ## 2. Screen parity: how a scenario passes
@@ -157,20 +156,6 @@ device (no CEF reference), **–** out of scope (section 4).
 | Keyboard: Tab through a dialog | P3 | ✓ | dialog-tab |
 | UI language | P2 | ✓ | ui-language (German; CJK needs fonts in the scenario's `fonts`) |
 | Custom CSS | P3 | ✓ | reader-custom-css |
-
-### Account and sync
-
-| Feature | P | Status | Scenario / note |
-| --- | --- | --- | --- |
-| First sync: books, covers, progress | P1 | ✓ | sync-first (behavior.py) |
-| Restart on the same home | P1 | ✓ | sync-restart (behavior.py) |
-| A highlight, a note and a bookmark made in one app reach the other | P1 | ✓ | behavior.py notes (sync-notes, sync-notes-see): each app makes them on its own account and the other opens the book there. The rows each pushed are the same, CrossPoint offsets included (Lite's were 4-6 code points ahead in a CRLF chapter before 2026-12-09) |
-| Custom CSS reaches the other (the settings replica) | P1 | ✓ | behavior.py settings |
-| A book deleted in one app is deleted in the other | P1 | ✓ | behavior.py library. Once (2026-12-09, in a four-case run with lite-r14) Lite's Delete removed the book and pushed its tombstone but sent no request to delete its cloud files, though its queued delete finished; three runs of the case alone sent it. Not explained |
-| A book imported in Lite reaches the other | P1 | ✓ | behavior.py library: Lite uploads the book and its cover (`upload_file`, since 2026-12-09) and Readest lists it, as Lite lists Readest's |
-| A font imported in one app reaches the other | P2 | ✓ | behavior.py fonts (pick.js answers Import Font's file picker): each app's font reaches the other, which downloads it when its card is tapped (synced fonts download on demand) and uses it. Lite's file reaches Readest Cloud through `upload_file` since 2026-12-09 |
-| Reading statistics, vocabulary, OPDS catalogs, dictionaries, background images, the other replicas | P2 | ○ | No case yet. Background images: Settings search doesn't open the Theme panel (a readest-app bug), and drags scroll the panel differently in the two harnesses |
-| Sign in with email in the UI | P2 | ◐ | No scenario: it needs a real account online. Checked by hand with a test account, on the host (Kindle size, `online: ["readest.com"]`) and on the Kindle in a scratch home (2026-12-05, 03b4e58fc): the form's `FormData` sends the email and password, the password shows as bullets, and the server signs in. Before, the form sent no email ("missing email or phone"). The account was at its device limit: the host stopped at "Device limit reached"; on the Kindle the device check timed out and Readest skips it on an error, so it signed in. W2 (the harness signs in by token today) |
 
 ### Online (`plugin:http`)
 

@@ -74,7 +74,6 @@ vi.mock('next/image', () => ({
   default: ({ alt }: { alt: string }) => <span>{alt}</span>,
 }));
 
-vi.mock('@/components/SupportLinks', () => ({ default: () => null }));
 vi.mock('@/components/LegalLinks', () => ({ default: () => null }));
 vi.mock('@/components/Link', () => ({
   default: ({ href, children }: { href: string; children: ReactNode }) => (
@@ -115,6 +114,14 @@ describe('AboutWindow version label', () => {
 
   afterEach(() => {
     cleanup();
+  });
+
+  it('links to the Lite source without the upstream community panel', async () => {
+    await openDialog();
+    expect(screen.getByRole('link', { name: 'GitHub' }).getAttribute('href')).toBe(
+      'https://github.com/gbandszxc/readest-lite',
+    );
+    expect(screen.queryByText('Get Help from the Readest Community')).toBeNull();
   });
 
   it('copies the version and webview info when clicked', async () => {

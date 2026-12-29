@@ -17,7 +17,7 @@ then the pack in a separate request, so nothing idles):
 
 ```bash
 git -c credential.helper= -c credential.helper='!gh auth git-credential' \
-  push https://github.com/readest/readest.git HEAD:refs/heads/<branch>
+  push https://github.com/gbandszxc/readest-lite.git HEAD:refs/heads/<branch>
 ```
 
 For a community PR whose branch lives in a fork, push to the PR's head repo

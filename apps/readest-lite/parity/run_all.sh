@@ -1,6 +1,6 @@
 #!/bin/sh
-# run_all.sh OUT READEST LITE [SCENARIO...]: play each screen scenario (default: all but the sync
-# ones, which behavior.py runs) on Readest (CEF) and Lite, compare them, and print one line per
+# run_all.sh OUT READEST LITE [SCENARIO...]: play each screen scenario
+# on Readest (CEF) and Lite, compare them, and print one line per
 # scenario. SKIP_CEF=1 reuses OUT's Readest runs (a Lite fix doesn't change them). A scenario with
 # "after": "S" starts each app on a copy of its home from S's run in OUT, as after a restart.
 set -u
@@ -8,7 +8,7 @@ out=$1 readest=$2 lite=$3
 shift 3
 cd "$(dirname "$0")"
 mkdir -p "$out"
-[ $# -gt 0 ] || set -- $(ls scenarios | sed -n 's/\.json$//p' | grep -v '^sync-')
+[ $# -gt 0 ] || set -- $(ls scenarios | sed -n 's/\.json$//p')
 for sc in "$@"; do
   echo "== $sc"
   after=$(sed -n 's/.*"after": *"\([^"]*\)".*/\1/p' "scenarios/$sc.json")
