@@ -2,6 +2,7 @@
 
 ## Readest Lite 0.13.0 发布与更新
 
+- Actions 排队时，可在 Apple 芯片 Mac 上按[本地发布指南](release-local.md)运行 `node scripts/release-local.mjs --publish`，一次构建三个平台，由 Codex 补全中文说明后发布。
 - 从 Actions 手动运行 Release Readest Lite。版本来自 `apps/readest-app/package.json`。修改版本后提交到 main 再触发。Android 和 Windows 必选，macOS 默认勾选。取消勾选「构建并发布 macOS ARM64 安装包」后不申请 Mac 运行器，只发布 APK、EXE 和对应签名。所有选定平台都成功后才创建 `vX.Y.Z` 正式版。若勾选后 Mac 构建失败，可对同一提交重新手动运行并取消勾选。
 - 后补 Mac 包时，在 Mac 上检出该 Release 的标签，按项目说明初始化子模块、依赖和前端资源。在 `apps/readest-app` 运行 `pnpm tauri build --target aarch64-apple-darwin --bundles dmg`。将生成的 DMG 重命名为 `Readest-Lite-X.Y.Z-macos-arm64.dmg`（替换为实际版本号），用与 CI 相同的更新签名私钥执行 `pnpm tauri signer sign Readest-Lite-X.Y.Z-macos-arm64.dmg`。编辑已有 Release，先上传 `.dmg.sig` 再上传 `.dmg`，无需重新发版。Mac 客户端下次检查时即可发现该包。
 - 安装包统一命名为 `Readest-Lite-X.Y.Z-android-arm64.apk`、`Readest-Lite-X.Y.Z-windows-x86_64.exe`、`Readest-Lite-X.Y.Z-macos-arm64.dmg`。每个安装包附有同名的 `.sig`。Android 沿用现有 APK 签名证书。更新文件签名与 Windows Authenticode、Apple Developer ID 和公证相互独立。
