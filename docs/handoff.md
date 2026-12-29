@@ -1,5 +1,12 @@
 # Readest Lite 当前进度 Handoff
 
+## Readest Lite 0.13.0 发布与更新
+
+- 仅保留 `.github/workflows/release.yml`，从 Actions 手动运行 Release Readest Lite。版本来自 `apps/readest-app/package.json`。修改版本后提交到 main 再触发，每个版本只发布一次。三个构建均成功后才创建对应提交的 `vX.Y.Z` 正式版。
+- 安装包统一命名为 `Readest-Lite-X.Y.Z-android-arm64.apk`、`Readest-Lite-X.Y.Z-windows-x86_64.exe`、`Readest-Lite-X.Y.Z-macos-arm64.dmg`。每个安装包附有同名的 `.sig`。Android 沿用现有 APK 签名证书。更新文件签名与 Windows Authenticode、Apple Developer ID 和公证相互独立。
+- 启动检查成功后间隔 24 小时再查，关于窗口可立即检查。客户端读取本仓库 GitHub Releases 的网页与 `expanded_assets`，只匹配高于当前版本的同平台同架构安装包。确认下载后由 Rust 使用内置公钥验签，通过后交给系统安装。旧的 `latest.json`、夜间版和应用内更新日志通道已移除，旧版首次升级需要手动安装。
+- 保留仓库 Secrets 中的 `ANDROID_KEY_ALIAS`、`ANDROID_KEY_PASSWORD`、`ANDROID_KEY_BASE64`、`TAURI_SIGNING_PRIVATE_KEY` 和 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`。应用内验签公钥位于 `apps/readest-app/src-tauri/src/release_update.rs`。更换密钥前需要安排已安装版本的升级路径。
+
 ## 2026-12-29 WebDAV 409 修复与桌面版精简
 
 本节更新了下方旧记录中的建目录和桌面打包行为。

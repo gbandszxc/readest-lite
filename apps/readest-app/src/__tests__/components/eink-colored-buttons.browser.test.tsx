@@ -22,12 +22,7 @@ vi.mock('@/hooks/useTranslation', () => ({
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService: { hasUpdater: true } }),
 }));
-vi.mock('next/navigation', () => ({
-  useSearchParams: () => ({ get: () => null }),
-}));
-vi.mock('next/image', () => ({ __esModule: true, default: () => null }));
 vi.mock('@/components/Dialog', () => ({ default: () => null }));
-vi.mock('@/components/Link', () => ({ default: () => null }));
 vi.mock('@/utils/version', () => ({ getAppVersion: () => '0.12.26' }));
 vi.mock('@/helpers/updater', () => ({ checkForAppUpdates: vi.fn() }));
 vi.mock('@/utils/transfer', () => ({ tauriDownload: vi.fn() }));
@@ -41,11 +36,6 @@ beforeAll(() => {
   const noTransitions = document.createElement('style');
   noTransitions.textContent = '* { transition: none !important; }';
   document.head.appendChild(noTransitions);
-  // The changelog isn't under test; keep it off the network.
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ({ ok: true, json: async () => ({ releases: {} }) })),
-  );
 });
 afterEach(() => {
   cleanup();
@@ -54,8 +44,8 @@ afterEach(() => {
 });
 
 const COLORS = ['secondary', 'accent', 'info', 'success', 'warning', 'error'];
-// daisyUI emits only the button colors the app uses; accent and info aren't.
-const USED_COLORS = ['secondary', 'success', 'warning', 'error'];
+// Only the warning and error variants are still generated in the Lite build.
+const USED_COLORS = ['warning', 'error'];
 const THEMES = ['default-light', 'default-dark'];
 
 const setMode = (theme: string, eink: boolean) => {
