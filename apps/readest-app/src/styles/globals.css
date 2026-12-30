@@ -701,14 +701,66 @@
   }
 
   .pull-refresh-loading {
-    position: fixed;
-    width: 100%;
+    position: absolute;
+    top: 0;
+    inset-inline: 0;
+    height: 0;
+    overflow: hidden;
+    pointer-events: none;
     background-color: transparent;
     display: flex;
     align-items: center;
     justify-content: center;
-    color: var(--color-text-lighter);
+    color: color-mix(in oklab, var(--color-base-content) 50%, transparent);
     z-index: 10;
+  }
+
+  .pull-refresh-loading[data-ready='true'],
+  .pull-refresh-loading[data-loading='true'] {
+    color: color-mix(in oklab, var(--color-base-content) 80%, transparent);
+  }
+
+  .pull-refresh-loading .pull-refresh-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .pull-refresh-loading .pull-refresh-spinner {
+    width: 2rem;
+    flex-shrink: 0;
+  }
+
+  /* On iOS WKWebView, native rubber-band snaps content back to y=0 on release
+     while wrapper transforms stay untouched (#5867). Give the loading indicator
+     a quiet surface capsule only in that state so it stays legible over covers. */
+  .pull-refresh-loading[data-floating='true'] {
+    height: auto;
+    top: 0.5rem;
+    overflow: visible;
+  }
+
+  .pull-refresh-loading[data-floating='true'] .pull-refresh-pill {
+    height: 2rem;
+    padding-inline: 0.75rem;
+    border-radius: 9999px;
+    background-color: color-mix(in oklab, var(--color-base-100) 92%, transparent);
+    border: 1px solid color-mix(in oklab, var(--color-base-content) 12%, transparent);
+    backdrop-filter: blur(8px);
+  }
+
+  html[data-eink='true'] .pull-refresh-loading {
+    color: var(--color-base-content);
+  }
+
+  html[data-eink='true'] .pull-refresh-loading .pull-refresh-spinner {
+    width: 1.5rem;
+  }
+
+  html[data-eink='true'] .pull-refresh-loading[data-floating='true'] .pull-refresh-pill {
+    background-color: var(--color-base-100);
+    border-color: var(--color-base-content);
+    backdrop-filter: none;
   }
 
   .content {

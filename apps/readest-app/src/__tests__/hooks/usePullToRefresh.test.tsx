@@ -297,4 +297,93 @@ describe('usePullToRefresh', () => {
     expect(getByTestId('recent-shelf').style.transform).toBe('translateY(0)');
     expect(getByTestId('book-grid').style.transform).toBe('translateY(0)');
   });
+
+  it('matches spinner height to the pulled gap and settles to 48px while refreshing', async () => {
+    mockPlatform(ANDROID_UA);
+    let resolveRefresh!: () => void;
+    const onRefresh = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveRefresh = resolve;
+        }),
+    );
+    const { getByTestId } = render(<Harness onRefresh={onRefresh} />);
+    const scroller = getByTestId('scroller');
+
+    scroller.dispatchEvent(touchEvent('touchstart', 0, 0));
+    scroller.dispatchEvent(touchEvent('touchmove', 0, 60));
+
+    const spinner = scroller.parentElement!.querySelector<HTMLElement>('.pull-refresh-loading')!;
+    const grid = getByTestId('book-grid');
+    expect(spinner).not.toBeNull();
+    expect(spinner.style.top).toBe('');
+    expect(spinner.dataset['ready']).toBe('false');
+    const pulledPx = parseFloat(
+      grid.style.transform.replace(/^translate3d\(0,\s*|px,\s*0\)$/g, ''),
+    );
+    expect(parseFloat(spinner.style.height)).toBeCloseTo(pulledPx, 2);
+
+    scroller.dispatchEvent(touchEvent('touchmove', 0, 150));
+    expect(spinner.dataset['ready']).toBe('true');
+
+    scroller.dispatchEvent(touchEvent('touchend', 0, 150));
+    expect(spinner.dataset['ready']).toBeUndefined();
+    expect(spinner.dataset['loading']).toBe('true');
+    expect(spinner.dataset['floating']).toBeUndefined();
+    expect(spinner.style.height).toBe('48px');
+    expect(grid.style.transform).toBe('translateY(48px)');
+
+    await act(async () => {
+      resolveRefresh();
+    });
+    expect(scroller.parentElement!.querySelector('.pull-refresh-loading')).toBeNull();
+    expect(grid.style.transform).toBe('translateY(0)');
+  });
+
+  it('tracks negative scrollTop on iOS bounce and floats the spinner while loading', async () => {
+    mockPlatform(IOS_UA);
+    let resolveRefresh!: () => void;
+    const onRefresh = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          resolveRefresh = resolve;
+        }),
+    );
+    const { getByTestId } = render(<Harness onRefresh={onRefresh} />);
+    const scroller = getByTestId('scroller');
+    mockScrollMetrics(scroller, { scrollTop: -28, scrollHeight: 2000, clientHeight: 800 });
+
+    scroller.dispatchEvent(touchEvent('touchstart', 0, 0));
+    scroller.dispatchEvent(touchEvent('touchmove', 0, 60));
+
+    const spinner = scroller.parentElement!.querySelector<HTMLElement>('.pull-refresh-loading')!;
+    expect(spinner.style.height).toBe('28px');
+    expect(getByTestId('book-grid').style.transform).toBe('');
+
+    scroller.dispatchEvent(touchEvent('touchend', 0, 150));
+    expect(spinner.dataset['loading']).toBe('true');
+    expect(spinner.dataset['floating']).toBe('true');
+    expect(spinner.style.height).toBe('');
+    expect(getByTestId('book-grid').style.transform).toBe('');
+
+    await act(async () => {
+      resolveRefresh();
+    });
+    expect(scroller.parentElement!.querySelector('.pull-refresh-loading')).toBeNull();
+  });
+
+  it('clears stale wrapper transition when starting a second pull after early release', () => {
+    mockPlatform(ANDROID_UA);
+    const { getByTestId } = render(<Harness onRefresh={() => {}} />);
+    const scroller = getByTestId('scroller');
+    const grid = getByTestId('book-grid');
+
+    scroller.dispatchEvent(touchEvent('touchstart', 0, 0));
+    scroller.dispatchEvent(touchEvent('touchmove', 0, 50));
+    scroller.dispatchEvent(touchEvent('touchend', 0, 50));
+    expect(grid.style.transition).not.toBe('');
+
+    scroller.dispatchEvent(touchEvent('touchstart', 0, 0));
+    expect(grid.style.transition).toBe('');
+  });
 });

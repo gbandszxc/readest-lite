@@ -383,7 +383,7 @@ const VirtuosoShelf = ({
   );
   return (
     // Hide native scrollbars before the deferred overlay initializes.
-    <div className='min-h-0 flex-1' data-overlayscrollbars-initialize=''>
+    <div className='relative min-h-0 flex-1 overflow-hidden' data-overlayscrollbars-initialize=''>
       <Virtuoso
         ref={virtuoso}
         restoreStateFrom={restore.state}
